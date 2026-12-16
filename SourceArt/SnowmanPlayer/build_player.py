@@ -366,6 +366,57 @@ for o in bpy.data.objects:
         o.parent = rig
         m = o.modifiers.new("Armature", "ARMATURE"); m.object = rig
 
+# ---------------------------------------------------------------- textures (v3: "give it some texture")
+TEX = os.environ.get("SNOWMAN_TEX", os.path.join(os.path.dirname(src), "tex"))
+def img(name, noncolor=False):
+    im = bpy.data.images.load(os.path.join(TEX, name), check_existing=True)
+    if noncolor: im.colorspace_settings.name = "Non-Color"
+    return im
+
+def textured(m, color_tex, normal_tex=None, strength=0.6, tint=(1, 1, 1)):
+    nt = m.node_tree
+    b = next(n for n in nt.nodes if n.type == "BSDF_PRINCIPLED")
+    t = nt.nodes.new("ShaderNodeTexImage"); t.image = img(color_tex)
+    nt.links.new(t.outputs["Color"], b.inputs["Base Color"])
+    if normal_tex:
+        tn = nt.nodes.new("ShaderNodeTexImage"); tn.image = img(normal_tex, True)
+        nm = nt.nodes.new("ShaderNodeNormalMap"); nm.inputs["Strength"].default_value = strength
+        nt.links.new(tn.outputs["Color"], nm.inputs["Color"]); nt.links.new(nm.outputs["Normal"], b.inputs["Normal"])
+
+# metres covered by one repeat of each material's texture
+TILE = {"M_Snow": 0.30, "M_Mitten": 0.09, "M_MittenCuff": 0.09, "M_Scarf": 0.10, "M_ScarfStripe": 0.10,
+        "M_Stick": 0.12, "M_Hat": 0.25, "M_Coal": 0.05, "M_Carrot": 0.12}
+textured(M_SNOW, "T_Snow.png", "T_Snow_Normal.png", 0.5)
+textured(M_MITTEN, "T_Knit_Red.png", "T_Knit_Normal.png", 0.8)
+textured(M_CUFF, "T_Knit_White.png", "T_Knit_Normal.png", 0.8)
+textured(M_SCARF, "T_Knit_Red.png", "T_Knit_Normal.png", 0.8)
+textured(M_SCARF2, "T_Knit_White.png", "T_Knit_Normal.png", 0.8)
+textured(M_STICK, "T_Bark.png")
+textured(M_HAT, "T_Felt.png")
+textured(M_COAL, "T_Coal.png")
+textured(M_CARROT, "T_Carrot.png")
+
+for o in [o for o in bpy.data.objects if o.type == "MESH"]:
+    bpy.ops.object.select_all(action="DESELECT")
+    o.select_set(True); bpy.context.view_layer.objects.active = o
+    bpy.ops.object.mode_set(mode="EDIT"); bpy.ops.mesh.select_all(action="SELECT")
+    bpy.ops.uv.smart_project(angle_limit=math.radians(60), island_margin=0.01, scale_to_bounds=False)
+    bpy.ops.object.mode_set(mode="OBJECT")
+    me = o.data; uv = me.uv_layers.active.data
+    # world metres per UV unit, measured over the whole mesh
+    wa = sum(p.area for p in me.polygons)
+    ua = 0.0
+    for p in me.polygons:
+        pts = [uv[i].uv for i in p.loop_indices]
+        for k in range(1, len(pts) - 1):
+            ua += abs((pts[k] - pts[0]).cross(pts[k + 1] - pts[0])) / 2
+    m_per_uv = math.sqrt(wa / max(ua, 1e-9))
+    for p in me.polygons:
+        mname = me.materials[p.material_index].name
+        k = m_per_uv / TILE.get(mname, 0.2)
+        for i in p.loop_indices:
+            uv[i].uv = uv[i].uv * k
+
 tris = sum(sum(len(p.vertices) - 2 for p in o.data.polygons) for o in bpy.data.objects if o.type == "MESH")
 print("TRIS", tris)
 for o in bpy.data.objects:
@@ -380,5 +431,5 @@ bpy.ops.export_scene.fbx(
     apply_scale_options="FBX_SCALE_ALL", axis_forward="-Z", axis_up="Y",
     bake_space_transform=True, use_mesh_modifiers=True, mesh_smooth_type="FACE",
     add_leaf_bones=False, primary_bone_axis="Y", secondary_bone_axis="X",
-    use_armature_deform_only=False, bake_anim=False, path_mode="AUTO")
+    use_armature_deform_only=False, bake_anim=False, path_mode="STRIP", embed_textures=False)
 print("DONE")
