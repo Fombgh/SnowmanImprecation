@@ -29,7 +29,7 @@ namespace SnowmanImprection.Net
         public LobbyPeer[] peers; public LobbyPeer peer;
         public int w; public string name;
         public string err; public string msg;
-        public int kbps; public LobbyRoom[] rooms; public double s;
+        public int kbps; public LobbyRoom[] rooms; public int online; public double s;
     }
 
     public class LobbyClient

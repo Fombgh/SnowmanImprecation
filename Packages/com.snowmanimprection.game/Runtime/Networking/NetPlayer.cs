@@ -50,6 +50,9 @@ namespace SnowmanImprection.Net
 
         public void SetDisplayName(string n) { if (nameTag) nameTag.text = n; }
 
+        /// Colours this player's snowman (the mittens).
+        public void SetColor(Color c) { if (avatar) avatar.SetColor(c); }
+
         void Update()
         {
             var net = SnowmanNetwork.Instance;

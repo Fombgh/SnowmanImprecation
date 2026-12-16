@@ -11,9 +11,10 @@ namespace SnowmanImprection.EditorTools
     class SnowmanMapImportSettings : AssetPostprocessor
     {
         static readonly string[] PixelTextures =
-            { "T_StoneWall", "T_MineRock", "T_Granite", "T_Dirt", "T_Wood", "T_Crystal" };
+            { "T_StoneWall", "T_MineRock", "T_Granite", "T_Dirt", "T_Wood", "T_Crystal", "T_LobbyComputerAtlas" };
 
-        static bool InMap(string path) => path.Replace('\\', '/').Contains("/SnowmanMap/");
+        // the lobby computer sample uses the same settings (climbable, pixel textures)
+        static bool InMap(string path) { path = path.Replace('\\', '/'); return path.Contains("/SnowmanMap/") || path.Contains("/LobbyComputer/"); }
 
         void OnPreprocessModel()
         {

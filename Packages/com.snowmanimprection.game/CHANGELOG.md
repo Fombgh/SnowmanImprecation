@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.6.0 - 2026-12-16
+- **Lobby computer model** (sample "Lobby Computer"): a wooden computer with mitten-sized keys (0.195 m, 0.23 m apart, sized for the 1.8x snowman), a 3.2 x 1.8 m screen and speakers. Keys: 0-9, A-Z, Backspace, Up, Down, Option 1/2/3 and Enter. Build Game Scene puts it on the lobby desk in front of the map's old monitor.
+- **Snowman OS** (`SnowmanOS`, `OSKey`): the computer's screen. Up/Down change tab:
+  - Room: type a code, Enter joins it. Option 1 quick join, Option 2 leave, Option 3 random code. Shows your room, players in it and how many people are online.
+  - Name: type a name (up to 12), Enter saves it.
+  - Color: Option 1/2/3 pick red/green/blue, 0-9 set the amount, Enter saves. Colours your mittens and is sent to everyone in the room.
+  - Microphone: Option 1 mic on/off, Option 2 mic volume, Option 3 voice volume, plus a live mic level meter.
+  - Players: everyone in your room with their headset, colour and mic. 1-9 pick a player, Option 1 mutes them, Option 2/3 change page.
+  - Credits.
+  A status bar (online, room, mic), a footer that says what the keys do on each tab, and short messages like "NAME SAVED!".
+- Multiplayer: player colour (`SnowmanNetwork.SetPlayerColor`, new `PlayerLook` message, saved between sessions; older builds ignore it). `GameComputerAPI.PlayerColor`, `OnlineCount`, `Status`.
+- Lobby server: the room list reply now carries `online` (everyone connected). Restart the server with the new `Server/lobby-server.js` to get the online count; without it the line is just hidden.
+- Run Build Game Scene again to get the new computer. The old primitive keyboard (`LobbyComputer`) is only used if the sample is missing.
+
 ## 0.5.2 - 2026-12-16
 - Snowman Map v5: the four crystal pictures on the crystal-cave pedestal no longer float. Each one is now set into a stone backing plate that rests on the pedestal top, with a stone strut behind it. Re-import the Snowman Map sample (or run Build Game Scene again) to get it.
 

@@ -69,6 +69,48 @@ namespace SnowmanImprection.Player
             LeftFingers = leftFingers; LeftThumb = leftThumb; RightFingers = rightFingers; RightThumb = rightThumb;
         }
 
+        /// Colours the mittens (the M_Mitten material slot; the white cuffs stay white).
+        /// Set from the lobby computer's Color tab and sent to everyone in the room.
+        public void SetColor(Color c)
+        {
+            mpb ??= new MaterialPropertyBlock();
+            foreach (var r in GetComponentsInChildren<Renderer>(true))
+            {
+                if (!r.name.Contains("Mitten")) continue;
+                var mats = r.sharedMaterials;
+                for (int i = 0; i < mats.Length; i++)
+                {
+                    if (!mats[i] || !mats[i].name.StartsWith("M_Mitten") || mats[i].name.StartsWith("M_MittenCuff")) continue;
+                    r.GetPropertyBlock(mpb, i);
+                    mpb.SetColor("_BaseColor", c); // URP
+                    mpb.SetColor("_Color", c);     // Built-in
+                    r.SetPropertyBlock(mpb, i);
+                }
+            }
+        }
+        MaterialPropertyBlock mpb;
+
+        void Start()
+        {
+            // your own snowman starts in your saved colour
+            if (isLocalPlayer && SnowmanImprection.Net.SnowmanNetwork.Instance)
+            {
+                SetColor(SnowmanImprection.Net.SnowmanNetwork.Instance.PlayerColor);
+                SnowmanImprection.Net.SnowmanNetwork.Instance.OnPlayerColor += OnColor;
+            }
+        }
+
+        void OnDestroy()
+        {
+            if (SnowmanImprection.Net.SnowmanNetwork.Instance) SnowmanImprection.Net.SnowmanNetwork.Instance.OnPlayerColor -= OnColor;
+        }
+
+        void OnColor(uint id, Color32 c)
+        {
+            var net = SnowmanImprection.Net.SnowmanNetwork.Instance;
+            if (isLocalPlayer && net && id == net.LocalId) SetColor(c);
+        }
+
         void Awake()
         {
             body = Find("Body"); head = Find("Head"); eye = Find("EyeCenter");

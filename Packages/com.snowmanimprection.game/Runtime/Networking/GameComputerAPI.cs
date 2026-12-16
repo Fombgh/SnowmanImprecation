@@ -12,6 +12,7 @@
 
 using System.Collections.Generic;
 using System.Text;
+using UnityEngine;
 
 namespace SnowmanImprection.Net
 {
@@ -43,6 +44,14 @@ namespace SnowmanImprection.Net
         // ---------- name ----------
         public static string PlayerName { get => Net != null ? Net.PlayerName : ""; set => Net?.SetPlayerName(value); }
 
+        /// People connected to the game right now (0 = unknown). Refresh with RefreshPublicRooms().
+        public static int OnlineCount => Net != null ? Net.OnlineCount : 0;
+        public static NetStatus Status => Net != null ? Net.Status : NetStatus.Offline;
+
+        // ---------- colour ----------
+        /// Your snowman colour (the mittens). Setting it saves it and sends it to the room.
+        public static Color32 PlayerColor { get => Net != null ? Net.PlayerColor : SnowmanNetwork.DefaultColor; set => Net?.SetPlayerColor(value); }
+
         // ---------- mic / audio ----------
         public static bool MicOn { get => Voice != null && Voice.MicOn; set { if (Voice) Voice.MicOn = value; } }
         public static void ToggleMic() => MicOn = !MicOn;
@@ -59,16 +68,16 @@ namespace SnowmanImprection.Net
         public static void SetPlayerVolume(uint id, float v) { if (Voice) Voice.SetPlayerVolume(id, v); }
 
         // ---------- player list ----------
-        public struct PlayerRow { public uint Id; public string Name; public HeadsetType Headset; public bool MicOn; public bool Talking; public bool MutedByMe; public bool IsMe; }
+        public struct PlayerRow { public uint Id; public string Name; public HeadsetType Headset; public bool MicOn; public bool Talking; public bool MutedByMe; public bool IsMe; public Color32 Color; }
 
         public static List<PlayerRow> Players()
         {
             var rows = new List<PlayerRow>();
             if (Net == null) return rows;
-            rows.Add(new PlayerRow { Id = Net.LocalId, Name = Net.PlayerName, Headset = Net.LocalHeadset, MicOn = MicOn, Talking = Voice && Voice.IsTalking, IsMe = true });
+            rows.Add(new PlayerRow { Id = Net.LocalId, Name = Net.PlayerName, Headset = Net.LocalHeadset, MicOn = MicOn, Talking = Voice && Voice.IsTalking, IsMe = true, Color = Net.PlayerColor });
             foreach (var p in Net.Peers.Values)
                 rows.Add(new PlayerRow { Id = p.Id, Name = p.Name, Headset = p.Headset, MicOn = p.MicOn,
-                                         Talking = Voice && Voice.IsPlayerTalking(p.Id), MutedByMe = IsPlayerMuted(p.Id) });
+                                         Talking = Voice && Voice.IsPlayerTalking(p.Id), MutedByMe = IsPlayerMuted(p.Id), Color = p.Color });
             return rows;
         }
 

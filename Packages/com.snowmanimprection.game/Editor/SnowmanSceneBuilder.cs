@@ -5,7 +5,8 @@
 //   * the VR player at the lobby spawn: head camera + controllers (Input System tracking),
 //     ArmLocomotion, the snowman with mittens, and hand spheres that press keys
 //   * multiplayer: SnowmanNetwork + VoiceChat + NetSettings asset + the remote snowman prefab
-//   * the lobby computer (poke the keys with your mittens to type a room code, join, quick join, mic)
+//   * the lobby computer on the lobby desk, running Snowman OS (poke the keys with your mittens:
+//     room codes, name, colour, microphone, players, credits)
 //   * ShardBorn and Singularity standing at their spawn markers (no AI yet)
 // Saved to Assets/Scenes/SnowmanImprection.unity and added to Build Settings.
 
@@ -77,6 +78,7 @@ namespace SnowmanImprection.EditorTools
                 if (s.displayName == "Snowman Player" && SnowmanPlayerSetup.FindModelQuiet()) continue;
                 if (s.displayName == "ShardBorn" && Find("ShardBorn_Quest", null) != null) continue;
                 if (s.displayName == "Singularity" && Find("Singularity_Quest", null) != null) continue;
+                if (s.displayName == "Lobby Computer" && Find("LobbyComputer", "Model") != null) continue;
                 Debug.Log("[Snowman] Importing sample: " + s.displayName);
                 if (s.Import()) any = true;
             }
@@ -282,7 +284,58 @@ namespace SnowmanImprection.EditorTools
             return s;
         }
 
+        /// The lobby computer model (Lobby Computer sample) on the map's computer desk, running Snowman OS.
+        /// Falls back to the old primitive keyboard if the sample isn't there.
         static void BuildComputer(Transform marker, Vector3 spawnPos)
+        {
+            var path = Find("LobbyComputer", "Model");
+            var asset = path != null ? AssetDatabase.LoadAssetAtPath<GameObject>(path) : null;
+            if (!asset) { BuildPlaceholderComputer(marker, spawnPos); return; }
+
+            // facing = horizontal direction from the screen towards the player
+            Vector3 facing, screenTarget; float deskTop;
+            if (marker)
+            {
+                facing = ScreenNormal(marker) ?? Vector3.ProjectOnPlane(spawnPos - marker.position, Vector3.up).normalized;
+                // The map's Lobby_Computer marker sits on its monitor, 1.15 m above the desk top and
+                // 2.4 m behind the desk's front edge. Our screen goes 0.75 m in front of it, which puts
+                // the keyboard 0.1 m from the desk edge and hides the map's own monitor and keyboard.
+                screenTarget = marker.position + facing * 0.75f;
+                deskTop = marker.position.y - 1.15f;
+            }
+            else
+            {
+                facing = Vector3.back;
+                screenTarget = spawnPos + new Vector3(0, 0, 3.5f);
+                deskTop = spawnPos.y + 1.25f;
+            }
+            facing.y = 0; facing.Normalize();
+
+            var go = (GameObject)PrefabUtility.InstantiatePrefab(asset);
+            go.name = "Lobby Computer";
+            var root = go.transform;
+            root.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
+            var screen = FindDeep(root, "Screen")?.GetComponent<Renderer>();
+            var kbCase = FindDeep(root, "Keyboard_Case")?.GetComponent<Renderer>();
+            if (!screen || !kbCase) { Debug.LogWarning("[Snowman] LobbyComputer model is missing Screen or Keyboard_Case."); Object.DestroyImmediate(go); BuildPlaceholderComputer(marker, spawnPos); return; }
+
+            // turn the model so its keyboard side faces the player, then slide it into place
+            Vector3 modelFacing = Vector3.ProjectOnPlane(kbCase.bounds.center - screen.bounds.center, Vector3.up).normalized;
+            var rot = Quaternion.LookRotation(facing, Vector3.up) * Quaternion.Inverse(Quaternion.LookRotation(modelFacing, Vector3.up));
+            Vector3 screenOffset = rot * screen.bounds.center; // model origin = desk top
+            root.SetPositionAndRotation(new Vector3(screenTarget.x - screenOffset.x, deskTop, screenTarget.z - screenOffset.z), rot);
+
+            var os = go.AddComponent<SnowmanOS>();
+            os.screen = screen;
+            var fontPath = Find("DejaVuSansMono-Bold", "Font");
+            if (fontPath != null) os.font = AssetDatabase.LoadAssetAtPath<Font>(fontPath);
+            const string matPath = OutDir + "/Materials/SnowmanOS_Unlit.mat";
+            var mat = AssetDatabase.LoadAssetAtPath<Material>(matPath);
+            if (!mat) { Directory.CreateDirectory(OutDir + "/Materials"); mat = SnowmanOS.UnlitMaterial(); AssetDatabase.CreateAsset(mat, matPath); }
+            os.uiMaterial = mat; // keeps the unlit shader in builds
+        }
+
+        static void BuildPlaceholderComputer(Transform marker, Vector3 spawnPos)
         {
             Vector3 pos; Vector3 facing; // facing = direction the screen faces (towards the player)
             if (marker)
