@@ -6,7 +6,7 @@
 // Tabs (UP / DOWN arrows change tab, like the list on the left of the screen):
 //   ROOM        type a code, ENTER joins it.  OPTION 1 quick join, OPTION 2 leave, OPTION 3 random code
 //   NAME        type a name, ENTER saves it
-//   COLOR       OPTION 1/2/3 pick red/green/blue, number keys 0-9 set it, ENTER saves (your mittens)
+//   COLOR       OPTION 1/2/3 pick red/green/blue, number keys 0-9 set it, ENTER saves (your snow, mittens and hat)
 //   MICROPHONE  OPTION 1 mic on/off, OPTION 2 mic volume, OPTION 3 voice volume (other players)
 //   PLAYERS     who is in your room. Number keys pick a player, OPTION 1 mutes them, OPTION 2/3 change page
 //   CREDITS
@@ -94,7 +94,7 @@ namespace SnowmanImprection.Lobby
         readonly Renderer[,] colorCells = new Renderer[3, 9];
         readonly Renderer[] colorRowBg = new Renderer[3];
         readonly TextMesh[] colorValues = new TextMesh[3];
-        Renderer colorSwatch, colorSaved;
+        readonly List<Renderer> previewSnow = new(), previewHat = new(), previewMitten = new();
         // mic
         TextMesh micState, micVol, voiceVol, micWarn;
         Renderer micPill;
@@ -321,11 +321,17 @@ namespace SnowmanImprection.Lobby
                 for (int i = 0; i < 9; i++) colorCells[c, i] = Rect(p, 640 + i * 58, y + 10, 50, 56, panel, 2f, "Cell");
                 colorValues[c] = Label(p, "", 1210, y + 40, 50, text);
             }
-            Rect(p, 1310, 262, 236, 236, line, 1.5f, "SwatchFrame");
-            colorSwatch = Rect(p, 1318, 270, 220, 220, Color.white, 2f, "Swatch");
-            Label(p, "NEW", 1428, 530, 28, dim);
-            colorSaved = Rect(p, 1360, 580, 136, 80, Color.white, 2f, "Saved");
-            Label(p, "NOW", 1428, 690, 28, dim);
+            // a little blocky snowman showing the colours you'd get
+            previewSnow.Clear(); previewHat.Clear(); previewMitten.Clear();
+            previewHat.Add(Rect(p, 1385, 240, 90, 76, Color.black, 2f, "PreviewHat"));
+            previewHat.Add(Rect(p, 1362, 316, 136, 16, Color.black, 2f, "PreviewBrim"));
+            previewSnow.Add(Rect(p, 1380, 332, 100, 100, Color.white, 2f, "PreviewHead"));
+            previewSnow.Add(Rect(p, 1350, 442, 160, 170, Color.white, 2f, "PreviewBody"));
+            previewMitten.Add(Rect(p, 1300, 470, 40, 56, Color.red, 2f, "PreviewMittenL"));
+            previewMitten.Add(Rect(p, 1520, 470, 40, 56, Color.red, 2f, "PreviewMittenR"));
+            Rect(p, 1340, 492, 10, 12, new Color32(100, 60, 30, 255), 2f, "PreviewArmL");
+            Rect(p, 1510, 492, 10, 12, new Color32(100, 60, 30, 255), 2f, "PreviewArmR");
+            Label(p, "PREVIEW", 1430, 650, 28, dim);
         }
 
         void DrawMic()
@@ -565,8 +571,10 @@ namespace SnowmanImprection.Lobby
                         for (int i = 0; i < 9; i++) SetColor(colorCells[c, i], i < rgb[c] ? on : panel);
                         colorValues[c].text = rgb[c].ToString();
                     }
-                    SetColor(colorSwatch, PickedColor());
-                    SetColor(colorSaved, (Color)GameComputerAPI.PlayerColor);
+                    Player.SnowmanAvatar.Colors(PickedColor(), out var snow, out var hat, out var mitten);
+                    foreach (var r in previewSnow) SetColor(r, snow);
+                    foreach (var r in previewHat) SetColor(r, hat);
+                    foreach (var r in previewMitten) SetColor(r, mitten);
                     break;
 
                 case Tab.Microphone:

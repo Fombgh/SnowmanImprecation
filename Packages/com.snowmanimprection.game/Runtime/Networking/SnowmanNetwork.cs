@@ -51,9 +51,9 @@ namespace SnowmanImprection.Net
         public ushort LocalWeight { get; private set; } = 100;
         public float UploadKbps { get; private set; } = 4000f;
         public string PlayerName => playerName;
-        /// Your snowman colour (the mittens). Saved between sessions and sent to everyone in the room.
+        /// Your snowman colour (snow, darker mittens, opposite-colour hat). Saved between sessions and sent to everyone in the room.
         public Color32 PlayerColor => playerColor;
-        public static readonly Color32 DefaultColor = new Color32(140, 8, 13, 255); // the mittens' original red
+        public static readonly Color32 DefaultColor = new Color32(255, 255, 255, 255); // white = the classic snowman
         /// People connected to the lobby server right now (0 = unknown, the server sends it with the room list).
         public int OnlineCount { get; private set; }
         public int PlayerCount => Status == NetStatus.InRoom ? peers.Count + 1 : 0;

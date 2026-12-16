@@ -5,7 +5,7 @@
 - **Snowman OS** (`SnowmanOS`, `OSKey`): the computer's screen. Up/Down change tab:
   - Room: type a code, Enter joins it. Option 1 quick join, Option 2 leave, Option 3 random code. Shows your room, players in it, how many people are online and a reminder that Option 1 joins a random public lobby.
   - Name: type a name (up to 12), Enter saves it.
-  - Color: Option 1/2/3 pick red/green/blue, 0-9 set the amount, Enter saves. Colours your mittens and is sent to everyone in the room.
+  - Color: Option 1/2/3 pick red/green/blue, 0-9 set the amount, Enter saves, with a little snowman preview. The snow becomes that colour, the mittens a darker shade of it, and the hat the opposite colour (black snowman = white hat, blue snowman = dark red hat). White (9/9/9, the default) is the classic look. Sent to everyone in the room.
   - Microphone: Option 1 mic on/off, Option 2 mic volume, Option 3 voice volume, plus a live mic level meter.
   - Players: everyone in your room with their headset, colour and mic. 1-9 pick a player, Option 1 mutes them, Option 2/3 change page.
   - Credits.

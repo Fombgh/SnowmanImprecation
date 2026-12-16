@@ -49,7 +49,7 @@ namespace SnowmanImprection.Net
         public static NetStatus Status => Net != null ? Net.Status : NetStatus.Offline;
 
         // ---------- colour ----------
-        /// Your snowman colour (the mittens). Setting it saves it and sends it to the room.
+        /// Your snowman colour (snow, darker mittens, opposite-colour hat). Setting it saves it and sends it to the room.
         public static Color32 PlayerColor { get => Net != null ? Net.PlayerColor : SnowmanNetwork.DefaultColor; set => Net?.SetPlayerColor(value); }
 
         // ---------- mic / audio ----------

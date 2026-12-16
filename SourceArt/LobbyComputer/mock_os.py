@@ -71,15 +71,32 @@ s.im.save(OUT + "os_name.png")
 # COLOR
 s = frame("COLOR")
 s.text("COLOR:", 994, 150, 90, TEXT)
-names = ["RED", "GREEN", "BLUE"]; cols = [(230, 64, 64), (77, 217, 89), (77, 140, 242)]; rgb = [2, 6, 9]; sel = 1
+names = ["RED", "GREEN", "BLUE"]; cols = [(230, 64, 64), (77, 217, 89), (77, 140, 242)]; rgb = [0, 3, 9]; sel = 2
 for c in range(3):
     y = 270 + c * 130
     s.rect(430, y - 14, 830, 104, tuple(int(a * 0.35 + b * 0.65) for a, b in zip(ACC, BG)) if c == sel else BG)
     s.text(f"OPTION {c + 1}", 450, y + 18, 22, DIM, "lm"); s.text(names[c], 450, y + 56, 40, cols[c], "lm")
     for i in range(9): s.rect(640 + i * 58, y + 10, 50, 56, cols[c] if i < rgb[c] else PANEL)
     s.text(str(rgb[c]), 1210, y + 40, 50, TEXT)
-s.rect(1310, 262, 236, 236, LINE); s.rect(1318, 270, 220, 220, tuple(int(v / 9 * 255) for v in rgb))
-s.text("NEW", 1428, 530, 28, DIM); s.rect(1360, 580, 136, 80, (140, 8, 13)); s.text("NOW", 1428, 690, 28, DIM)
+def colors(c):
+    import colorsys
+    r, g, b = [x / 255 for x in c]
+    if min(r, g, b) > 0.99: return (c, (9, 9, 10), (140, 8, 13))
+    h, sat, v = colorsys.rgb_to_hsv(r, g, b)
+    mit = tuple(int(x * 0.55) for x in c)
+    if sat < 0.2:
+        hv = (0.85 + 0.15 * (1 - v * 2)) if v < 0.5 else (0.15 + (0.04 - 0.15) * (v - 0.5) * 2)
+        hat = colorsys.hsv_to_rgb(h, sat, hv)
+    else:
+        hv = 0.85 if v < 0.35 else v * 0.55
+        hat = colorsys.hsv_to_rgb((h + 1 / 3) % 1, max(sat, 0.6), hv)
+    return (c, tuple(int(x * 255) for x in hat), mit)
+def mini(s, ox, oy, c, k=1.0):
+    snow, hat, mit = colors(c)
+    R = lambda x, y, w, h, col: s.rect(ox + (x - 1300) * k, oy + (y - 240) * k, w * k, h * k, col)
+    R(1385, 240, 90, 76, hat); R(1362, 316, 136, 16, hat); R(1380, 332, 100, 100, snow); R(1350, 442, 160, 170, snow)
+    R(1300, 470, 40, 56, mit); R(1520, 470, 40, 56, mit); R(1340, 492, 10, 12, (100, 60, 30)); R(1510, 492, 10, 12, (100, 60, 30))
+mini(s, 1300, 240, tuple(int(v / 9 * 255) for v in rgb)); s.text("PREVIEW", 1430, 650, 28, DIM)
 s.im.save(OUT + "os_color.png")
 # MIC
 s = frame("MICROPHONE")
@@ -120,3 +137,9 @@ sheet = Image.new("RGB", (1620, 1390), (40, 40, 40))
 for i, im in enumerate(ims): sheet.paste(im, (10 + (i % 2) * 810 - 0, 10 + (i // 2) * 460))
 sheet.save(OUT + "os_all_tabs.png")
 print("ok")
+
+# colour examples
+ex = Image.new("RGB", (1500, 560), BG); e = S(); e.im = ex; e.d = ImageDraw.Draw(ex)
+for i, (nm, c) in enumerate([("WHITE (DEFAULT)", (255, 255, 255)), ("BLACK", (0, 0, 0)), ("BLUE", (0, 0, 255)), ("RED", (255, 0, 0)), ("GREEN", (0, 255, 0)), ("PURPLE", (141, 0, 255))]):
+    mini(e, 30 + i * 245, 40, c, 0.75); e.text(nm, 30 + i * 245 + 98, 470, 26, TEXT)
+ex.save(OUT + "snowman_colors.png")
