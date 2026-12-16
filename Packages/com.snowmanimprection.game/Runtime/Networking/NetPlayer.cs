@@ -1,5 +1,5 @@
 // Snowman Imprection - multiplayer
-// Syncs a player's body, head and both hands.
+// Syncs a player's body, head, both hands and the mitten pose (fingers + thumbs).
 //  Local:  put on your player rig (the arm locomotion rig). Drag in the head camera and the two
 //          hand transforms. Each player always runs their own body, so movement never lags.
 //  Remote: put on the remote player prefab (head + hands + body meshes). SnowmanNetwork spawns
@@ -20,6 +20,8 @@ namespace SnowmanImprection.Net
         public Transform head;
         public Transform leftHand;
         public Transform rightHand;
+        [Tooltip("Optional snowman model. Local: its mitten values are sent. Remote: received values are applied.")]
+        public SnowmanImprection.Player.SnowmanAvatar avatar;
 
         [Header("Remote only")]
         [Tooltip("Voice plays from here (usually the head).")]
@@ -33,7 +35,7 @@ namespace SnowmanImprection.Net
         public uint PeerId { get; private set; }
         public bool IsLocal => mode == Mode.Local;
 
-        struct Snap { public float t; public Vector3 bp, hp, lp, rp; public Quaternion br, hr, lr, rr; }
+        struct Snap { public float t; public Vector3 bp, hp, lp, rp; public Quaternion br, hr, lr, rr; public bool hasMittens; public float lf, lt, rf, rt; }
         readonly List<Snap> snaps = new();
         float clockOffset = float.MaxValue; // sender time -> our time
         float nextSend;
@@ -41,6 +43,7 @@ namespace SnowmanImprection.Net
         public void InitRemote(uint id, string displayName)
         {
             mode = Mode.Remote; PeerId = id;
+            if (avatar) { avatar.isLocalPlayer = false; avatar.ApplyLocalVisibility(); }
             SetDisplayName(displayName);
             if (voiceSource) VoiceChat.AttachRemoteSource(id, voiceSource);
         }
@@ -63,8 +66,15 @@ namespace SnowmanImprection.Net
             var w = net.Begin(NetMsg.PlayerPose);
             w.F32(Time.unscaledTime);
             Write(w, body); Write(w, head); Write(w, leftHand); Write(w, rightHand);
+            if (avatar)
+            {   // 4 bytes on the end; older builds just ignore them
+                w.U8(Q(avatar.LeftFingers)); w.U8(Q(avatar.LeftThumb));
+                w.U8(Q(avatar.RightFingers)); w.U8(Q(avatar.RightThumb));
+            }
             net.SendToAll(w, false);
         }
+
+        static byte Q(float v) => (byte)Mathf.RoundToInt(Mathf.Clamp01(v) * 255f);
 
         static void Write(NetWriter w, Transform t)
         {
@@ -80,6 +90,11 @@ namespace SnowmanImprection.Net
             s.hp = r.Vec3(); s.hr = r.Quat();
             s.lp = r.Vec3(); s.lr = r.Quat();
             s.rp = r.Vec3(); s.rr = r.Quat();
+            if (r.Remaining >= 4)
+            {
+                s.hasMittens = true;
+                s.lf = r.U8() / 255f; s.lt = r.U8() / 255f; s.rf = r.U8() / 255f; s.rt = r.U8() / 255f;
+            }
 
             // Track the smallest (fastest-arriving) offset between their clock and ours.
             float off = Time.unscaledTime - s.t;
@@ -106,6 +121,8 @@ namespace SnowmanImprection.Net
             Apply(head, a.hp, b.hp, a.hr, b.hr, k);
             Apply(leftHand, a.lp, b.lp, a.lr, b.lr, k);
             Apply(rightHand, a.rp, b.rp, a.rr, b.rr, k);
+            if (avatar && b.hasMittens)
+                avatar.SetMittens(Mathf.Lerp(a.lf, b.lf, k), Mathf.Lerp(a.lt, b.lt, k), Mathf.Lerp(a.rf, b.rf, k), Mathf.Lerp(a.rt, b.rt, k));
             if (nameTag && head) nameTag.transform.position = head.position + Vector3.up * 0.35f;
         }
 

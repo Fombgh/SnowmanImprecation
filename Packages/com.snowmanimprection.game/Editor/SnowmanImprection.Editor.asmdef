@@ -1,8 +1,13 @@
 {
     "name": "SnowmanImprection.Editor",
     "rootNamespace": "SnowmanImprection.EditorTools",
-    "references": ["SnowmanImprection.Runtime"],
-    "includePlatforms": ["Editor"],
+    "references": [
+        "SnowmanImprection.Runtime",
+        "SnowmanImprection.Input"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
     "excludePlatforms": [],
     "allowUnsafeCode": false,
     "overrideReferences": false,
