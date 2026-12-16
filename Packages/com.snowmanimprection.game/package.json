@@ -1,0 +1,34 @@
+{
+  "name": "com.snowmanimprection.game",
+  "version": "0.1.0",
+  "displayName": "Snowman Imprection",
+  "description": "VR horror game for Quest 2, 3, 3S and Steam Frame: gorilla-style arm locomotion, headset-shared multiplayer with proximity voice, the Snowman map and the ShardBorn and Singularity monsters.",
+  "unity": "2021.3",
+  "keywords": [
+    "vr",
+    "quest",
+    "horror",
+    "locomotion",
+    "multiplayer"
+  ],
+  "dependencies": {
+    "com.unity.cloud.gltfast": "6.0.1"
+  },
+  "samples": [
+    {
+      "displayName": "Snowman Map",
+      "description": "Map v3: lobby, the Mines, boss arena and crystal cave (FBX + textures). Import settings are applied automatically.",
+      "path": "Samples~/SnowmanMap"
+    },
+    {
+      "displayName": "ShardBorn",
+      "description": "ShardBorn monster (PC VR and Quest), his sword and the summon effects, as glTF (.glb).",
+      "path": "Samples~/ShardBorn"
+    },
+    {
+      "displayName": "Singularity",
+      "description": "Singularity (Void Demon) with materials, shaders, Animator and prefabs. Sets itself up after import (Tools > Singularity > Set Up).",
+      "path": "Samples~/Singularity"
+    }
+  ]
+}

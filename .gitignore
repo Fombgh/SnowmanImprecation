@@ -1,0 +1,13 @@
+# Unity project folders, in case a test project is ever opened here
+[Ll]ibrary/
+[Tt]emp/
+[Oo]bj/
+[Bb]uild/
+[Bb]uilds/
+[Ll]ogs/
+[Uu]ser[Ss]ettings/
+*.blend1
+*.blend2
+.DS_Store
+Thumbs.db
+node_modules/

@@ -1,1 +1,66 @@
-# SnowmanImprecation
+# Snowman Imprection
+
+VR horror game for Quest 2, 3, 3S and Steam Frame. Gorilla-style arm locomotion; explore, fight or run from monsters.
+
+## What's in this repo
+
+| Folder | What it is |
+|---|---|
+| `Packages/com.snowmanimprection.game` | **The Unity package.** Scripts, map, monsters. This is what Unity installs. |
+| `Server/lobby-server.js` | Lobby server for multiplayer. Runs on a small Linux server or your PC, not in Unity. |
+| `SourceArt/` | Blender files, map generator script and preview renders. Not needed in Unity. |
+| `Docs/` | Notes: `Multiplayer.md`, `Map.md`, `ShardBorn.md`. |
+
+## Install in Unity (2021.3 or newer)
+
+1. Install [Git](https://git-scm.com/downloads) on your PC and restart Unity Hub (Unity uses it to download the package).
+2. In Unity: **Window > Package Manager > + > Add package from git URL...** and paste:
+
+   ```
+   https://github.com/Fombgh/SnowmanImprecation.git?path=/Packages/com.snowmanimprection.game
+   ```
+
+3. Unity installs the package and glTFast (needed for the `.glb` monsters).
+4. In Package Manager, select **Snowman Imprection > Samples** and click **Import** on:
+   - **Snowman Map**: map v3. Import settings (colliders, Point filtering, ASTC) are applied automatically.
+   - **ShardBorn**: ShardBorn, his sword and the summon effects.
+   - **Singularity**: sets itself up after import. If it doesn't, run **Tools > Singularity > Set Up**.
+
+The samples are copied into `Assets/Samples/Snowman Imprection/...`, so you can edit them freely.
+
+**If the repository is private**, Unity needs to be signed in to GitHub through Git. The easiest way is to install
+[GitHub Desktop](https://desktop.github.com/) and sign in once, or make the repository public in its Settings.
+
+### Updating
+
+When something changes here, open Package Manager, select Snowman Imprection and click **Update**
+(or delete the `com.snowmanimprection.game` entry from `Packages/packages-lock.json` to force a re-download).
+Samples are copies, so re-import a sample to get its new version (this overwrites changes you made to that copy).
+
+## Player rig (arm locomotion)
+
+You need an XR plugin first: **Project Settings > XR Plug-in Management**, tick **OpenXR** (PC VR / Steam Frame)
+and **Oculus** or **OpenXR** for Android (Quest).
+
+1. Make an empty object `Player` on a new layer called **Player**. Add a **Rigidbody** and **ArmLocomotion**.
+2. Put an **XR Origin** (from XR Interaction Toolkit) or your own camera + two tracked controllers under `Player`.
+   Tracking origin: **Floor**.
+3. On ArmLocomotion, drag in the head camera and both controllers. For hand models, put them **outside** the
+   controllers (directly under `Player`) and drag them into Left/Right Hand Visual.
+4. **Climbable Layers**: everything except **Player**.
+5. Tweak `Jump Multiplier` / `Max Jump Speed` to taste.
+
+Put your hands on anything with a collider and pull; let go mid-swing to launch.
+
+## Multiplayer
+
+See `Docs/Multiplayer.md`. The scripts are already in the package, so skip its "copy Scripts" step.
+Create the settings with **Assets > Create > Snowman > Net Settings**, add `SnowmanNetwork` + `VoiceChat`
+to a `Network` object, and add `NetPlayer` (Local) to the `Player` rig.
+
+Run the lobby server with `node Server/lobby-server.js` (Node 18+, TCP 7777 / UDP 7778).
+
+## Status
+
+Nothing here has been run on a headset yet. The runtime scripts compile against Unity 2021.3's API;
+the editor script and the samples have not been opened in Unity. Send any red Console error back to Claude.
