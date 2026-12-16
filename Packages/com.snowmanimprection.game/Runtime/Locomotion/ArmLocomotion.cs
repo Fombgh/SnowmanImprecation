@@ -196,6 +196,23 @@ namespace SnowmanImprection.Locomotion
             SetVelocity(Vector3.ClampMagnitude(v, maxJumpSpeed));
         }
 
+        /// Move the whole rig (respawn, portals). Stops all movement and lets go of both hands.
+        public void Teleport(Vector3 rootPosition, Quaternion rootRotation)
+        {
+            if (!body) body = GetComponent<Rigidbody>();
+            transform.SetPositionAndRotation(rootPosition, rootRotation);
+            body.position = rootPosition;
+            body.rotation = rootRotation;
+            SetVelocity(Vector3.zero);
+            body.angularVelocity = Vector3.zero;
+            Physics.SyncTransforms();
+            left.touching = right.touching = false;
+            if (leftController) left.pos = leftController.position;
+            if (rightController) right.pos = rightController.position;
+            if (history != null) for (int i = 0; i < history.Length; i++) history[i] = Vector3.zero;
+            wasTouching = false;
+        }
+
         void SetVelocity(Vector3 v)
         {
 #if UNITY_6000_0_OR_NEWER

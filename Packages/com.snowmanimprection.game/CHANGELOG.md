@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.11.0 - 2026-12-16
+- **Player health and death** (`Runtime/Combat`):
+  - `PlayerStats`: one per player. Health (100 by default), max health, alive/dead, deaths, what hit you last, time
+    alive, a short no-damage window after each hit and after spawning, optional regeneration. Your own headset owns
+    your health and tells the room (new `PlayerStats` message); hitting another player sends the hit to their headset
+    (new `PlayerDamage` message). `PlayerStats.Local`, `PlayerStats.Of(peerId)`, `PlayerStats.All` for other scripts.
+  - `DamageDealer`: put it on a monster, weapon or trap with a collider. Inspector: damage per hit, one-hit kill,
+    hit once per touch or keep hitting every N seconds, only while armed (for attack animations), knockback, and
+    the jumpscare model + scream to use if it kills you. Each headset checks only its own player, so a hit counts once.
+  - `PlayerDeath`: at 0 health the monster that killed you lunges at your face with a scream, red flash and controller
+    buzz, the screen fades to black, you're moved to the spawn point and get full health back.
+  - **Health upgrades**: everyone spawns with 100 (`PlayerStats.startingHealth`). `HealthUpgrade` is a pickup
+    (spinning, bobbing) that raises max health by "Extra Max Health" (25 by default, optionally healing that much
+    too). Upgrades stay through death and respawn, up to `maxHealthCap` (500), and the new max is sent to the room.
+    Either every player can grab it once, or it's shared: first to touch it takes it for everyone and it comes back
+    after a set time. Scripts can call `PlayerStats.AddMaxHealth(amount)` / `ResetUpgrades()`.
+  - `ArmLocomotion.Teleport` moves the rig and lets go of both hands.
+- Build Game Scene adds PlayerStats + PlayerDeath to the player (respawn at the lobby spawn), PlayerStats to the
+  remote snowman prefab, and a hitbox + DamageDealer to ShardBorn (34 per hit) and Singularity (40 per hit) so you can
+  test it by walking into them. Run Build Game Scene again to get it.
+
 ## 0.7.0 - 2026-12-16
 - **Release-ready multiplayer.**
   - Auto-reconnect: after a Wi-Fi drop, a server restart or the headset waking from sleep, the game reconnects (2 s, doubling up to 60 s) and goes back into the same room. Only one warning while no server can be reached.

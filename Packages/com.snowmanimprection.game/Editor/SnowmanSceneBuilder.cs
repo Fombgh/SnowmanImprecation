@@ -9,7 +9,9 @@
 //   * multiplayer: SnowmanNetwork + VoiceChat + NetSettings asset + the remote snowman prefab
 //   * the lobby computer on the lobby desk, running Snowman OS (poke the keys with your mittens:
 //     room codes, name, colour, microphone, players, credits)
-//   * ShardBorn and Singularity standing at their spawn markers (no AI yet)
+//   * ShardBorn and Singularity standing at their spawn markers (no AI yet). Touching one hurts
+//     (DamageDealer), so you can test health, the jumpscare and the respawn
+//   * player health (PlayerStats) and death (PlayerDeath: jumpscare, back to the lobby spawn)
 //   * boss-pen bars and invisible walls on the BossOnly layer (block players, not monsters)
 //   * summon pads on the 4 giant crystals (stub: logs + an event, no boss spawn yet)
 //   * no headset? desktop test controls take over (mouse + WASD), see DesktopTestControls
@@ -19,6 +21,7 @@
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using SnowmanImprection.Combat;
 using SnowmanImprection.Lobby;
 using SnowmanImprection.Locomotion;
 using SnowmanImprection.Net;
@@ -230,9 +233,26 @@ namespace SnowmanImprection.EditorTools
             localNet.rightHand = loco.rightHandVisual;
             localNet.avatar = avatar;
 
+            // ---- health + death (jumpscare, then back here)
+            var respawn = new GameObject("RespawnPoint").transform;
+            respawn.SetPositionAndRotation(spawnPos, spawnYaw);
+            player.AddComponent<PlayerStats>();
+            var death = player.AddComponent<PlayerDeath>();
+            death.spawnPoint = respawn;
+            death.disableWhileDead = new Behaviour[] { loco, player.GetComponent<DesktopTestControls>() };
+
             // ---- multiplayer
             var settings = LoadOrCreateNetSettings();
             var remote = AssetDatabase.LoadAssetAtPath<NetPlayer>(OutDir + "/RemoteSnowman.prefab") ?? SnowmanPlayerSetup.CreateRemotePrefab();
+            if (remote && !remote.GetComponent<PlayerStats>())
+            {   // prefab from an older Build Game Scene: give it health so other players' hits and health show up
+                var path = AssetDatabase.GetAssetPath(remote);
+                var root = PrefabUtility.LoadPrefabContents(path);
+                root.AddComponent<PlayerStats>();
+                PrefabUtility.SaveAsPrefabAsset(root, path);
+                PrefabUtility.UnloadPrefabContents(root);
+                remote = AssetDatabase.LoadAssetAtPath<NetPlayer>(path);
+            }
             var netGo = new GameObject("Network");
             var net = netGo.AddComponent<SnowmanNetwork>();
             netGo.AddComponent<VoiceChat>();
@@ -247,8 +267,8 @@ namespace SnowmanImprection.EditorTools
 
             // ---- monsters (models only, no AI yet)
             var monsters = new GameObject("Monsters (no AI yet)").transform;
-            PlaceMonster(monsters, Find("Singularity_Quest", "Prefab"), map ? FindDeep(map, "BossSpawn_Arena") : null);
-            PlaceMonster(monsters, Find("ShardBorn_Quest", null), map ? FindFirstStartingWith(map, "MonsterSpawn_") : null);
+            AddHitbox(PlaceMonster(monsters, Find("Singularity_Quest", "Prefab"), map ? FindDeep(map, "BossSpawn_Arena") : null), 40f);
+            AddHitbox(PlaceMonster(monsters, Find("ShardBorn_Quest", null), map ? FindFirstStartingWith(map, "MonsterSpawn_") : null), 34f);
             SetLayer(monsters.gameObject, monsterLayer);
 
             // ---- boss summon pads on the giant crystals (stub)
@@ -437,14 +457,34 @@ namespace SnowmanImprection.EditorTools
             return null;
         }
 
-        static void PlaceMonster(Transform parent, string assetPath, Transform at)
+        static GameObject PlaceMonster(Transform parent, string assetPath, Transform at)
         {
-            if (assetPath == null) return;
+            if (assetPath == null) return null;
             var asset = AssetDatabase.LoadAssetAtPath<GameObject>(assetPath);
-            if (!asset) return;
+            if (!asset) return null;
             var go = (GameObject)PrefabUtility.InstantiatePrefab(asset, parent);
             if (at) go.transform.SetPositionAndRotation(at.position, Quaternion.Euler(0, at.eulerAngles.y, 0));
             else go.transform.position = new Vector3(parent.childCount * 6f, 0, 20f);
+            return go;
+        }
+
+        /// A trigger box around the monster's body + a DamageDealer, so touching it hurts (edit the numbers on it).
+        static void AddHitbox(GameObject monster, float damage)
+        {
+            if (!monster) return;
+            var rends = monster.GetComponentsInChildren<Renderer>();
+            if (rends.Length == 0) return;
+            var b = rends[0].bounds;
+            foreach (var r in rends) b.Encapsulate(r.bounds);
+            var box = monster.AddComponent<BoxCollider>();
+            box.isTrigger = true;
+            var t = monster.transform;
+            box.center = t.InverseTransformPoint(b.center);
+            var s = t.lossyScale;
+            box.size = new Vector3(b.size.x / Mathf.Max(0.0001f, Mathf.Abs(s.x)), b.size.y / Mathf.Max(0.0001f, Mathf.Abs(s.y)),
+                b.size.z / Mathf.Max(0.0001f, Mathf.Abs(s.z))) * 0.8f; // a bit inside the outline, so grazing doesn't count
+            var dd = monster.AddComponent<DamageDealer>();
+            dd.damagePerHit = damage;
         }
 
         static Material Unlit(Color c)
