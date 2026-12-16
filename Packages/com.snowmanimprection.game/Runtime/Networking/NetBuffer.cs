@@ -56,7 +56,14 @@ namespace SnowmanImprection.Net
         public bool Bool() => U8() != 0;
         public ushort U16() { ushort v = (ushort)(U8() | (U8() << 8)); return v; }
         public uint U32() { uint v = 0; for (int i = 0; i < 4; i++) v |= (uint)U8() << (8 * i); return v; }
-        public float F32() => BitConverter.Int32BitsToSingle((int)U32());
+        /// Floats from the network are checked: NaN, infinity or absurd values (from a broken or modded
+        /// client) throw, and the message is dropped instead of breaking physics or interpolation.
+        public float F32()
+        {
+            float f = BitConverter.Int32BitsToSingle((int)U32());
+            if (float.IsNaN(f) || float.IsInfinity(f) || f > 1e7f || f < -1e7f) throw new InvalidOperationException("bad float");
+            return f;
+        }
         public Vector3 Vec3() => new Vector3(F32(), F32(), F32());
         public Quaternion Quat()
         {

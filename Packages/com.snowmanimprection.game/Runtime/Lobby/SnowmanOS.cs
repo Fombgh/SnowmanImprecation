@@ -8,7 +8,8 @@
 //   NAME        type a name, ENTER saves it
 //   COLOR       OPTION 1/2/3 pick red/green/blue, number keys 0-9 set it, ENTER saves (your snow, mittens and hat)
 //   MICROPHONE  OPTION 1 mic on/off, OPTION 2 mic volume, OPTION 3 voice volume (other players)
-//   PLAYERS     who is in your room. Number keys pick a player, OPTION 1 mutes them, OPTION 2/3 change page
+//   PLAYERS     who is in your room. 1-9 pick a player, 0 next page. OPTION 1 mute, OPTION 2 block,
+//               OPTION 3 report (press again to change the reason, ENTER sends it)
 //   CREDITS
 // BACKSPACE deletes the last letter on the Room and Name tabs.
 //
@@ -67,6 +68,7 @@ namespace SnowmanImprection.Lobby
         int[] rgb = { 5, 0, 0 };
         int colorChannel;
         int selectedPlayer, playerPage;
+        uint reportTarget; int reportReason; float reportUntil; // report waiting for ENTER
         string toast = ""; float toastUntil;
         bool started, built;
         float nextRefresh, nextOnlinePoll;
@@ -440,16 +442,35 @@ namespace SnowmanImprection.Lobby
                 {
                     var list = GameComputerAPI.Players();
                     int pages = Mathf.Max(1, (list.Count + 8) / 9);
+                    bool reporting = Time.unscaledTime < reportUntil;
                     if (k.kind == OSKey.Kind.Character && k.character >= '1' && k.character <= '9')
-                        selectedPlayer = Mathf.Min(playerPage * 9 + (k.character - '1'), list.Count - 1);
-                    else if (k.kind == OSKey.Kind.Option2) playerPage = (playerPage + pages - 1) % pages;
-                    else if (k.kind == OSKey.Kind.Option3) playerPage = (playerPage + 1) % pages;
-                    else if (k.kind == OSKey.Kind.Option1 && selectedPlayer >= 0 && selectedPlayer < list.Count)
+                    { selectedPlayer = Mathf.Min(playerPage * 9 + (k.character - '1'), list.Count - 1); reportUntil = 0f; }
+                    else if (k.kind == OSKey.Kind.Character && k.character == '0') playerPage = (playerPage + 1) % pages;
+                    else if (k.kind == OSKey.Kind.Enter && reporting)
+                    {
+                        reportUntil = 0f;
+                        GameComputerAPI.ReportPlayer(reportTarget, GameComputerAPI.ReportReasons[reportReason]);
+                        Toast("REPORT SENT. THANK YOU!");
+                    }
+                    else if ((k.kind == OSKey.Kind.Option1 || k.kind == OSKey.Kind.Option2 || k.kind == OSKey.Kind.Option3)
+                             && selectedPlayer >= 0 && selectedPlayer < list.Count)
                     {
                         var row = list[selectedPlayer];
-                        if (row.IsMe) Toast("THAT'S YOU! USE THE MICROPHONE TAB", true);
-                        else { GameComputerAPI.MutePlayer(row.Id, !row.MutedByMe); Toast((row.MutedByMe ? "UNMUTED " : "MUTED ") + row.Name.ToUpperInvariant()); }
+                        string who = (row.Name ?? "?").ToUpperInvariant();
+                        if (row.IsMe) { Toast("THAT'S YOU! PICK ANOTHER PLAYER", true); break; }
+                        if (k.kind == OSKey.Kind.Option1)
+                        { GameComputerAPI.MutePlayer(row.Id, !row.MutedByMe); Toast((row.MutedByMe ? "UNMUTED " : "MUTED ") + who); }
+                        else if (k.kind == OSKey.Kind.Option2)
+                        { GameComputerAPI.BlockPlayer(row.Id, !row.Blocked); Toast((row.Blocked ? "UNBLOCKED " : "BLOCKED ") + who); }
+                        else
+                        {
+                            // first press picks the player, more presses change the reason, ENTER sends
+                            if (reporting && reportTarget == row.Id) reportReason = (reportReason + 1) % GameComputerAPI.ReportReasons.Length;
+                            else { reportTarget = row.Id; reportReason = 0; }
+                            reportUntil = Time.unscaledTime + 8f;
+                        }
                     }
+                    else if (k.kind != OSKey.Kind.Enter) Toast("PICK A PLAYER WITH 1-9 FIRST", true);
                     break;
                 }
             }
@@ -495,7 +516,7 @@ namespace SnowmanImprection.Lobby
                 Tab.Name => "TYPE YOUR NAME     BACKSPACE  DELETE     ENTER  SAVE",
                 Tab.Color => "OPTION 1 / 2 / 3  RED / GREEN / BLUE     0-9  AMOUNT     ENTER  SAVE",
                 Tab.Microphone => "OPTION 1  MIC ON/OFF     OPTION 2  MIC VOLUME     OPTION 3  VOICE VOLUME",
-                Tab.Players => "1-9  PICK PLAYER     OPTION 1  MUTE / UNMUTE     OPTION 2 / 3  PAGE",
+                Tab.Players => "1-9 PICK   0 PAGE   OPTION 1 MUTE   OPTION 2 BLOCK   OPTION 3 REPORT",
                 _ => "▲ ▼  CHANGE TAB",
             };
             if (t == Tab.Room) nextOnlinePoll = 0f;
@@ -535,6 +556,8 @@ namespace SnowmanImprection.Lobby
                 NetStatus.JoiningRoom => ("JOINING...", amber),
                 _ => ("OFFLINE", warn),
             };
+            string problem = GameComputerAPI.ConnectionProblem;
+            if (st <= NetStatus.Connecting && !string.IsNullOrEmpty(problem)) net = (problem, problem == "RECONNECTING..." ? amber : warn);
             statusNet.text = net.s; SetColor(statusDot, net.c);
             statusRoom.text = GameComputerAPI.InRoom ? $"ROOM {GameComputerAPI.CurrentRoom}   {GameComputerAPI.PlayerCount}/{GameComputerAPI.MaxPlayers}" : "NOT IN A ROOM";
             statusMic.text = GameComputerAPI.MicOn ? "MIC ON" : "MIC OFF";
@@ -552,7 +575,7 @@ namespace SnowmanImprection.Lobby
                     FillSlots(GameComputerAPI.TypedCode, codeChars, codeLines, blink);
                     int online = GameComputerAPI.OnlineCount;
                     roomOnline.text = online > 0 ? (online == 1 ? "1 PERSON ONLINE" : $"{online} PEOPLE ONLINE")
-                                    : st >= NetStatus.Online ? "" : "CONNECTING TO THE SERVER...";
+                                    : st >= NetStatus.Online ? "" : !string.IsNullOrEmpty(problem) ? problem : "CONNECTING TO THE SERVER...";
                     break;
 
                 case Tab.Name:
@@ -613,11 +636,19 @@ namespace SnowmanImprection.Lobby
                         SetColor(row.bg, sel ? accent * 0.45f + panel * 0.55f : panel);
                         SetColor(row.swatch, (Color)pr.Color);
                         row.name.text = (pr.Name ?? "?").ToUpperInvariant() + (pr.IsMe ? "  (YOU)" : "");
-                        row.info.text = Headset(pr.Headset) + "   " + (pr.MutedByMe ? "MUTED" : pr.MicOn ? "MIC ON" : "MIC OFF");
-                        row.info.color = pr.MutedByMe ? warn : dim;
-                        row.talk.gameObject.SetActive(pr.Talking && !pr.MutedByMe);
+                        row.info.text = Headset(pr.Headset) + "   " + (pr.Blocked ? "BLOCKED" : pr.MutedByMe ? "MUTED" : pr.MicOn ? "MIC ON" : "MIC OFF");
+                        row.info.color = pr.Blocked || pr.MutedByMe ? warn : dim;
+                        row.talk.gameObject.SetActive(pr.Talking && !pr.MutedByMe && !pr.Blocked);
                     }
                     playersPage.text = inRoom && pages > 1 ? $"PAGE {playerPage + 1}/{pages}" : "";
+                    if (Time.unscaledTime < reportUntil)
+                    {
+                        string target = "?";
+                        foreach (var pr in list) if (pr.Id == reportTarget) target = (pr.Name ?? "?").ToUpperInvariant();
+                        playersPage.text = $"REPORT {target} FOR {GameComputerAPI.ReportReasons[reportReason]}?   OPTION 3 OTHER REASON   ENTER SEND";
+                        playersPage.color = amber;
+                    }
+                    else playersPage.color = dim;
                     break;
                 }
             }
