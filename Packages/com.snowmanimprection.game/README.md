@@ -5,10 +5,12 @@ for how to install it and set up a scene.
 
 | Folder | What's in it |
 |---|---|
+| `Runtime/Player` | `SnowmanAvatar` poses the snowman (head, body, mittens, stick arms); `MittenInput` reads grip and thumb buttons. |
 | `Runtime/Locomotion` | `ArmLocomotion`: gorilla-style movement by pushing off the world with your hands. |
 | `Runtime/Networking` | Own multiplayer (no Photon): room codes, headset-shared authority, proximity voice. |
 | `Runtime/Plugins/Concentus` | Opus voice codec (pure C#, BSD licence). |
 | `Editor` | Applies the map's Quest import settings automatically. |
+| `Samples~/SnowmanPlayer` | Snowman player model with mittens (rigged FBX). |
 | `Samples~/SnowmanMap` | Map v5 FBX + textures. |
 | `Samples~/ShardBorn` | ShardBorn, sword and summon effects (.glb). |
 | `Samples~/Singularity` | Singularity, ready-made with materials, Animator and prefabs. |

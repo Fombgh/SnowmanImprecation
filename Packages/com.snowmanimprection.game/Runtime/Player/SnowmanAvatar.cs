@@ -1,0 +1,209 @@
+// Snowman Imprection - snowman player body
+// Poses the SnowmanPlayer model (Samples~/Snowman Player) from three tracked points:
+// the head follows the headset, the body hangs under it, the mittens follow the hands and the
+// stick arms stretch from the shoulders to the mittens. Mitten fingers and thumbs curl by
+// LeftFingers / LeftThumb / RightFingers / RightThumb (0 = open, 1 = closed).
+//
+//  Local player:  sources = head camera + ArmLocomotion's Left/Right Hand Visual (so the mittens
+//                 stay on the wall you are holding). Add MittenInput to read grip / thumb buttons.
+//  Remote player: sources = the NetPlayer's Head / Left Hand / Right Hand transforms. NetPlayer
+//                 sends and plays back the mitten values.
+//
+// Bones are found by name, so the script works however Unity imported the FBX's axes.
+
+using UnityEngine;
+using UnityEngine.Rendering;
+
+namespace SnowmanImprection.Player
+{
+    [DefaultExecutionOrder(200)] // after ArmLocomotion and NetPlayer have moved the sources
+    public class SnowmanAvatar : MonoBehaviour
+    {
+        [Header("Tracked sources")]
+        public Transform headSource;
+        public Transform leftHandSource;
+        public Transform rightHandSource;
+
+        [Header("Look")]
+        [Tooltip("Your own head is hidden (only its shadow is drawn) so the hat and nose don't block your view.")]
+        public bool isLocalPlayer = true;
+        [Tooltip("How fast the body turns to face where the head looks (degrees/second).")]
+        public float bodyTurnSpeed = 220f;
+        [Tooltip("Head can turn this far before the body is dragged along.")]
+        public float maxNeckTwist = 60f;
+
+        [Header("Hand fit (right hand; the left is mirrored)")]
+        [Tooltip("Mitten position relative to the controller grip pose, in metres.")]
+        public Vector3 handPositionOffset = Vector3.zero;
+        [Tooltip("Extra mitten rotation (degrees). Use if your controllers report the aim pose instead of the grip pose.")]
+        public Vector3 handRotationOffset = Vector3.zero;
+
+        [Header("Mittens (0 = open, 1 = closed)")]
+        [Range(0, 1)] public float LeftFingers;
+        [Range(0, 1)] public float LeftThumb;
+        [Range(0, 1)] public float RightFingers;
+        [Range(0, 1)] public float RightThumb;
+        [Tooltip("How fast fingers and thumbs move toward the target (per second). 0 = instant.")]
+        public float curlSpeed = 18f;
+
+        // shown values after smoothing
+        float lf, lt, rf, rt;
+
+        class Curl { public Transform bone; public Quaternion open, closed; }
+        class Side
+        {
+            public Transform hand, wrist, arm;
+            public Quaternion handRel, armRestLocal;
+            public Vector3 armRestDir; public float armRestLen; public Vector3 armRestScale; public int armAxis;
+            public Curl fingers, thumb;
+        }
+
+        Transform body, head, eye;
+        Quaternion headRel, bodyRel, bodyYaw;
+        Vector3 bodyFromEye; // in the yaw frame
+        readonly Side left = new Side(), right = new Side();
+        bool ready;
+
+        public void SetMittens(float leftFingers, float leftThumb, float rightFingers, float rightThumb)
+        {
+            LeftFingers = leftFingers; LeftThumb = leftThumb; RightFingers = rightFingers; RightThumb = rightThumb;
+        }
+
+        void Awake()
+        {
+            body = Find("Body"); head = Find("Head"); eye = Find("EyeCenter");
+            var nose = Find("NoseTip");
+            if (!body || !head || !eye || !nose)
+            {
+                Debug.LogError("SnowmanAvatar: put this on the SnowmanPlayer model (bones Body, Head, EyeCenter, NoseTip not found).", this);
+                enabled = false; return;
+            }
+
+            // Model's own frame from the rest pose: forward = towards the carrot nose, up = world up.
+            Vector3 fwd = Vector3.ProjectOnPlane(nose.position - head.position, Vector3.up);
+            Quaternion frame = Quaternion.LookRotation(fwd.sqrMagnitude > 1e-6f ? fwd : transform.forward, Vector3.up);
+            Quaternion inv = Quaternion.Inverse(frame);
+
+            headRel = inv * head.rotation;
+            bodyRel = inv * body.rotation;
+            bodyFromEye = inv * (body.position - eye.position);
+            bodyYaw = frame;
+
+            SetupSide(left, "L", inv);
+            SetupSide(right, "R", inv);
+
+            foreach (var smr in GetComponentsInChildren<SkinnedMeshRenderer>(true))
+                smr.updateWhenOffscreen = true; // bones move far from the import bounds
+            ApplyLocalVisibility();
+            ready = true;
+        }
+
+        void SetupSide(Side s, string sfx, Quaternion inv)
+        {
+            s.hand = Find("Hand_" + sfx); s.wrist = Find("Wrist_" + sfx); s.arm = Find("Arm_" + sfx);
+            if (s.hand) s.handRel = inv * s.hand.rotation;
+            s.fingers = MakeCurl("Fingers_" + sfx);
+            s.thumb = MakeCurl("Thumb_" + sfx);
+            if (s.arm && s.wrist)
+            {
+                s.armRestLocal = Quaternion.Inverse(body.rotation) * s.arm.rotation;
+                Vector3 d = Quaternion.Inverse(s.arm.rotation) * (s.wrist.position - s.arm.position);
+                s.armRestLen = d.magnitude;
+                s.armRestDir = d / Mathf.Max(1e-5f, s.armRestLen);
+                s.armRestScale = s.arm.localScale;
+                Vector3 a = new Vector3(Mathf.Abs(s.armRestDir.x), Mathf.Abs(s.armRestDir.y), Mathf.Abs(s.armRestDir.z));
+                s.armAxis = a.x > a.y && a.x > a.z ? 0 : (a.y > a.z ? 1 : 2);
+            }
+        }
+
+        Curl MakeCurl(string name)
+        {
+            var b = Find(name); var c = Find(name + "_Closed");
+            if (!b || !c) return null;
+            return new Curl { bone = b, open = b.localRotation, closed = c.localRotation };
+        }
+
+        public void ApplyLocalVisibility()
+        {
+            foreach (var smr in GetComponentsInChildren<SkinnedMeshRenderer>(true))
+                if (smr.name.Contains("Head"))
+                    smr.shadowCastingMode = isLocalPlayer ? ShadowCastingMode.ShadowsOnly : ShadowCastingMode.On;
+        }
+
+        void LateUpdate()
+        {
+            if (!ready) return;
+            float dt = Time.deltaTime;
+
+            if (headSource)
+            {
+                // head: rotate with the headset, then slide it so the eye point sits on the headset
+                head.rotation = headSource.rotation * headRel;
+                head.position += headSource.position - eye.position;
+
+                // body: hangs under the head and turns to follow the look direction
+                Vector3 look = Vector3.ProjectOnPlane(headSource.forward, Vector3.up);
+                if (look.sqrMagnitude < 1e-4f) look = Vector3.ProjectOnPlane(headSource.up, Vector3.up) * -1f; // looking straight down
+                if (look.sqrMagnitude > 1e-6f)
+                {
+                    Quaternion target = Quaternion.LookRotation(look, Vector3.up);
+                    bodyYaw = Quaternion.RotateTowards(bodyYaw, target, bodyTurnSpeed * dt);
+                    float twist = Quaternion.Angle(bodyYaw, target);
+                    if (twist > maxNeckTwist) bodyYaw = Quaternion.RotateTowards(bodyYaw, target, twist - maxNeckTwist);
+                }
+                body.SetPositionAndRotation(headSource.position + bodyYaw * bodyFromEye, bodyYaw * bodyRel);
+            }
+
+            PoseHand(left, leftHandSource, true);
+            PoseHand(right, rightHandSource, false);
+
+            float k = curlSpeed <= 0 ? 1f : 1f - Mathf.Exp(-curlSpeed * dt);
+            lf = Mathf.Lerp(lf, LeftFingers, k); lt = Mathf.Lerp(lt, LeftThumb, k);
+            rf = Mathf.Lerp(rf, RightFingers, k); rt = Mathf.Lerp(rt, RightThumb, k);
+            ApplyCurl(left.fingers, lf); ApplyCurl(left.thumb, lt);
+            ApplyCurl(right.fingers, rf); ApplyCurl(right.thumb, rt);
+
+            StretchArm(left); StretchArm(right);
+        }
+
+        void PoseHand(Side s, Transform src, bool isLeft)
+        {
+            if (!s.hand || !src) return;
+            Vector3 p = handPositionOffset, e = handRotationOffset;
+            if (isLeft) { p.x = -p.x; e.y = -e.y; e.z = -e.z; }
+            s.hand.SetPositionAndRotation(src.position + src.rotation * p, src.rotation * Quaternion.Euler(e) * s.handRel);
+        }
+
+        static void ApplyCurl(Curl c, float t)
+        {
+            if (c != null) c.bone.localRotation = Quaternion.SlerpUnclamped(c.open, c.closed, Mathf.Clamp01(t));
+        }
+
+        void StretchArm(Side s)
+        {
+            if (!s.arm || !s.wrist || s.armRestLen <= 0) return;
+            s.arm.localScale = s.armRestScale;
+            s.arm.rotation = body.rotation * s.armRestLocal;
+            Vector3 to = s.wrist.position - s.arm.position;
+            float len = to.magnitude;
+            if (len < 1e-4f) return;
+            s.arm.rotation = Quaternion.FromToRotation(s.arm.rotation * s.armRestDir, to) * s.arm.rotation;
+            Vector3 sc = s.armRestScale;
+            sc[s.armAxis] *= len / s.armRestLen;
+            s.arm.localScale = sc;
+        }
+
+        Transform Find(string n) => FindDeep(transform, n);
+
+        static Transform FindDeep(Transform t, string n)
+        {
+            if (t.name == n) return t;
+            for (int i = 0; i < t.childCount; i++)
+            {
+                var r = FindDeep(t.GetChild(i), n);
+                if (r) return r;
+            }
+            return null;
+        }
+    }
+}
