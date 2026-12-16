@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.10.0 - 2026-12-16
+- New monster sample **Broodpincer** (`Samples~/Broodpincer`): a spider monster about 5.2 m tall with eight giant legs, a muscular torso, a spider head and long thin arms with pincers.
+- `Broodpincer_PCVR.glb` (17,308 triangles) and `Broodpincer_Quest.glb` (8,420 triangles), 54 bones, clips Idle, Walk, Skitter, PincerStrike, RearUp, Pounce, WebSpit and RestPose. Imports through glTFast like ShardBorn. Speeds and hit times are in `Docs/Broodpincer.md`.
+- Source: `SourceArt/Broodpincer` (.blend, build scripts, preview renders).
+
 ## 0.9.0 - 2026-12-16
 - New monster sample **Hoarclaw** (`Samples~/Hoarclaw`): a legless white ice monster that moves on its arms, with ice claws and a skull frozen inside a spinning ice ball that floats above its neck.
 - `Hoarclaw_PCVR.glb` (18,261 triangles) and `Hoarclaw_Quest.glb` (7,302 triangles): 47 bones, clips Idle, ArmWalk, ArmRun, Leap, ClawSwipe, GlacierSlam, BlizzardBreath, DeepFreeze and RestPose. Speeds and hit times are in `Docs/Hoarclaw.md`. Model and animations only: no effects or AI yet.
