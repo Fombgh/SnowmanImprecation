@@ -60,7 +60,8 @@ def slots(s, count, y, txt, size, cursor=True):
 # ROOM
 s = frame("ROOM")
 s.text("CURRENT ROOM: SNOW7", 994, 125, 34, TEXT); s.text("4 PLAYERS IN YOUR ROOM", 994, 172, 30, DIM)
-s.text("ROOM CODE:", 994, 290, 96, TEXT); slots(s, 10, 480, "FROSTY", 84); s.text("37 PEOPLE ONLINE", 994, 640, 50, TEXT)
+s.text("ROOM CODE:", 994, 290, 96, TEXT); slots(s, 10, 480, "FROSTY", 84); s.text("37 PEOPLE ONLINE", 994, 610, 50, TEXT)
+s.rect(594, 670, 800, 76, PANEL); s.rect(594, 670, 10, 76, ACC); s.text("PRESS OPTION 1 TO JOIN A RANDOM PUBLIC LOBBY", 1004, 708, 30, ACC)
 s.im.save(OUT + "os_room.png")
 # NAME
 s = frame("NAME")

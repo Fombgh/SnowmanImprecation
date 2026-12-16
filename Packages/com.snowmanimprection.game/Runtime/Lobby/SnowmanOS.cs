@@ -291,7 +291,10 @@ namespace SnowmanImprection.Lobby
             roomCount = Label(p, "", 994, 172, 30, dim);
             Label(p, "ROOM CODE:", 994, 290, 96, text);
             DrawSlots(p, RoomCodes.MaxLength, 480, codeChars, codeLines, 84);
-            roomOnline = Label(p, "", 994, 640, 50, text);
+            roomOnline = Label(p, "", 994, 610, 50, text);
+            Rect(p, 594, 670, 800, 76, panel, 1f, "QuickJoinBox");
+            Rect(p, 594, 670, 10, 76, accent, 1.5f, "QuickJoinBar");
+            Label(p, "PRESS OPTION 1 TO JOIN A RANDOM PUBLIC LOBBY", 1004, 708, 30, accent);
         }
 
         void DrawName()

@@ -3,7 +3,7 @@
 ## 0.6.0 - 2026-12-16
 - **Lobby computer model** (sample "Lobby Computer"): a wooden computer with mitten-sized keys (0.195 m, 0.23 m apart, sized for the 1.8x snowman), a 3.2 x 1.8 m screen and speakers. Keys: 0-9, A-Z, Backspace, Up, Down, Option 1/2/3 and Enter. Build Game Scene puts it on the lobby desk in front of the map's old monitor.
 - **Snowman OS** (`SnowmanOS`, `OSKey`): the computer's screen. Up/Down change tab:
-  - Room: type a code, Enter joins it. Option 1 quick join, Option 2 leave, Option 3 random code. Shows your room, players in it and how many people are online.
+  - Room: type a code, Enter joins it. Option 1 quick join, Option 2 leave, Option 3 random code. Shows your room, players in it, how many people are online and a reminder that Option 1 joins a random public lobby.
   - Name: type a name (up to 12), Enter saves it.
   - Color: Option 1/2/3 pick red/green/blue, 0-9 set the amount, Enter saves. Colours your mittens and is sent to everyone in the room.
   - Microphone: Option 1 mic on/off, Option 2 mic volume, Option 3 voice volume, plus a live mic level meter.
