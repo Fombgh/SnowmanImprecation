@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.13.1 - 2026-12-16
+- Build Game Scene now always uses this version's map, snowman and monster samples. Before, if an older copy of a
+  sample was already in Assets/Samples it skipped the new one, so updates didn't reach the scene (old snowman,
+  old map without the wall fixes). The remote-player prefab is rebuilt every time too.
+- New menu **Tools > Snowman Imprection > Update Snowman Imprection** downloads the newest package from GitHub,
+  and **About (version)** shows which version you have.
+
 ## 0.13.0 - 2026-12-16
 - **One build with everything**, ready to test: bigger snowman with textures (PR 4), lobby computer and
   Snowman OS (PR 6), release multiplayer (PR 7), press-Play setup (PR 8), Slushcrawler (PR 9), Hoarclaw (PR 10),

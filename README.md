@@ -87,9 +87,12 @@ Singularity is missing from the scene, run **Tools > Singularity > Set Up** and 
 
 ### Updating
 
-When something changes here, open Package Manager, select Snowman Imprection and click **Update**
-(or delete the `com.snowmanimprection.game` entry from `Packages/packages-lock.json` to force a re-download).
-Samples are copies, so re-import a sample to get its new version (this overwrites changes you made to that copy).
+- Easiest: **Tools > Snowman Imprection > Update Snowman Imprection** (from 0.13.1 on).
+- Or: **Window > Package Manager > + > Add package from git URL...** and paste the install URL again. Unity downloads
+  the newest version. (The Update button doesn't always notice new commits on a git package.)
+- Check what you have with **Tools > Snowman Imprection > About (version)**.
+- Then run **Build Game Scene** again. It imports this version's samples (map, snowman, monsters) next to your old
+  copies and uses the new ones.
 
 ## Player rig (arm locomotion)
 

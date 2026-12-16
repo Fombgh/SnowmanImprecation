@@ -4,6 +4,7 @@
 //   Tools > Snowman Imprection > Create Remote Snowman Prefab     (for SnowmanNetwork's Remote Player Prefab)
 
 using System.IO;
+using System.Linq;
 using SnowmanImprection.Locomotion;
 using SnowmanImprection.Net;
 using SnowmanImprection.Player;
@@ -18,13 +19,12 @@ namespace SnowmanImprection.EditorTools
 
         public static GameObject FindModelQuiet()
         {
-            foreach (var guid in AssetDatabase.FindAssets("SnowmanPlayer t:Model"))
-            {
-                var path = AssetDatabase.GUIDToAssetPath(guid);
-                if (Path.GetFileNameWithoutExtension(path) == "SnowmanPlayer")
-                    return AssetDatabase.LoadAssetAtPath<GameObject>(path);
-            }
-            return null;
+            var path = AssetDatabase.FindAssets("SnowmanPlayer t:Model")
+                .Select(AssetDatabase.GUIDToAssetPath)
+                .Where(p => Path.GetFileNameWithoutExtension(p) == "SnowmanPlayer")
+                .OrderByDescending(SnowmanSamples.Rank)
+                .FirstOrDefault();
+            return path != null ? AssetDatabase.LoadAssetAtPath<GameObject>(path) : null;
         }
 
         public static GameObject FindModel()
@@ -103,7 +103,10 @@ namespace SnowmanImprection.EditorTools
         }
 
         /// Saves Assets/SnowmanImprection/RemoteSnowman.prefab (a new name if it exists). Returns its NetPlayer.
-        public static NetPlayer CreateRemotePrefab()
+        public static NetPlayer CreateRemotePrefab() => CreateRemotePrefab(false);
+
+        /// replace = overwrite RemoteSnowman.prefab (Build Game Scene does, so other players use the newest snowman).
+        public static NetPlayer CreateRemotePrefab(bool replace)
         {
             var model = FindModel();
             if (!model) return null;
@@ -139,7 +142,8 @@ namespace SnowmanImprection.EditorTools
             so.ApplyModifiedPropertiesWithoutUndo();
 
             Directory.CreateDirectory("Assets/SnowmanImprection");
-            var path = AssetDatabase.GenerateUniqueAssetPath("Assets/SnowmanImprection/RemoteSnowman.prefab");
+            const string defaultPath = "Assets/SnowmanImprection/RemoteSnowman.prefab";
+            var path = replace ? defaultPath : AssetDatabase.GenerateUniqueAssetPath(defaultPath);
             var prefab = PrefabUtility.SaveAsPrefabAsset(root, path);
             Object.DestroyImmediate(root);
             Debug.Log($"[Snowman] Saved {path}. Drag it into SnowmanNetwork's Remote Player Prefab.");
