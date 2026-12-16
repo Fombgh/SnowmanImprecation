@@ -131,6 +131,7 @@ namespace SnowmanImprection.EditorTools
                 map = mapGo.transform;
                 foreach (var t in mapGo.GetComponentsInChildren<Transform>(true))
                     GameObjectUtility.SetStaticEditorFlags(t.gameObject, (StaticEditorFlags)~0);
+                SnowmanMapImportSettings.ClampLights(mapGo); // in case the map was imported before the light fix
                 var mi = AssetImporter.GetAtPath(mapPath) as ModelImporter;
                 if (mi && !mi.addCollider) Debug.LogWarning("[Snowman] The map FBX has Generate Colliders OFF. Turn it on so you can climb.");
                 foreach (var n in new[] { "BossArena_BossOnlyBlockers", "BossArena_BossOnlyBars" })

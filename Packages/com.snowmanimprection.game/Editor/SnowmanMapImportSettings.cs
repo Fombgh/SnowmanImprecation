@@ -30,6 +30,27 @@ namespace SnowmanImprection.EditorTools
             m.materialLocation = ModelImporterMaterialLocation.External; // editable materials next to the FBX
         }
 
+        /// Blender light power comes in far too bright (thousands). Scale every map light so the
+        /// brightest is MaxLightIntensity and the rest keep their brightness relative to it.
+        public const float MaxLightIntensity = 20f;
+
+        void OnPostprocessModel(GameObject root)
+        {
+            if (!InMap(assetPath)) return;
+            ClampLights(root);
+        }
+
+        public static int ClampLights(GameObject root)
+        {
+            var lights = root.GetComponentsInChildren<Light>(true);
+            float max = 0f;
+            foreach (var l in lights) max = Mathf.Max(max, l.intensity);
+            if (max <= MaxLightIntensity) return 0;
+            float k = MaxLightIntensity / max;
+            foreach (var l in lights) l.intensity *= k;
+            return lights.Length;
+        }
+
         void OnPreprocessTexture()
         {
             if (!InMap(assetPath) || !assetImporter.importSettingsMissing) return;
