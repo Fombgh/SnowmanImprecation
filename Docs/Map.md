@@ -1,19 +1,19 @@
-# Snowman Imprection – Map v4
+# Snowman Imprection – Map v5
 
 ## Files
-- `SnowmanMap_v4.blend`: Blender 5.0 file with the textures packed inside.
-- `SnowmanMap_v4.fbx`: Unity-ready export with meshes, marker empties and lights.
+- `SnowmanMap_v5.blend`: Blender 5.0 file with the textures packed inside.
+- `SnowmanMap_v5.fbx`: Unity-ready export with meshes, marker empties and lights.
 - `Textures/`: all textures (`T_*.png`), including the new green and purple crystals and the 4 crystal pictures.
-- `previews/`: renders. `build_map_v4.py` is the generator script. `old_v2/` and `old_v3/` hold earlier versions.
+- `previews/`: renders. `build_map_v5.py` is the generator script. `old_v2/`, `old_v3/` and `old_v4/` hold earlier versions.
 
 ## Layout
-- **Lobby** (the box on top of the tower) is where players spawn. It has wood-panelled walls, windows with glass on 3 sides, a fireplace with the Lord Imprecator portrait, couches and a rug, a computer desk in the NE corner (the screen shows the headset icon), bookshelves, tables, hanging lamps and crates. Players climb up the shaft from the ground and come in through the railing opening in the floor. The east door leads to the balcony and the scaffold down to the ground.
-- **Hole to the mines**: a rough hole in the west wall of the lobby opens into the first tunnel.
-- **The Mines** are a branching network of square rock tunnels, like your screenshot, built out from the lobby.
+- **Lobby** (the box on top of the tower) is where players spawn. It has wood-panelled walls, windows with glass on 3 sides, a fireplace with the Lord Imprecator portrait, couches and a rug, a computer desk in the NE corner (the screen shows the headset icon), bookshelves, tables, hanging lamps and crates. Players climb up the shaft from the ground and come in through the railing opening in the floor. The east door leads to the balcony and the scaffold down to the ground. The lobby has no hole to the mines any more.
+- **Mines entrance**: a timber-framed hole cut into the east cliff wall at ground level (marker `Mines_Entrance`), with lanterns and rocks round it. Players walk in from the snowfield. The tunnels, the arena and the cave all sit behind that wall, outside the snowfield.
+- **The Mines** are a branching network of square rock tunnels, like your screenshot, starting at the entrance in the cliff wall.
   - There are 26 junction rooms and 30 tunnels on 2 layers. The tunnels ramp up and down between junctions (up to about 14°), and 2 ladder shafts connect the lower layer to the upper loop.
-  - Every tunnel has mine-cart rails, sleepers and timber frames. Each lower junction stands on a rock pillar down to the snow.
+  - Every tunnel has mine-cart rails, sleepers and timber frames. The whole network sits on a slab of bedrock.
   - The dead-end rooms are side rooms: Blue Grotto (safe zone), Red Grotto (monster spawn), Storage, Mine Cart and Collapsed.
-  - Every junction can be reached from the lobby. I checked this with a script.
+  - Every junction can be reached from the entrance. I checked this with a script.
 - **Heavy boss door**: a closed wood and iron door in the tunnel at the north end. The door is its own object (`BossDoor`, hinge marker `BossDoor_Hinge`) so it can be animated open later.
 - **Boss arena** (behind the door): about 74 × 78 m and 64 m tall, inside a rock spire. The tunnel opens onto a high ledge, with climb-back ledges on the wall below it. There are 4 huge climbable pillars, rubble, and red crystals on the ceiling.
   - **Boss-only escape pens** (NW, NE, W) sit behind floor-to-ceiling iron bars with 0.5 m gaps, so the boss can go in but players can't. Each pen has a `BossRetreat_*` marker.
@@ -31,4 +31,4 @@
 6. The whole map is about 53k triangles, which is fine for Quest 2.
 
 ## Markers
-`PlayerSpawn` (lobby), `Lobby_Computer`, `Lobby_ToMines`, `Exit_Balcony`, `Patrol_*` (one per junction), `ClimbShaft_*`, `SafeZone_*`, `MonsterSpawn_*`, `BossDoor_Hinge`, `BossSpawn_Arena`, `BossRetreat_NW/NE/W`, `BossSummon_Blue/Red/Green/Purple`, `CrystalCave_Pedestal`.
+`PlayerSpawn` (lobby), `Lobby_Computer`, `Mines_Entrance`, `Exit_Balcony`, `Patrol_*` (one per junction), `ClimbShaft_*`, `SafeZone_*`, `MonsterSpawn_*`, `BossDoor_Hinge`, `BossSpawn_Arena`, `BossRetreat_NW/NE/W`, `BossSummon_Blue/Red/Green/Purple`, `CrystalCave_Pedestal`.

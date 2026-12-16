@@ -198,12 +198,12 @@ def gaps(lst): return [(a, b, WIN_Z[0], WIN_Z[1]) for a, b in lst]
 wall("x", LY1, 40.6, -47.0, 43.5, 67.5, 104.6, gaps(n_win), OUT)
 wall("x", -40.2, LY0, -47.0, 43.5, 67.5, 104.6, gaps(s_win), OUT)
 wall("y", LX1, 43.5, LY0, LY1, 67.5, 104.6, gaps(e_win) + [EAST_DOOR], OUT)
-wall("y", -47.0, LX0, LY0, LY1, 67.5, 104.6, [(MINE_GAP[0], MINE_GAP[1], FZ, 76.0)], OUT)
+wall("y", -47.0, LX0, LY0, LY1, 67.5, 104.6, [], OUT)
 # warm wood paneling inside, up to the cozy ceiling
 wall("x", LY1 - 0.25, LY1, LX0, LX1, FZ, CZ, gaps(n_win), PAN)
 wall("x", LY0, LY0 + 0.25, LX0, LX1, FZ, CZ, gaps(s_win), PAN)
 wall("y", LX1 - 0.25, LX1, LY0, LY1, FZ, CZ, gaps(e_win) + [EAST_DOOR], PAN)
-wall("y", LX0, LX0 + 0.25, LY0, LY1, FZ, CZ, [(MINE_GAP[0], MINE_GAP[1], FZ, 76.0)], PAN)
+wall("y", LX0, LX0 + 0.25, LY0, LY1, FZ, CZ, [], PAN)
 # glass + frames
 for lst, axis, c in [(n_win, "x", LY1 + 0.6), (s_win, "x", LY0 - 0.6), (e_win, "y", LX1 + 0.5)]:
     for a, b in lst:
@@ -307,16 +307,6 @@ for k, (x, y) in enumerate([(-28, 10), (22, 10), (-28, -22), (22, -22), (-1, 26)
     box((x - 0.05, y - 0.05, CZ - 4), (x + 0.05, y + 0.05, CZ - 0.8), g("Lobby_Furniture", "M_Iron"))
     box((x - 0.5, y - 0.5, CZ - 4.8), (x + 0.5, y + 0.5, CZ - 4), LG)
     if k < 4: light(f"Light_Lobby_Lamp_{k}", (x, y, CZ - 5.2), (1.0, 0.75, 0.45), 900, 18)
-# hole to the mines in the west wall: rough rocks round the edges + timber frame
-RB = g("Lobby_MineHole", "M_CliffRock"); MT = g("Lobby_MineHole", "M_Wood")
-for k in range(9):
-    yy = random.choice([MINE_GAP[0] - 0.6, MINE_GAP[1] + 0.6, random.uniform(*MINE_GAP)])
-    zz = FZ + 7.3 if MINE_GAP[0] < yy < MINE_GAP[1] else random.uniform(FZ, 76)
-    boulder(RB, LX0 + 0.6, yy, zz, random.uniform(0.6, 1.2))
-for yy in (MINE_GAP[0] - 0.25, MINE_GAP[1] - 0.25):
-    box((LX0 + 0.25, yy, FZ), (LX0 + 0.75, yy + 0.5, 76.0), MT)
-box((LX0 + 0.25, MINE_GAP[0] - 0.25, 76.0), (LX0 + 0.75, MINE_GAP[1] + 0.25, 76.6), MT)
-empty("Lobby_ToMines", (LX0 + 1, sum(MINE_GAP) / 2, FZ + 1), "SINGLE_ARROW", 2)
 
 # ============================================================== shaft ledges (ground -> lobby) + east balcony scaffold
 ST = g("Shaft_Ledges", "M_Wood")
@@ -362,13 +352,15 @@ def hexa(axis, s0, s1, c0, c1, zb0, zb1, zt0, zt1, mats, skip=()):
 
 TW, TH, WT = 3.0, 7.0, 0.6        # tunnel half-width, height, wall thickness
 CH, HC = 5.0, 9.0                 # chamber half-size, chamber height
-GX = lambda i: -64.0 - 22.0 * i
+MOUTH_X = 128.0
+F0 = ground(MOUTH_X, 0.0) + 0.1
+GX = lambda i: 174.0 + 22.0 * i
 GY = lambda j: -44.0 + 22.0 * j
 HREL = {4: [2, 4, 6, 3], 3: [1, 3, 2, -1], 2: [0, -2, -4, -2], 1: [-1, -4, -7, -5], 0: [-2, -5, -8, -6]}
 NODES = {}
 for j in range(5):
     for i in range(4):
-        NODES[("L", i, j)] = (GX(i), GY(j), FZ + HREL[j][i])
+        NODES[("L", i, j)] = (GX(i), GY(j), F0 + 8.0 + HREL[j][i])
 UP = [(1, 1), (2, 1), (1, 2), (2, 2), (1, 3), (2, 3)]
 for i, j in UP:
     x, y, z = NODES[("L", i, j)]; NODES[("U", i, j)] = (x, y, z + 15.0)
@@ -403,7 +395,7 @@ for a, b in EDGES:
     (ax, ay, _), (bx, by, _) = NODES[a], NODES[b]
     if abs(ax - bx) > 1: OPEN[a].add("+x" if bx > ax else "-x"); OPEN[b].add("+x" if ax > bx else "-x")
     else: OPEN[a].add("+y" if by > ay else "-y"); OPEN[b].add("+y" if ay > by else "-y")
-OPEN[ENTRY].add("+x"); OPEN[BOSSN].add("+y"); OPEN[CAVEN].add("-y")
+OPEN[ENTRY].add("-x"); OPEN[BOSSN].add("+y"); OPEN[CAVEN].add("-y")
 
 def tunnel_piece(axis, sA, sB, c, fA, fB, name="Mines_Tunnels"):
     """Square tube from s=sA (floor fA) to s=sB (floor fB), centred on cross coord c."""
@@ -438,8 +430,26 @@ for a, b in EDGES:
         sa, sb = (ay + CH, by - CH) if by > ay else (ay - CH, by + CH)
         tunnel_piece("y", sa, sb, ax, af, bf)
 ex, ey, ef = NODES[ENTRY]
-MINE_GAP = (ey - TW, ey + TW)
-tunnel_piece("x", ex + CH, LX0 - 1.0, ey, ef, FZ)
+tunnel_piece("x", MOUTH_X, 160.0, ey, F0, F0)
+tunnel_piece("x", 160.0, ex - CH, ey, F0, ef)
+# rock under the whole network (it sits outside the playable snowfield)
+box((140.0, -58.0, F0 - 14), (262.0, 58.0, F0 - 0.7), g("Mines_Bedrock", CLF), top=g("Mines_Bedrock", "M_SnowGrass"))
+# the entrance: a rock portal cut into the cliff wall, big timber frame, lanterns
+PR = g("Mines_Entrance", CLF); PT = g("Mines_Entrance", "M_Wood")
+box((MOUTH_X + 4, -14.0, F0 - 4), (158.0, -TW - WT, F0 + 34), PR)
+box((MOUTH_X + 4, TW + WT, F0 - 4), (158.0, 14.0, F0 + 34), PR)
+box((MOUTH_X + 4, -TW - WT, F0 + TH + WT), (158.0, TW + WT, F0 + 34), PR)
+for _ in range(10): boulder(PR, MOUTH_X + random.uniform(2, 8), random.choice([-1, 1]) * random.uniform(5, 13), F0 + random.uniform(-1, 20), random.uniform(1.5, 4))
+X_ = MOUTH_X - 0.2
+for yy in (-TW - WT - 0.6, TW + WT - 0.2):
+    box((X_, yy, F0 - 0.5), (X_ + 0.8, yy + 0.8, F0 + TH + 1.4), PT)
+box((X_ - 0.1, -TW - WT - 1.2, F0 + TH + 0.6), (X_ + 0.9, TW + WT + 1.2, F0 + TH + 1.6), PT)
+box((X_ - 0.3, -2.6, F0 + TH + 1.6), (X_ + 0.1, 2.6, F0 + TH + 3.0), PT)   # sign board over the entrance
+for yy in (-TW - WT - 1.1, TW + WT + 1.1):
+    box((X_ - 0.6, yy - 0.3, F0 + 4.2), (X_ - 0.0, yy + 0.3, F0 + 5.0), g("Mines_Entrance", "M_LampGlow"))
+crystal_cluster(g("Mines_Entrance", "M_CrystalBlue"), Vector((X_ - 1.0, -TW - 2.5, F0)), 0.8)
+light("Light_Mines_Entrance", (X_ - 3, 0, F0 + 5), (1.0, 0.7, 0.4), 800, 16)
+empty("Mines_Entrance", (X_ - 2, 0, F0 + 1), "SINGLE_ARROW", 3)
 
 def chamber(node):
     x, y, f = NODES[node]; op = OPEN[node]
@@ -471,7 +481,7 @@ def chamber(node):
             box((x + dx - 0.3, y + dy - 0.3, f), (x + dx + 0.3, y + dy + 0.3, f + HC), T, skip=("top", "bottom"))
     box((x - CH, y - 0.3, f + HC - 0.7), (x + CH, y + 0.3, f + HC), T, skip=("top",))
     if node[0] == "L":   # rock pillar down to the snow
-        prism(g("Mines_Supports", CLF), Vector((x, y, ground(x, y) - 1)), 2.6, f - WT - ground(x, y) + 1, 8, cap=False, top_cap=False)
+        box((x - CH - WT, y - CH - WT, F0 - 0.7), (x + CH + WT, y + CH + WT, f - WT), g("Mines_Supports", CLF), skip=("bottom",))
     return x, y, f
 
 LEAF_KINDS = ["BlueGrotto", "Storage", "RedGrotto", "MineCart", "Collapsed"]
@@ -530,8 +540,8 @@ light("Light_Mines_Entry", (ex, ey, ef + HC - 2), (1.0, 0.7, 0.4), 500, 12)
 
 # ============================================================== HEAVY BOSS DOOR (in the tunnel north of the boss chamber)
 bx_, by_, bf_ = NODES[BOSSN]
-AX0, AX1, AY0, AY1 = -140.0, -66.0, 62.0, 140.0
-AFZ, ACZ = 48.0, 112.0
+AX0, AX1, AY0, AY1 = bx_ - 37.0, bx_ + 37.0, 62.0, 140.0
+AFZ, ACZ = bf_ - 22.0, bf_ + 42.0
 tunnel_piece("y", by_ + CH, AY0 - 1.2, bx_, bf_, bf_)
 BOSS_DOOR = (bx_ - TW, bx_ + TW); DZ1 = bf_ + TH
 DR = g("BossDoor", "M_Wood"); DI = g("BossDoor", "M_Iron")
@@ -559,7 +569,7 @@ def rock_hall(name, X0_, X1_, Y0_, Y1_, F, C, door_side, door_x, door_z0, door_z
     box((X0_, Y0_, F - 1), (X1_, Y1_, F), W, top=Fm)
     box((X0_ - 1.2, Y0_ - 1.2, C), (X1_ + 1.2, Y1_ + 1.2, C + 1.5), W, top=S, bottom=Cm)
     gs = [(door_x - TW, door_x + TW, door_z0, door_z1)]
-    base = ground((X0_ + X1_) / 2, (Y0_ + Y1_) / 2) - 6
+    base = F - 8
     wall("x", Y0_ - 1.2, Y0_, X0_ - 1.2, X1_ + 1.2, base, C, gs if door_side == "S" else [], W)
     wall("x", Y1_, Y1_ + 1.2, X0_ - 1.2, X1_ + 1.2, base, C, gs if door_side == "N" else [], W)
     wall("y", X0_ - 1.2, X0_, Y0_, Y1_, base, C, [], W)
@@ -582,7 +592,7 @@ k = 0; zz = AFZ + 3.5
 while zz < bf_ - 2:
     xx = bx_ - 14 if k % 2 == 0 else bx_ - 10
     box((xx - 2, AY0, zz - 0.4), (xx + 2, AY0 + 1.8, zz), AT); zz += 3.4; k += 1
-for (x, y) in [(-118, 90), (-88, 90), (-118, 114), (-88, 114)]:
+for (x, y) in [(bx_ - 15, 90), (bx_ + 15, 90), (bx_ - 15, 114), (bx_ + 15, 114)]:
     prism(AR, Vector((x, y, AFZ - 0.5)), 4.5, ACZ - AFZ + 1, 8, cap=False, top_cap=False)
     for _ in range(3): boulder(AR, x + random.uniform(-6, 6), y + random.uniform(-6, 6), AFZ, random.uniform(1.5, 3.5))
 for _ in range(8): boulder(AR, random.uniform(AX0 + 22, AX1 - 22), random.uniform(AY0 + 15, AY1 - 25), AFZ, random.uniform(1.5, 4))
@@ -600,23 +610,23 @@ def bar_fence(axis, c, a, b):
         z += 8
     if axis == "x": box((a, c - 0.3, AFZ), (b, c + 0.3, ACZ), BLK)
     else: box((c - 0.3, a, AFZ), (c + 0.3, b, ACZ), BLK)
-PENS = {"NW": (AX0, -120.0, 120.0, AY1), "NE": (-86.0, AX1, 120.0, AY1), "W": (AX0, -126.0, 80.0, 100.0)}
-bar_fence("y", -120.0, 120.0, AY1); bar_fence("x", 120.0, AX0, -120.0)
-bar_fence("y", -86.0, 120.0, AY1); bar_fence("x", 120.0, -86.0, AX1)
-bar_fence("y", -126.0, 80.0, 100.0); bar_fence("x", 80.0, AX0, -126.0); bar_fence("x", 100.0, AX0, -126.0)
+PENS = {"NW": (AX0, AX0 + 20, 120.0, AY1), "NE": (AX1 - 20, AX1, 120.0, AY1), "E": (AX1 - 14, AX1, 80.0, 100.0)}
+bar_fence("y", AX0 + 20, 120.0, AY1); bar_fence("x", 120.0, AX0, AX0 + 20)
+bar_fence("y", AX1 - 20, 120.0, AY1); bar_fence("x", 120.0, AX1 - 20, AX1)
+bar_fence("y", AX1 - 14, 80.0, 100.0); bar_fence("x", 80.0, AX1 - 14, AX1); bar_fence("x", 100.0, AX1 - 14, AX1)
 for name, (x0, x1, y0, y1) in PENS.items():
     empty(f"BossRetreat_{name}", ((x0 + x1) / 2, (y0 + y1) / 2, AFZ + 2), "CUBE", 5)
     for _ in range(3): boulder(AR, random.uniform(x0 + 3, x1 - 3), random.uniform(y0 + 3, y1 - 3), AFZ, random.uniform(2, 4))
-empty("BossSpawn_Arena", (-103, 102, AFZ + 1), "ARROWS", 6)
-for k, (x, y) in enumerate([(-103, 78), (-103, 125), (-130, 102), (-76, 102)]):
+empty("BossSpawn_Arena", (bx_, 102, AFZ + 1), "ARROWS", 6)
+for k, (x, y) in enumerate([(bx_, 78), (bx_, 125), (bx_ - 27, 102), (bx_ + 27, 102)]):
     light(f"Light_Arena_{k}", (x, y, ACZ - 10), (1.0, 0.25, 0.15), 30000, 60)
 for _ in range(16):
     crystal_cluster(g("BossArena_Crystals", "M_CrystalRed"), Vector((random.uniform(AX0 + 3, AX1 - 3), random.uniform(AY0 + 12, AY1 - 3), ACZ - 0.2)), random.uniform(1.5, 3.0), Vector((0, 0, -1)))
 
 # ============================================================== GIANT CRYSTAL CAVE
 cx_, cy_, cf_ = NODES[CAVEN]
-KX0, KX1, KY0, KY1 = -140.0, -66.0, -140.0, -62.0
-KFZ, KCZ = 30.0, 100.0
+KX0, KX1, KY0, KY1 = cx_ - 37.0, cx_ + 37.0, -140.0, -62.0
+KFZ, KCZ = cf_ - 30.0, cf_ + 40.0
 tunnel_piece("y", KY1 + 1.2, cy_ - CH, cx_, cf_, cf_)
 rock_hall("CrystalCave", KX0, KX1, KY0, KY1, KFZ, KCZ, "N", cx_, cf_, cf_ + TH, "M_Granite")
 KT = g("CrystalCave_Timber", "M_Wood")
@@ -627,7 +637,7 @@ while zz < cf_ - 2:
     xx = cx_ - 14 if k % 2 == 0 else cx_ - 10
     box((xx - 2, KY1 - 1.8, zz - 0.4), (xx + 2, KY1, zz), KT); zz += 3.4; k += 1
 COLORS = ["Blue", "Red", "Green", "Purple"]
-CRYS_POS = {"Blue": (-125, -82), "Red": (-81, -82), "Green": (-125, -122), "Purple": (-81, -122)}
+CRYS_POS = {"Blue": (cx_ - 22, -82), "Red": (cx_ + 22, -82), "Green": (cx_ - 22, -122), "Purple": (cx_ + 22, -122)}
 LCOL = {"Blue": (0.3, 0.55, 1.0), "Red": (1.0, 0.2, 0.15), "Green": (0.3, 1.0, 0.4), "Purple": (0.7, 0.3, 1.0)}
 GH = 30.0
 for col in COLORS:
@@ -639,7 +649,7 @@ for col in COLORS:
         prism(gg, Vector((x + 7.5 * math.cos(a), y + 7.5 * math.sin(a), KFZ - 0.5)), random.uniform(1.2, 2.2), random.uniform(7, 15), 6, r_top=1.0, apex=1.8, M=M, cap=False)
     empty(f"BossSummon_{col}", (x, y, KFZ + GH + 0.5), "CONE", 3)
     light(f"Light_Cave_{col}", (x, y, KFZ + GH + 6), LCOL[col], 25000, 45)
-PX, PY = -103.0, -102.0
+PX, PY = cx_, -102.0
 PD = g("CrystalCave_Pedestal", "M_StoneWall"); PG = g("CrystalCave_Pedestal", "M_Granite")
 box((PX - 4, PY - 4, KFZ), (PX + 4, PY + 4, KFZ + 1.0), PD)
 box((PX - 3, PY - 3, KFZ + 1.0), (PX + 3, PY + 3, KFZ + 1.6), PD)
@@ -674,12 +684,12 @@ for (ax, sgn) in (("x", 1), ("x", -1), ("y", 1), ("y", -1)):
     s = -Lh
     while s < Lh:
         ln = random.uniform(12, 18); dep = random.uniform(10, 18); hgt = random.uniform(24, 46); t = s + ln / 2
+        if ax == "x" and sgn == 1 and t - ln / 2 < 15 and t + ln / 2 > -15: s += ln * 0.8; continue
         if ax == "x": c = Vector((sgn * (TX - dep / 2 + 3), t, hgt / 2 - 6)); sz = (dep, ln, hgt)
         else: c = Vector((t, sgn * (TY - dep / 2 + 3), hgt / 2 - 6)); sz = (ln, dep, hgt)
         obox(c, sz, random.uniform(-0.12, 0.12), CL); s += ln * 0.8
 def far_enough(x, y):
-    if -146 < x < -60 and (y > 55 or y < -55): return False
-    if any(math.hypot(x - nx_, y - ny_) < 7 for (L_, i_, j_), (nx_, ny_, _) in NODES.items() if L_ == "L"): return False
+    if x > 110 and abs(y) < 16: return False
     if -52 < x < 49 and -45 < y < 45: return False
     if math.hypot(x - TC.x, y - TC.y) < 16: return False
     if abs(x) > TX - 22 or abs(y) > TY - 22: return False
@@ -704,7 +714,7 @@ for k, (x, y) in enumerate([(30, 110), (95, 90), (60, -100)]):
 empty("MonsterSpawn_ShaftBottom", (-1, 1, ground(-1, 1) + 1), "ARROWS", 3)
 
 # ============================================================== build objects
-coll = bpy.data.collections.new("MapV4"); scene.collection.children.link(coll)
+coll = bpy.data.collections.new("MapV5"); scene.collection.children.link(coll)
 by_obj = {}
 for (oname, mname), gg in GEO.items():
     if gg.f: by_obj.setdefault(oname, []).append((mname, gg))
