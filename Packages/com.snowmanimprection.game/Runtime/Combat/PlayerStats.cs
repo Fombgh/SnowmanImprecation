@@ -1,6 +1,8 @@
 // Snowman Imprection - player stats
 // Everything about ONE player: health, max health, dead or alive, deaths, who hurt them last,
-// how long they've been alive. Every player has one:
+// how long they've been alive. Everyone spawns with startingHealth (100); health upgrades found in
+// the world (HealthUpgrade, or AddMaxHealth from any script) raise max health, and that stays
+// through deaths and respawns. Every player has one:
 //   Local:  on your Player rig (next to ArmLocomotion + NetPlayer). This headset owns your health,
 //           so only your own headset changes it, then tells everyone else.
 //   Remote: on the remote snowman prefab. It shows another player's health as their headset
@@ -31,8 +33,10 @@ namespace SnowmanImprection.Combat
     public class PlayerStats : MonoBehaviour
     {
         [Header("Health")]
-        [Tooltip("Health you spawn with.")]
-        [Min(1f)] public float maxHealth = 100f;
+        [Tooltip("Health every player spawns with before any upgrades.")]
+        [Min(1f)] public float startingHealth = 100f;
+        [Tooltip("Upgrades can't push max health above this.")]
+        [Min(1f)] public float maxHealthCap = 500f;
         [Tooltip("Seconds after a hit where you can't be hit again (stops one bite counting 10 times).")]
         [Min(0f)] public float invulnerableAfterHit = 0.5f;
         [Tooltip("Seconds after spawning where nothing can hurt you.")]
@@ -45,6 +49,11 @@ namespace SnowmanImprection.Combat
 
         [Header("Live values (read only)")]
         [SerializeField] float health = 100f;
+        [Tooltip("startingHealth + upgrades. You respawn with this much.")]
+        [SerializeField] float maxHealth = 100f;
+        [Tooltip("Extra max health from upgrades found in the world. Kept when you die and respawn.")]
+        [SerializeField] float upgradeBonus;
+        [SerializeField] int upgradesFound;
         [SerializeField] bool isDead;
         [SerializeField] int deaths;
         [SerializeField] string lastDamageSource = "";
@@ -54,6 +63,9 @@ namespace SnowmanImprection.Combat
 
         // ---------------- read-only info ----------------
         public float Health => health;
+        public float MaxHealth => maxHealth;
+        public float UpgradeBonus => upgradeBonus;
+        public int UpgradesFound => upgradesFound;
         public float Health01 => maxHealth > 0 ? Mathf.Clamp01(health / maxHealth) : 0f;
         public bool IsDead => isDead;
         public bool IsAlive => !isDead;
@@ -70,6 +82,8 @@ namespace SnowmanImprection.Combat
         // ---------------- events ----------------
         /// (health, maxHealth) whenever health changes, on every headset.
         public event Action<float, float> OnHealthChanged;
+        /// Max health changed (an upgrade was found, or upgrades were reset). On every headset.
+        public event Action<float> OnMaxHealthChanged;
         /// A hit landed (local player only: remote players only report their health).
         public event Action<DamageInfo> OnDamaged;
         /// Health reached 0. Fires on every headset.
@@ -98,6 +112,7 @@ namespace SnowmanImprection.Combat
         {
             netPlayer = GetComponent<NetPlayer>();
             body = GetComponent<Rigidbody>();
+            maxHealth = Mathf.Min(startingHealth, maxHealthCap);
             health = maxHealth;
             spawnTime = Time.time;
             invulnerableUntil = Time.time + spawnProtection;
@@ -166,6 +181,38 @@ namespace SnowmanImprection.Combat
             SetHealth(Mathf.Min(maxHealth, health + amount));
         }
 
+        /// A health upgrade was found: max health goes up by `amount` (up to maxHealthCap) and stays up through
+        /// deaths and respawns. healToo also adds the same amount to current health. Returns false if already at the cap.
+        /// Works on any player: a remote player's upgrade is sent to their headset.
+        public bool AddMaxHealth(float amount, bool healToo = true)
+        {
+            if (amount <= 0f) return false;
+            if (!IsLocal) { NetHooks.SendUpgrade(this, amount, healToo); return true; }
+            float newMax = Mathf.Min(maxHealthCap, startingHealth + upgradeBonus + amount);
+            float gained = newMax - maxHealth;
+            if (gained <= 0.001f) return false;
+            upgradeBonus = newMax - startingHealth;
+            upgradesFound++;
+            maxHealth = newMax;
+            OnMaxHealthChanged?.Invoke(maxHealth);
+            SetHealth(isDead ? health : healToo ? health + gained : health);
+            dirty = true;
+            OnAnyChanged?.Invoke(this);
+            return true;
+        }
+
+        /// Removes all upgrades (e.g. a new round). Health is capped to the new max.
+        public void ResetUpgrades()
+        {
+            if (!IsLocal) return;
+            upgradeBonus = 0f; upgradesFound = 0;
+            maxHealth = Mathf.Min(startingHealth, maxHealthCap);
+            OnMaxHealthChanged?.Invoke(maxHealth);
+            SetHealth(Mathf.Min(health, maxHealth));
+            dirty = true;
+            OnAnyChanged?.Invoke(this);
+        }
+
         /// Full health, alive again, spawn protection on. PlayerDeath calls this after the respawn.
         public void Respawn()
         {
@@ -205,7 +252,8 @@ namespace SnowmanImprection.Combat
         {
             bool wasDead = isDead;
             float old = health;
-            maxHealth = max; health = h; isDead = dead; deaths = deathCount; lastDamageSource = source;
+            if (!Mathf.Approximately(maxHealth, max)) { maxHealth = max; OnMaxHealthChanged?.Invoke(max); }
+            health = h; isDead = dead; deaths = deathCount; lastDamageSource = source;
             if (!Mathf.Approximately(old, h)) OnHealthChanged?.Invoke(health, maxHealth);
             if (dead && !wasDead) OnDied?.Invoke(this);
             if (!dead && wasDead) { spawnTime = Time.time; OnRespawned?.Invoke(this); }
@@ -215,6 +263,7 @@ namespace SnowmanImprection.Combat
         // ================= networking =================
         // PlayerStats (7):  health f32, max f32, dead bool, deaths u16, lastSource str   (sender's own stats)
         // PlayerDamage (8): amount f32, instantKill bool, point vec3, push vec3, source str  (sent to the victim)
+        //                  amount < 0 means "max health upgrade of -amount" (healToo = instantKill byte)
         static class NetHooks
         {
             static SnowmanNetwork hooked;
@@ -259,12 +308,29 @@ namespace SnowmanImprection.Combat
                 s.ApplyRemote(h, Mathf.Max(1f, max), dead, d, src);
             }
 
+            public static void SendUpgrade(PlayerStats target, float amount, bool healToo)
+            {
+                var net = SnowmanNetwork.Instance;
+                if (net == null || net.Status != NetStatus.InRoom) return;
+                Ensure();
+                var w = net.Begin(NetMsg.PlayerDamage);
+                w.F32(-amount); w.Bool(healToo); w.Vec3(Vector3.zero); w.Vec3(Vector3.zero); w.Str("upgrade");
+                net.SendTo(target.PeerId, w, true);
+            }
+
             static void OnDamage(uint from, NetReader r)
             {
                 if (Local == null) return;
+                float amount = r.F32();
+                if (amount < 0f)
+                {
+                    bool heal = r.Bool();
+                    Local.AddMaxHealth(Mathf.Min(-amount, 1000f), heal);
+                    return;
+                }
                 var hit = new DamageInfo
                 {
-                    amount = Mathf.Clamp(r.F32(), 0f, 10000f), instantKill = r.Bool(),
+                    amount = Mathf.Min(amount, 10000f), instantKill = r.Bool(),
                     point = r.Vec3(), push = Vector3.ClampMagnitude(r.Vec3(), 20f), source = r.Str(), fromPeer = from,
                 };
                 Local.TakeDamage(hit);

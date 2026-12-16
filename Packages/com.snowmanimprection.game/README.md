@@ -6,7 +6,7 @@ for how to install it and set up a scene.
 | Folder | What's in it |
 |---|---|
 | `Runtime/Player` | `SnowmanAvatar` poses the snowman (head, body, mittens, stick arms); `MittenInput` reads grip and thumb buttons; `DesktopTestControls` lets you play without a headset (mouse + WASD). |
-| `Runtime/Combat` | `PlayerStats` (one player's health, deaths, alive/dead, synced in multiplayer), `DamageDealer` (put on a monster or trap: damage per hit, time between hits, knockback, one-hit kill), `PlayerDeath` (jumpscare, then back to spawn with full health). |
+| `Runtime/Combat` | `PlayerStats` (one player's health, deaths, alive/dead, synced in multiplayer), `DamageDealer` (put on a monster or trap: damage per hit, time between hits, knockback, one-hit kill), `PlayerDeath` (jumpscare, then back to spawn with full health), `HealthUpgrade` (pickup that raises max health for good). |
 | `Runtime/Lobby` | The lobby computer: keys you poke with your mittens (room codes, join, mic). |
 | `Runtime/Locomotion` | `ArmLocomotion`: gorilla-style movement by pushing off the world with your hands. |
 | `Runtime/Networking` | Own multiplayer (no Photon): room codes, headset-shared authority, proximity voice. `LocalLobbyHost` hosts the lobby in-game when no server runs. |

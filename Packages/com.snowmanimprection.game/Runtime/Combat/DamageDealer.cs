@@ -21,7 +21,7 @@ namespace SnowmanImprection.Combat
     public class DamageDealer : MonoBehaviour
     {
         [Header("Damage")]
-        [Tooltip("Health taken away per hit. Players start with 100 (PlayerStats.maxHealth).")]
+        [Tooltip("Health taken away per hit. Players start with 100 (PlayerStats.startingHealth), more with upgrades.")]
         [Min(0f)] public float damagePerHit = 25f;
         [Tooltip("Kill in one hit, whatever the damage number says.")]
         public bool instantKill = false;
