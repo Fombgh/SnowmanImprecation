@@ -657,7 +657,14 @@ box((PX - 1.4, PY - 1.4, KFZ + 1.6), (PX + 1.4, PY + 1.4, KFZ + 4.0), PG)
 box((PX - 2.6, PY - 2.6, KFZ + 4.0), (PX + 2.6, PY + 2.6, KFZ + 4.5), PD)
 for col in COLORS:
     x, y = CRYS_POS[col]; d = Vector((x - PX, y - PY)).normalized()
-    picture(g(f"UV01_Pedestal_Picture_{col}", f"M_Icon_Crystal{col}"), Vector((PX + d.x * 1.75, PY + d.y * 1.75, KFZ + 5.4)), 1.8, 1.8, math.atan2(d.x, -d.y), tilt=-0.45)
+    yaw = math.atan2(d.x, -d.y); tilt = -0.45
+    R = Matrix.Rotation(yaw, 4, "Z") @ Matrix.Rotation(tilt, 4, "X")
+    c = Vector((PX + d.x * 1.5, PY + d.y * 1.5, KFZ + 4.5 + 1.0))
+    picture(g(f"UV01_Pedestal_Picture_{col}", f"M_Icon_Crystal{col}"), c - (R @ Vector((0, 0.02, 0))), 1.8, 1.8, yaw, tilt=tilt)
+    # stone backing plate the picture is set into, resting on the pedestal top, plus a back strut
+    obox(c + (R @ Vector((0, 0.16, 0))), (2.1, 0.3, 2.1), yaw, PD, pitch=tilt)
+    back = c - Vector((d.x, d.y, 0)) * 0.55
+    box((back.x - 0.2, back.y - 0.2, KFZ + 4.5), (back.x + 0.2, back.y + 0.2, c.z + 0.2), PD)
 empty("CrystalCave_Pedestal", (PX, PY, KFZ + 5), "SPHERE", 2)
 light("Light_Cave_Pedestal", (PX, PY, KFZ + 9), (0.9, 0.9, 1.0), 4000, 20)
 CCs = {c: g("CrystalCave_Crystals", f"M_Crystal{c}") for c in COLORS}
