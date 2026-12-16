@@ -1,0 +1,417 @@
+// Snowman Imprection - Tools > Snowman Imprection > Build Game Scene
+// Makes a ready-to-play scene with everything in the package:
+//   * imports any samples that aren't imported yet (map, snowman player, ShardBorn, Singularity)
+//   * the Snowman Map with colliders, a night sky, fog and moonlight
+//   * the VR player at the lobby spawn: head camera + controllers (Input System tracking),
+//     ArmLocomotion, the snowman with mittens, and hand spheres that press keys
+//   * multiplayer: SnowmanNetwork + VoiceChat + NetSettings asset + the remote snowman prefab
+//   * the lobby computer (poke the keys with your mittens to type a room code, join, quick join, mic)
+//   * ShardBorn and Singularity standing at their spawn markers (no AI yet)
+// Saved to Assets/Scenes/SnowmanImprection.unity and added to Build Settings.
+
+using System.IO;
+using System.Linq;
+using SnowmanImprection.Lobby;
+using SnowmanImprection.Locomotion;
+using SnowmanImprection.Net;
+using SnowmanImprection.Player;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.SceneManagement;
+using TrackedPoseDriver = UnityEngine.InputSystem.XR.TrackedPoseDriver;
+
+namespace SnowmanImprection.EditorTools
+{
+    public static class SnowmanSceneBuilder
+    {
+        const string ScenePath = "Assets/Scenes/SnowmanImprection.unity";
+        const string OutDir = "Assets/SnowmanImprection";
+        const string PendingKey = "SnowmanImprection.BuildScenePending";
+
+        [MenuItem("Tools/Snowman Imprection/Build Game Scene", priority = 0)]
+        static void Build()
+        {
+            if (File.Exists(ScenePath) && !EditorUtility.DisplayDialog("Build Game Scene",
+                    ScenePath + " already exists. Replace it with a fresh one?", "Replace", "Cancel"))
+                return;
+            if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
+
+            if (ImportMissingSamples())
+            {
+                // Samples bring scripts/assets that need importing (and maybe a recompile) first.
+                SessionState.SetBool(PendingKey, true);
+                EditorApplication.delayCall += Continue;
+                return;
+            }
+            BuildNow();
+        }
+
+        [InitializeOnLoadMethod]
+        static void ResumeAfterReload()
+        {
+            if (SessionState.GetBool(PendingKey, false)) EditorApplication.delayCall += Continue;
+        }
+
+        static void Continue()
+        {
+            if (EditorApplication.isCompiling || EditorApplication.isUpdating) { EditorApplication.delayCall += Continue; return; }
+            if (!SessionState.GetBool(PendingKey, false)) return;
+            SessionState.EraseBool(PendingKey);
+            AssetDatabase.Refresh();
+            BuildNow();
+        }
+
+        // ------------------------------------------------------------------ samples
+        static bool ImportMissingSamples()
+        {
+            var info = UnityEditor.PackageManager.PackageInfo.FindForAssembly(typeof(SnowmanSceneBuilder).Assembly);
+            if (info == null) return false;
+            bool any = false;
+            foreach (var s in UnityEditor.PackageManager.UI.Sample.FindByPackage(info.name, info.version))
+            {
+                if (s.isImported) continue;
+                // Skip if an older version of the same sample is already in the project.
+                if (s.displayName == "Snowman Map" && Find("SnowmanMap_v", "Model") != null) continue;
+                if (s.displayName == "Snowman Player" && SnowmanPlayerSetup.FindModelQuiet()) continue;
+                if (s.displayName == "ShardBorn" && Find("ShardBorn_Quest", null) != null) continue;
+                if (s.displayName == "Singularity" && Find("Singularity_Quest", null) != null) continue;
+                Debug.Log("[Snowman] Importing sample: " + s.displayName);
+                if (s.Import()) any = true;
+            }
+            if (any) AssetDatabase.Refresh();
+            return any;
+        }
+
+        static string Find(string namePrefix, string type)
+        {
+            string filter = namePrefix + (type != null ? " t:" + type : "");
+            return AssetDatabase.FindAssets(filter)
+                .Select(AssetDatabase.GUIDToAssetPath)
+                .Where(p => Path.GetFileName(p).StartsWith(namePrefix))
+                .OrderByDescending(p => Path.GetFileName(p)) // highest map version first
+                .FirstOrDefault();
+        }
+
+        // ------------------------------------------------------------------ the scene
+        static void BuildNow()
+        {
+            var snowman = SnowmanPlayerSetup.FindModel();
+            if (!snowman) return;
+
+            Directory.CreateDirectory(OutDir);
+            Directory.CreateDirectory(Path.GetDirectoryName(ScenePath));
+            int playerLayer = EnsureLayer("Player");
+
+            var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+
+            // ---- night
+            var moon = new GameObject("Moonlight").AddComponent<Light>();
+            moon.type = LightType.Directional;
+            moon.color = new Color(0.62f, 0.72f, 1f);
+            moon.intensity = 0.35f;
+            moon.shadows = LightShadows.None; // cheap on Quest
+            moon.transform.rotation = Quaternion.Euler(35f, -40f, 0f);
+            RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat;
+            RenderSettings.ambientLight = new Color(0.09f, 0.1f, 0.14f);
+            RenderSettings.fog = true;
+            RenderSettings.fogMode = FogMode.ExponentialSquared;
+            RenderSettings.fogColor = new Color(0.035f, 0.045f, 0.07f);
+            RenderSettings.fogDensity = 0.006f;
+            RenderSettings.skybox = null;
+            RenderSettings.sun = moon;
+
+            // ---- map
+            Transform map = null;
+            var mapPath = Find("SnowmanMap_v", "Model");
+            if (mapPath != null)
+            {
+                var mapGo = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>(mapPath));
+                map = mapGo.transform;
+                foreach (var t in mapGo.GetComponentsInChildren<Transform>(true))
+                    GameObjectUtility.SetStaticEditorFlags(t.gameObject, (StaticEditorFlags)~0);
+                SnowmanMapImportSettings.ClampLights(mapGo); // in case the map was imported before the light fix
+                var mi = AssetImporter.GetAtPath(mapPath) as ModelImporter;
+                if (mi && !mi.addCollider) Debug.LogWarning("[Snowman] The map FBX has Generate Colliders OFF. Turn it on so you can climb.");
+                foreach (var n in new[] { "BossArena_BossOnlyBlockers", "BossArena_BossOnlyBars" })
+                {
+                    var t = FindDeep(map, n);
+                    if (!t) continue;
+                    if (n.EndsWith("Blockers")) foreach (var r in t.GetComponentsInChildren<Renderer>()) r.enabled = false;
+                }
+            }
+            else Debug.LogWarning("[Snowman] Snowman Map sample not found, building the scene without a map.");
+
+            Transform spawn = map ? FindDeep(map, "PlayerSpawn") : null;
+            Vector3 spawnPos = spawn ? spawn.position : new Vector3(0, 1, 0);
+            Quaternion spawnYaw = Quaternion.identity;
+            var compMarker = map ? FindDeep(map, "Lobby_Computer") : null;
+            if (compMarker)
+            {
+                var d = Vector3.ProjectOnPlane(compMarker.position - spawnPos, Vector3.up);
+                if (d.sqrMagnitude > 0.01f) spawnYaw = Quaternion.LookRotation(d); // start looking at the computer
+            }
+            if (!map)
+            {
+                var floor = GameObject.CreatePrimitive(PrimitiveType.Plane);
+                floor.name = "Floor"; floor.transform.localScale = Vector3.one * 10;
+            }
+
+            // ---- player rig
+            var player = new GameObject("Player");
+            player.layer = playerLayer;
+            player.transform.SetPositionAndRotation(spawnPos, spawnYaw);
+            var rb = player.AddComponent<Rigidbody>();
+            rb.mass = 1f;
+            rb.constraints = RigidbodyConstraints.FreezeRotation;
+            rb.interpolation = RigidbodyInterpolation.Interpolate;
+            rb.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
+            var loco = player.AddComponent<ArmLocomotion>();
+            player.AddComponent<XRFloorOrigin>();
+
+            var offset = Child(player.transform, "Camera Offset", playerLayer);
+            var camGo = Child(offset, "Main Camera", playerLayer).gameObject;
+            camGo.tag = "MainCamera";
+            var cam = camGo.AddComponent<Camera>();
+            cam.nearClipPlane = 0.02f; cam.farClipPlane = 900f;
+            cam.clearFlags = CameraClearFlags.SolidColor;
+            cam.backgroundColor = new Color(0.02f, 0.025f, 0.045f);
+            camGo.AddComponent<AudioListener>();
+            camGo.transform.localPosition = new Vector3(0, 1.6f, 0);
+            Track(camGo.AddComponent<TrackedPoseDriver>(), "<XRHMD>/centerEyePosition", "<XRHMD>/centerEyeRotation", "<XRHMD>/trackingState");
+
+            var left = Child(offset, "Left Controller", playerLayer);
+            left.localPosition = new Vector3(-0.25f, 1.1f, 0.3f);
+            Track(left.gameObject.AddComponent<TrackedPoseDriver>(), "<XRController>{LeftHand}/devicePosition",
+                "<XRController>{LeftHand}/deviceRotation", "<XRController>{LeftHand}/trackingState");
+            var right = Child(offset, "Right Controller", playerLayer);
+            right.localPosition = new Vector3(0.25f, 1.1f, 0.3f);
+            Track(right.gameObject.AddComponent<TrackedPoseDriver>(), "<XRController>{RightHand}/devicePosition",
+                "<XRController>{RightHand}/deviceRotation", "<XRController>{RightHand}/trackingState");
+
+            loco.head = camGo.transform;
+            loco.leftController = left;
+            loco.rightController = right;
+            loco.climbableLayers = ~(1 << playerLayer);
+
+            var avatar = SnowmanPlayerSetup.AddSnowman(loco);
+            foreach (var (t, isLeft) in new[] { (loco.leftHandVisual, true), (loco.rightHandVisual, false) })
+            {
+                t.gameObject.layer = playerLayer;
+                t.position = (isLeft ? left : right).position;
+                var kp = t.gameObject.AddComponent<KeyPresser>();
+                kp.isLeftHand = isLeft;
+                t.GetComponent<SphereCollider>().isTrigger = true;
+            }
+
+            var localNet = player.AddComponent<NetPlayer>();
+            localNet.body = player.transform;
+            localNet.head = camGo.transform;
+            localNet.leftHand = loco.leftHandVisual;
+            localNet.rightHand = loco.rightHandVisual;
+            localNet.avatar = avatar;
+
+            // ---- multiplayer
+            var settings = LoadOrCreateNetSettings();
+            var remote = AssetDatabase.LoadAssetAtPath<NetPlayer>(OutDir + "/RemoteSnowman.prefab") ?? SnowmanPlayerSetup.CreateRemotePrefab();
+            var netGo = new GameObject("Network");
+            var net = netGo.AddComponent<SnowmanNetwork>();
+            netGo.AddComponent<VoiceChat>();
+            var so = new SerializedObject(net);
+            so.FindProperty("settings").objectReferenceValue = settings;
+            so.FindProperty("remotePlayerPrefab").objectReferenceValue = remote;
+            so.ApplyModifiedPropertiesWithoutUndo();
+
+            // ---- lobby computer
+            BuildComputer(compMarker, spawnPos);
+
+            // ---- monsters (models only, no AI yet)
+            var monsters = new GameObject("Monsters (no AI yet)").transform;
+            PlaceMonster(monsters, Find("Singularity_Quest", "Prefab"), map ? FindDeep(map, "BossSpawn_Arena") : null);
+            PlaceMonster(monsters, Find("ShardBorn_Quest", null), map ? FindFirstStartingWith(map, "MonsterSpawn_") : null);
+
+            SaveGeneratedMaterials(scene);
+
+            // ---- save + build settings + Android internet
+            EditorSceneManager.SaveScene(scene, ScenePath);
+            var list = EditorBuildSettings.scenes.Where(s => s.path != ScenePath).ToList();
+            list.Insert(0, new EditorBuildSettingsScene(ScenePath, true));
+            EditorBuildSettings.scenes = list.ToArray();
+            PlayerSettings.Android.forceInternetPermission = true;
+
+            Selection.activeGameObject = player;
+            if (SceneView.lastActiveSceneView) SceneView.lastActiveSceneView.FrameSelected();
+
+            EditorUtility.DisplayDialog("Snowman Imprection",
+                "Scene saved to " + ScenePath + ".\n\nStill to do once:\n" +
+                "1. Project Settings > XR Plug-in Management: tick OpenXR (PC / Steam Frame) and OpenXR or Oculus on Android (Quest).\n" +
+                "2. Set the lobby server address in " + AssetDatabase.GetAssetPath(settings) + " (Server Host), and run Server/lobby-server.js.\n" +
+                "3. Optional: bake lighting (Window > Rendering > Lighting).", "OK");
+        }
+
+        // ------------------------------------------------------------------ pieces
+        static Transform Child(Transform parent, string name, int layer)
+        {
+            var t = new GameObject(name).transform;
+            t.SetParent(parent, false);
+            t.gameObject.layer = layer;
+            return t;
+        }
+
+        static void Track(TrackedPoseDriver d, string pos, string rot, string state)
+        {
+            d.trackingType = TrackedPoseDriver.TrackingType.RotationAndPosition;
+            d.updateType = TrackedPoseDriver.UpdateType.UpdateAndBeforeRender;
+            d.positionInput = new InputActionProperty(new InputAction("Position", InputActionType.Value, pos, expectedControlType: "Vector3"));
+            d.rotationInput = new InputActionProperty(new InputAction("Rotation", InputActionType.Value, rot, expectedControlType: "Quaternion"));
+            d.trackingStateInput = new InputActionProperty(new InputAction("Tracking State", InputActionType.Value, state, expectedControlType: "Integer"));
+        }
+
+        static NetSettings LoadOrCreateNetSettings()
+        {
+            var path = Find("NetSettings", "NetSettings");
+            if (path == null)
+            {
+                var guid = AssetDatabase.FindAssets("t:NetSettings").FirstOrDefault();
+                if (guid != null) path = AssetDatabase.GUIDToAssetPath(guid);
+            }
+            if (path != null) return AssetDatabase.LoadAssetAtPath<NetSettings>(path);
+            var s = ScriptableObject.CreateInstance<NetSettings>();
+            AssetDatabase.CreateAsset(s, OutDir + "/NetSettings.asset");
+            return s;
+        }
+
+        static void BuildComputer(Transform marker, Vector3 spawnPos)
+        {
+            Vector3 pos; Vector3 facing; // facing = direction the screen faces (towards the player)
+            if (marker)
+            {
+                pos = marker.position;
+                facing = ScreenNormal(marker) ?? Vector3.ProjectOnPlane(spawnPos - pos, Vector3.up).normalized;
+            }
+            else { pos = spawnPos + new Vector3(0, 1.4f, 3f); facing = Vector3.back; }
+            var look = Quaternion.LookRotation(-facing, Vector3.up);
+
+            var root = new GameObject("Lobby Computer").transform;
+            root.SetPositionAndRotation(pos, look);
+
+            // screen: dark panel + text, just in front of the map's monitor
+            var panel = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            panel.name = "ScreenPanel";
+            Object.DestroyImmediate(panel.GetComponent<Collider>());
+            panel.transform.SetParent(root, false);
+            panel.transform.localPosition = new Vector3(0, 0, -0.04f);
+            panel.transform.localScale = new Vector3(3.15f, 1.8f, 1);
+            panel.GetComponent<Renderer>().sharedMaterial = Unlit(new Color(0.01f, 0.02f, 0.035f));
+
+            var text = new GameObject("ScreenText").AddComponent<TextMesh>();
+            text.transform.SetParent(root, false);
+            text.transform.localPosition = new Vector3(0, 0, -0.06f);
+            text.anchor = TextAnchor.MiddleCenter; text.alignment = TextAlignment.Center;
+            text.fontSize = 64; text.characterSize = 0.018f; text.color = new Color(0.6f, 0.95f, 1f);
+            text.text = "SNOWMAN IMPRECTION";
+            var font = LobbyComputer.DefaultFont();
+            if (font) { text.font = font; text.GetComponent<MeshRenderer>().sharedMaterial = font.material; }
+
+            // keyboard on the desk in front of the screen, tilted towards the player
+            var kb = new GameObject("Keyboard").transform;
+            kb.SetParent(root, false);
+            kb.localPosition = new Vector3(0, -1.0f, -1.45f);
+            kb.localRotation = Quaternion.Euler(-20f, 0, 0);
+            var comp = kb.gameObject.AddComponent<LobbyComputer>();
+            comp.screen = text;
+            comp.Build();
+        }
+
+        /// Which way the map's computer screen faces, from the screen mesh's normals.
+        static Vector3? ScreenNormal(Transform marker)
+        {
+            var root = marker.root;
+            foreach (var mf in root.GetComponentsInChildren<MeshFilter>(true))
+            {
+                if (!mf.name.Contains("ComputerScreen") || !mf.sharedMesh) continue;
+                var normals = mf.sharedMesh.normals;
+                if (normals == null || normals.Length == 0) continue;
+                Vector3 sum = Vector3.zero;
+                foreach (var n in normals) sum += n;
+                var w = Vector3.ProjectOnPlane(mf.transform.TransformDirection(sum), Vector3.up);
+                if (w.sqrMagnitude > 1e-6f) return w.normalized;
+            }
+            return null;
+        }
+
+        static void PlaceMonster(Transform parent, string assetPath, Transform at)
+        {
+            if (assetPath == null) return;
+            var asset = AssetDatabase.LoadAssetAtPath<GameObject>(assetPath);
+            if (!asset) return;
+            var go = (GameObject)PrefabUtility.InstantiatePrefab(asset, parent);
+            if (at) go.transform.SetPositionAndRotation(at.position, Quaternion.Euler(0, at.eulerAngles.y, 0));
+            else go.transform.position = new Vector3(parent.childCount * 6f, 0, 20f);
+        }
+
+        static Material Unlit(Color c)
+        {
+            Shader sh = null;
+            if (UnityEngine.Rendering.GraphicsSettings.currentRenderPipeline != null) sh = Shader.Find("Universal Render Pipeline/Unlit");
+            if (!sh) sh = Shader.Find("Unlit/Color");
+            var m = new Material(sh) { name = "ScreenPanel" };
+            if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", c);
+            if (m.HasProperty("_Color")) m.SetColor("_Color", c);
+            return m;
+        }
+
+        /// Materials made in code live only in memory; save them so the scene keeps them.
+        static void SaveGeneratedMaterials(Scene scene)
+        {
+            Directory.CreateDirectory(OutDir + "/Materials");
+            foreach (var root in scene.GetRootGameObjects())
+                foreach (var r in root.GetComponentsInChildren<Renderer>(true))
+                {
+                    if (r is not MeshRenderer || r.GetComponent<TextMesh>()) continue;
+                    var m = r.sharedMaterial;
+                    if (!m || EditorUtility.IsPersistent(m)) continue;
+                    var path = OutDir + "/Materials/" + m.name + ".mat";
+                    var existing = AssetDatabase.LoadAssetAtPath<Material>(path);
+                    if (existing) { existing.CopyPropertiesFromMaterial(m); existing.shader = m.shader; r.sharedMaterial = existing; continue; }
+                    AssetDatabase.CreateAsset(m, path);
+                }
+            AssetDatabase.SaveAssets();
+        }
+
+        static int EnsureLayer(string name)
+        {
+            int existing = LayerMask.NameToLayer(name);
+            if (existing >= 0) return existing;
+            var tm = new SerializedObject(AssetDatabase.LoadAllAssetsAtPath("ProjectSettings/TagManager.asset")[0]);
+            var layers = tm.FindProperty("layers");
+            for (int i = 8; i < layers.arraySize; i++)
+            {
+                var p = layers.GetArrayElementAtIndex(i);
+                if (string.IsNullOrEmpty(p.stringValue))
+                {
+                    p.stringValue = name;
+                    tm.ApplyModifiedPropertiesWithoutUndo();
+                    return i;
+                }
+            }
+            Debug.LogWarning("[Snowman] No free layer for \"Player\"; using Default.");
+            return 0;
+        }
+
+        static Transform FindDeep(Transform t, string n)
+        {
+            if (t.name == n) return t;
+            foreach (Transform c in t) { var r = FindDeep(c, n); if (r) return r; }
+            return null;
+        }
+
+        static Transform FindFirstStartingWith(Transform root, string prefix)
+        {
+            foreach (var t in root.GetComponentsInChildren<Transform>(true))
+                if (t.name.StartsWith(prefix)) return t;
+            return null;
+        }
+    }
+}

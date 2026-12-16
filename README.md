@@ -31,6 +31,22 @@ The samples are copied into `Assets/Samples/Snowman Imprection/...`, so you can 
 **If the repository is private**, Unity needs to be signed in to GitHub through Git. The easiest way is to install
 [GitHub Desktop](https://desktop.github.com/) and sign in once, or make the repository public in its Settings.
 
+## Quick start: one-click game scene
+
+After installing, run **Tools > Snowman Imprection > Build Game Scene**. It imports any missing samples, then makes
+`Assets/Scenes/SnowmanImprection.unity` with:
+
+- the Snowman Map (colliders on), night sky, fog and moonlight
+- the VR player at the lobby spawn: head camera + controllers, arm locomotion, the snowman with mittens
+- multiplayer + proximity voice (`Network` object, `NetSettings` asset, remote snowman prefab)
+- the lobby computer by the desk: poke the keys with your mittens to type a room code, JOIN, QUICK, LEAVE, MIC and volumes
+  (it quick-joins a public room when the game starts)
+- ShardBorn and Singularity standing at their spawn markers (models only, no AI yet)
+
+Then, once per project: tick **OpenXR** in **Project Settings > XR Plug-in Management** (PC / Steam Frame tab, and Android
+for Quest), and put your lobby server's address in the NetSettings asset (**Server Host**). If Singularity is missing
+from the scene, run **Tools > Singularity > Set Up** and build the scene again.
+
 ### Updating
 
 When something changes here, open Package Manager, select Snowman Imprection and click **Update**
