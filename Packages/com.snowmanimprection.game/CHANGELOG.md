@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.9.0 - 2026-12-16
+## 0.10.0 - 2026-12-16
 - New monster sample **Broodpincer** (`Samples~/Broodpincer`): a spider monster about 5.2 m tall with eight giant legs, a muscular torso, a spider head and long thin arms with pincers.
 - `Broodpincer_PCVR.glb` (17,308 triangles) and `Broodpincer_Quest.glb` (8,420 triangles), 54 bones, clips Idle, Walk, Skitter, PincerStrike, RearUp, Pounce, WebSpit and RestPose. Imports through glTFast like ShardBorn. Speeds and hit times are in `Docs/Broodpincer.md`.
 - Source: `SourceArt/Broodpincer` (.blend, build scripts, preview renders).
