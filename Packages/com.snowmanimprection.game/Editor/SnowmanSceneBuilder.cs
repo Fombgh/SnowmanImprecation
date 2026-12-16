@@ -169,6 +169,8 @@ namespace SnowmanImprection.EditorTools
             rb.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
             var loco = player.AddComponent<ArmLocomotion>();
             player.AddComponent<XRFloorOrigin>();
+            var size = player.AddComponent<PlayerSize>();
+            player.transform.localScale = Vector3.one * size.size; // preview; PlayerSize applies it in play
 
             var offset = Child(player.transform, "Camera Offset", playerLayer);
             var camGo = Child(offset, "Main Camera", playerLayer).gameObject;
@@ -319,6 +321,7 @@ namespace SnowmanImprection.EditorTools
             kb.SetParent(root, false);
             kb.localPosition = new Vector3(0, -1.0f, -1.45f);
             kb.localRotation = Quaternion.Euler(-20f, 0, 0);
+            kb.localScale = Vector3.one * 1.8f; // keys sized for the big snowman
             var comp = kb.gameObject.AddComponent<LobbyComputer>();
             comp.screen = text;
             comp.Build();

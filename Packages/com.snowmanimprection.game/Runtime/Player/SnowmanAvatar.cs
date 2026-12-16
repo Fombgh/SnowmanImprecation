@@ -71,6 +71,11 @@ namespace SnowmanImprection.Player
 
         void Awake()
         {
+            // Remote snowmen match the size set by PlayerSize on the local player.
+            // (The local one is already scaled by its parent Player object.)
+            if (!isLocalPlayer && !Mathf.Approximately(PlayerSize.Current, 1f))
+                transform.localScale = Vector3.one * PlayerSize.Current;
+
             body = Find("Body"); head = Find("Head"); eye = Find("EyeCenter");
             var nose = Find("NoseTip");
             if (!body || !head || !eye || !nose)

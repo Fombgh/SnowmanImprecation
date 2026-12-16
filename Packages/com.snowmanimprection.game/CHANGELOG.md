@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.2 - 2026-12-16
+- `PlayerSize` (on the Player, default 1.8): you, your hands and every snowman are 1.8x bigger, so the map no longer
+  dwarfs you. Arm reach and jump speeds scale with it. Change **Size** on the Player to tune it.
+- Build Game Scene adds PlayerSize and makes the lobby keyboard bigger to match. Run it again to get this.
+
 ## 0.5.1 - 2026-12-16
 - Snowman Map v5: closed the gap in the cliff wall next to the mines entrance (the rock around the entrance is now wider, deeper and taller, so it overlaps the cliff blocks on both sides). Same file names, so re-import the Snowman Map sample (or run Build Game Scene again) to get it.
 
