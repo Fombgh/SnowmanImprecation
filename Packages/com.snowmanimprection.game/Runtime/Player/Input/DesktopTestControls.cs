@@ -1,5 +1,5 @@
 // Snowman Imprection - desktop test controls
-// Lets you press Play and walk around without a headset. If no headset is running a second
+// Lets you press Play and walk around without a headset. If no headset is running 3 seconds
 // after Play starts, the keyboard and mouse take over the head and both hands:
 //   Click the Game view   lock the mouse (Esc unlocks it)
 //   Mouse                 look around
@@ -26,7 +26,7 @@ namespace SnowmanImprection.Player
 
         public Mode mode = Mode.WhenNoHeadset;
         [Tooltip("Seconds after Play to wait for a headset before switching to desktop controls.")]
-        public float headsetWait = 1f;
+        public float headsetWait = 3f;
 
         [Header("Moving (real-size metres; Player Size scales them)")]
         public float walkSpeed = 2.2f;
@@ -84,6 +84,18 @@ namespace SnowmanImprection.Player
                       "WASD walks, Space jumps, left/right mouse push the mittens forward, mouse wheel = reach, G = fist, Esc frees the mouse.");
         }
 
+        /// A headset started after all (e.g. SteamVR was still starting): hand control back to it.
+        void Deactivate()
+        {
+            Active = false;
+            foreach (var t in new[] { loco.head, loco.leftController, loco.rightController })
+                foreach (var b in t.GetComponents<Behaviour>())
+                    if (b.GetType().Name == "TrackedPoseDriver") b.enabled = true;
+            Cursor.lockState = CursorLockMode.None;
+            Cursor.visible = true;
+            Debug.Log("[Snowman] Headset found, desktop test controls are off.");
+        }
+
         void Update()
         {
             if (!Active)
@@ -95,6 +107,7 @@ namespace SnowmanImprection.Player
                 }
                 if (!Active) return;
             }
+            if (mode == Mode.WhenNoHeadset && Time.frameCount % 30 == 0 && HeadsetRunning()) { Deactivate(); return; }
 
             var kb = Keyboard.current;
             var mouse = Mouse.current;

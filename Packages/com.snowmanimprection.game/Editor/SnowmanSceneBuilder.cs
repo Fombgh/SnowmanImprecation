@@ -90,6 +90,8 @@ namespace SnowmanImprection.EditorTools
                 if (s.displayName == "ShardBorn" && Find("ShardBorn_Quest", null) != null) continue;
                 if (s.displayName == "Singularity" && Find("Singularity_Quest", null) != null) continue;
                 if (s.displayName == "Slushcrawler" && Find("Slushcrawler_Quest", null) != null) continue;
+                if (s.displayName == "Hoarclaw" && Find("Hoarclaw_Quest", null) != null) continue;
+                if (s.displayName == "Broodpincer" && Find("Broodpincer_Quest", null) != null) continue;
                 if (s.displayName == "Lobby Computer" && Find("LobbyComputer", "Model") != null) continue;
                 Debug.Log("[Snowman] Importing sample: " + s.displayName);
                 if (s.Import()) any = true;
@@ -271,6 +273,10 @@ namespace SnowmanImprection.EditorTools
             AddHitbox(PlaceMonster(monsters, Find("Singularity_Quest", "Prefab"), map ? FindDeep(map, "BossSpawn_Arena") : null), 40f);
             AddHitbox(PlaceMonster(monsters, Find("ShardBorn_Quest", null), map ? FindFirstStartingWith(map, "MonsterSpawn_") : null), 34f);
             AddSlushcrawler(PlaceMonster(monsters, Find("Slushcrawler_Quest", null), map ? (FindDeep(map, "MonsterSpawn_Forest_1") ?? FindDeep(map, "MonsterSpawn_Forest_0")) : null));
+            // Hoarclaw and Broodpincer: models only (no AI or damage yet), in the Mines
+            var mineSpawns = map ? map.GetComponentsInChildren<Transform>(true).Where(t => t.name.StartsWith("MonsterSpawn_Mines_")).OrderBy(t => t.name).ToList() : new List<Transform>();
+            PlaceMonster(monsters, Find("Hoarclaw_Quest", null), mineSpawns.Count > 0 ? mineSpawns[0] : (map ? FindDeep(map, "MonsterSpawn_ShaftBottom") : null));
+            PlaceMonster(monsters, Find("Broodpincer_Quest", null), mineSpawns.Count > 1 ? mineSpawns[1] : (map ? FindDeep(map, "MonsterSpawn_Forest_2") : null));
             SetLayer(monsters.gameObject, monsterLayer);
 
             // ---- boss summon pads on the giant crystals (stub)

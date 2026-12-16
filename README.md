@@ -71,6 +71,20 @@ and put its address in the NetSettings asset.
 Not done yet (never asked for beyond placement): monster AI, boss summoning, opening the heavy boss door. If
 Singularity is missing from the scene, run **Tools > Singularity > Set Up** and build the scene again.
 
+### Test on Steam Frame (Play mode in Unity)
+
+1. On the PC: install **Steam** and **SteamVR**. Turn on the Steam Frame, connect it to the PC with Steam Link,
+   and wait until SteamVR shows the headset and both controllers.
+2. In Unity, run **Tools > Snowman Imprection > Build Game Scene**. Say **Install** when it offers Valve's OpenXR
+   Utilities (Steam Frame buttons), and **Restart now** if it asks (only the first time).
+3. After the restart, run **Build Game Scene** once more, then open `Assets/Scenes/SnowmanImprection.unity`.
+4. Put the headset on and press **Play**. You start in the lobby facing the computer.
+   - Grip = close the mitten, D-pad down = left thumb, A = right thumb (X / A if Valve's package isn't installed).
+   - Put a hand on the floor or a wall and pull to move; let go mid-swing to jump.
+   - Poke the computer keys with your mittens; Up / Down change tabs.
+5. Nothing in the headset? Check **Tools > Snowman Imprection > Play Mode Headset** is on **Steam Frame (SteamVR)**,
+   and that SteamVR was running before you pressed Play.
+
 ### Updating
 
 When something changes here, open Package Manager, select Snowman Imprection and click **Update**

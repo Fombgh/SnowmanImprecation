@@ -9,6 +9,8 @@
 //   * Layers Player, Monster and BossOnly. BossOnly (the boss-pen bars and invisible walls) blocks
 //     players but lets monsters through.
 //   * What OpenXR checks before it starts in Play mode: Lock Input to Game View, Linear colour space.
+//   * Steam Frame: Play mode goes through SteamVR, and Valve's OpenXR Utilities (Steam Frame
+//     controller profile) is offered once (SteamFrameSetup).
 //   * Android build settings Quest needs: IL2CPP, ARM64, minimum API 29, internet permission.
 // If you already picked another XR plug-in (e.g. Oculus) for a platform, it is left alone.
 
@@ -74,6 +76,7 @@ namespace SnowmanImprection.EditorTools
             Safe(r, "XR", () => SetUpXR(r));
             Safe(r, "OpenXR Play mode checks", () => PassOpenXRPlayModeChecks(r));
             Safe(r, "Android", () => SetUpAndroid(r));
+            Safe(r, "Steam Frame", () => SetUpSteamFrame(r));
             AssetDatabase.SaveAssets();
             return r;
         }
@@ -243,6 +246,17 @@ namespace SnowmanImprection.EditorTools
                 PlayerSettings.colorSpace = ColorSpace.Linear;
                 r.Change("Colour space set to Linear (OpenXR on Quest requires it).");
             }
+        }
+
+        // ------------------------------------------------------------------ Steam Frame (PC VR through SteamVR)
+        static void SetUpSteamFrame(Report r)
+        {
+            if (SteamFrameSetup.ApplyPlayModeRuntime(quiet: true) != null && !SessionState.GetBool("SnowmanImprection.SaidSteamVR", false))
+            {
+                SessionState.SetBool("SnowmanImprection.SaidSteamVR", true);
+                r.Change("Play mode uses SteamVR, so Steam Frame works (Tools > Snowman Imprection > Play Mode Headset to change).");
+            }
+            SteamFrameSetup.OfferValvePackage(r);
         }
 
         // ------------------------------------------------------------------ Android (Quest)

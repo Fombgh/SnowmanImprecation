@@ -1,14 +1,16 @@
 # Changelog
 
-## 0.10.0 - 2026-12-16
-- New monster sample **Broodpincer** (`Samples~/Broodpincer`): a spider monster about 5.2 m tall with eight giant legs, a muscular torso, a spider head and long thin arms with pincers.
-- `Broodpincer_PCVR.glb` (17,308 triangles) and `Broodpincer_Quest.glb` (8,420 triangles), 54 bones, clips Idle, Walk, Skitter, PincerStrike, RearUp, Pounce, WebSpit and RestPose. Imports through glTFast like ShardBorn. Speeds and hit times are in `Docs/Broodpincer.md`.
-- Source: `SourceArt/Broodpincer` (.blend, build scripts, preview renders).
-
-## 0.9.0 - 2026-12-16
-- New monster sample **Hoarclaw** (`Samples~/Hoarclaw`): a legless white ice monster that moves on its arms, with ice claws and a skull frozen inside a spinning ice ball that floats above its neck.
-- `Hoarclaw_PCVR.glb` (18,261 triangles) and `Hoarclaw_Quest.glb` (7,302 triangles): 47 bones, clips Idle, ArmWalk, ArmRun, Leap, ClawSwipe, GlacierSlam, BlizzardBreath, DeepFreeze and RestPose. Speeds and hit times are in `Docs/Hoarclaw.md`. Model and animations only: no effects or AI yet.
-- Source: `SourceArt/Hoarclaw`.
+## 0.13.0 - 2026-12-16
+- **One build with everything**, ready to test: bigger snowman with textures (PR 4), lobby computer and
+  Snowman OS (PR 6), release multiplayer (PR 7), press-Play setup (PR 8), Slushcrawler (PR 9), Hoarclaw (PR 10),
+  Broodpincer (PR 11), health, death and upgrades (PR 12).
+- **Steam Frame in Play mode**: Play goes through SteamVR when it is installed (Tools > Snowman Imprection >
+  Play Mode Headset to switch to the system default, e.g. Quest Link). Set Up Project For VR offers once to
+  install Valve's OpenXR Utilities and then turns on the Steam Frame Controller Profile (D-pad down = left thumb,
+  A = right thumb). Menu: Install Steam Frame Controller Support.
+- OpenXR dependency raised to 1.16.1 (Valve's package needs 1.16).
+- Desktop test controls wait 3 s for a headset and hand control back if one starts later.
+- Build Game Scene places Hoarclaw and Broodpincer in the Mines (models only).
 
 ## 0.12.0 - 2026-12-16
 - New monster sample **Slushcrawler** (`Samples~/Slushcrawler`): the snowman player (new look, scarf and hat band) melted into a crawling zombie with a wide, jagged icicle-fanged grin. Its left arm is torn off (splintered stick stump in a torn, icy socket) and its right mitten holds the severed left arm by the broken end, so the left mitten at the far end reaches far in front of it.
@@ -43,6 +45,16 @@
 - Build Game Scene adds PlayerStats + PlayerDeath to the player (respawn at the lobby spawn), PlayerStats to the
   remote snowman prefab, and a hitbox + DamageDealer to ShardBorn (34 per hit) and Singularity (40 per hit) so you can
   test it by walking into them. Run Build Game Scene again to get it.
+
+## 0.10.0 - 2026-12-16
+- New monster sample **Broodpincer** (`Samples~/Broodpincer`): a spider monster about 5.2 m tall with eight giant legs, a muscular torso, a spider head and long thin arms with pincers.
+- `Broodpincer_PCVR.glb` (17,308 triangles) and `Broodpincer_Quest.glb` (8,420 triangles), 54 bones, clips Idle, Walk, Skitter, PincerStrike, RearUp, Pounce, WebSpit and RestPose. Imports through glTFast like ShardBorn. Speeds and hit times are in `Docs/Broodpincer.md`.
+- Source: `SourceArt/Broodpincer` (.blend, build scripts, preview renders).
+
+## 0.9.0 - 2026-12-16
+- New monster sample **Hoarclaw** (`Samples~/Hoarclaw`): a legless white ice monster that moves on its arms, with ice claws and a skull frozen inside a spinning ice ball that floats above its neck.
+- `Hoarclaw_PCVR.glb` (18,261 triangles) and `Hoarclaw_Quest.glb` (7,302 triangles): 47 bones, clips Idle, ArmWalk, ArmRun, Leap, ClawSwipe, GlacierSlam, BlizzardBreath, DeepFreeze and RestPose. Speeds and hit times are in `Docs/Hoarclaw.md`. Model and animations only: no effects or AI yet.
+- Source: `SourceArt/Hoarclaw`.
 
 ## 0.7.0 - 2026-12-16
 - **Release-ready multiplayer.**
