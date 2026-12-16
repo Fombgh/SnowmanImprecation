@@ -11,7 +11,7 @@ VR horror game for Quest 2, 3, 3S and Steam Frame. Gorilla-style arm locomotion;
 | `SourceArt/` | Blender files, map generator script and preview renders. Not needed in Unity. |
 | `Docs/` | Notes: `Multiplayer.md`, `Map.md`, `ShardBorn.md`. |
 
-## Install in Unity (2021.3 or newer)
+## Install in Unity (2022.3 or newer)
 
 1. Install [Git](https://git-scm.com/downloads) on your PC and restart Unity Hub (Unity uses it to download the package).
 2. In Unity: **Window > Package Manager > + > Add package from git URL...** and paste:
@@ -62,5 +62,5 @@ Run the lobby server with `node Server/lobby-server.js` (Node 18+, TCP 7777 / UD
 
 ## Status
 
-Nothing here has been run on a headset yet. The runtime scripts compile against Unity 2021.3's API;
+Nothing here has been run on a headset yet. The runtime scripts compile against the Unity 2021.3 API (unchanged in 2022.3);
 the editor script and the samples have not been opened in Unity. Send any red Console error back to Claude.

@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "displayName": "Snowman Imprection",
   "description": "VR horror game for Quest 2, 3, 3S and Steam Frame: gorilla-style arm locomotion, headset-shared multiplayer with proximity voice, the Snowman map and the ShardBorn and Singularity monsters.",
-  "unity": "2021.3",
+  "unity": "2022.3",
   "keywords": [
     "vr",
     "quest",
