@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.9.0 - 2026-12-16
+- New monster sample **Hoarclaw** (`Samples~/Hoarclaw`): a legless white ice monster that moves on its arms, with ice claws and a skull frozen inside a spinning ice ball that floats above its neck.
+- `Hoarclaw_PCVR.glb` (18,261 triangles) and `Hoarclaw_Quest.glb` (7,302 triangles): 47 bones, clips Idle, ArmWalk, ArmRun, Leap, ClawSwipe, GlacierSlam, BlizzardBreath, DeepFreeze and RestPose. Speeds and hit times are in `Docs/Hoarclaw.md`. Model and animations only: no effects or AI yet.
+- Source: `SourceArt/Hoarclaw`.
+
 ## 0.12.0 - 2026-12-16
 - New monster sample **Slushcrawler** (`Samples~/Slushcrawler`): the snowman player (new look, scarf and hat band) melted into a crawling zombie with a wide, jagged icicle-fanged grin. Its left arm is torn off (splintered stick stump in a torn, icy socket) and its right mitten holds the severed left arm by the broken end, so the left mitten at the far end reaches far in front of it.
 - Exported at in-game size to match the 1.8x player (about 0.8 m high, 2.6 m long including the stolen arm; the glTF root carries the 1.8 scale).
