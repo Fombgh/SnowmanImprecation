@@ -83,16 +83,9 @@ namespace SnowmanImprection.EditorTools
             bool any = false;
             foreach (var s in UnityEditor.PackageManager.UI.Sample.FindByPackage(info.name, info.version))
             {
+                // Import this version's copy even if an older version is in the project: samples are
+                // copies, and Build Game Scene always uses the newest one (see SnowmanSamples.Rank).
                 if (s.isImported) continue;
-                // Skip if an older version of the same sample is already in the project.
-                if (s.displayName == "Snowman Map" && Find("SnowmanMap_v", "Model") != null) continue;
-                if (s.displayName == "Snowman Player" && SnowmanPlayerSetup.FindModelQuiet()) continue;
-                if (s.displayName == "ShardBorn" && Find("ShardBorn_Quest", null) != null) continue;
-                if (s.displayName == "Singularity" && Find("Singularity_Quest", null) != null) continue;
-                if (s.displayName == "Slushcrawler" && Find("Slushcrawler_Quest", null) != null) continue;
-                if (s.displayName == "Hoarclaw" && Find("Hoarclaw_Quest", null) != null) continue;
-                if (s.displayName == "Broodpincer" && Find("Broodpincer_Quest", null) != null) continue;
-                if (s.displayName == "Lobby Computer" && Find("LobbyComputer", "Model") != null) continue;
                 Debug.Log("[Snowman] Importing sample: " + s.displayName);
                 if (s.Import()) any = true;
             }
@@ -106,7 +99,8 @@ namespace SnowmanImprection.EditorTools
             return AssetDatabase.FindAssets(filter)
                 .Select(AssetDatabase.GUIDToAssetPath)
                 .Where(p => Path.GetFileName(p).StartsWith(namePrefix))
-                .OrderByDescending(p => Path.GetFileName(p)) // highest map version first
+                .OrderByDescending(SnowmanSamples.Rank)        // this package version's sample copy first
+                .ThenByDescending(p => Path.GetFileName(p))   // then the highest map version
                 .FirstOrDefault();
         }
 
@@ -246,7 +240,7 @@ namespace SnowmanImprection.EditorTools
 
             // ---- multiplayer
             var settings = LoadOrCreateNetSettings();
-            var remote = AssetDatabase.LoadAssetAtPath<NetPlayer>(OutDir + "/RemoteSnowman.prefab") ?? SnowmanPlayerSetup.CreateRemotePrefab();
+            var remote = SnowmanPlayerSetup.CreateRemotePrefab(replace: true); // rebuilt so other players get the newest snowman
             if (remote && !remote.GetComponent<PlayerStats>())
             {   // prefab from an older Build Game Scene: give it health so other players' hits and health show up
                 var path = AssetDatabase.GetAssetPath(remote);
