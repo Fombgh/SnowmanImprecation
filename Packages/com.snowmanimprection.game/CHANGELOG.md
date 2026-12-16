@@ -1,9 +1,15 @@
 # Changelog
 
-## 0.5.2 - 2026-12-16
+## 0.5.3 - 2026-12-16
+- Snowman player looks better: bigger bottom snowball, slightly lumpy hand-packed snow, red and white striped scarf,
+  red hat band, coal smile, rounder mittens with a closer thumb. Re-import the Snowman Player sample (and run
+  Build Game Scene again, or re-create the remote prefab) to get it.
 - `PlayerSize` (on the Player, default 1.8): you, your hands and every snowman are 1.8x bigger, so the map no longer
   dwarfs you. Arm reach and jump speeds scale with it. Change **Size** on the Player to tune it.
 - Build Game Scene adds PlayerSize and makes the lobby keyboard bigger to match. Run it again to get this.
+
+## 0.5.2 - 2026-12-16
+- Snowman Map v5: the four crystal pictures on the crystal-cave pedestal no longer float. Each one is now set into a stone backing plate that rests on the pedestal top, with a stone strut behind it. Re-import the Snowman Map sample (or run Build Game Scene again) to get it.
 
 ## 0.5.1 - 2026-12-16
 - Snowman Map v5: closed the gap in the cliff wall next to the mines entrance (the rock around the entrance is now wider, deeper and taller, so it overlaps the cliff blocks on both sides). Same file names, so re-import the Snowman Map sample (or run Build Game Scene again) to get it.
