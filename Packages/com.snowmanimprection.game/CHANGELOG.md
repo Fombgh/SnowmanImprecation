@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.6.0 - 2026-12-16
+- **Lobby computer model** (sample "Lobby Computer"): a wooden computer with mitten-sized keys (0.195 m, 0.23 m apart, sized for the 1.8x snowman), a 3.2 x 1.8 m screen and speakers. Keys: 0-9, A-Z, Backspace, Up, Down, Option 1/2/3 and Enter. Build Game Scene puts it on the lobby desk in front of the map's old monitor.
+- **Snowman OS** (`SnowmanOS`, `OSKey`): the computer's screen. Up/Down change tab:
+  - Room: type a code, Enter joins it. Option 1 quick join, Option 2 leave, Option 3 random code. Shows your room, players in it, how many people are online and a reminder that Option 1 joins a random public lobby.
+  - Name: type a name (up to 12), Enter saves it.
+  - Color: Option 1/2/3 pick red/green/blue, 0-9 set the amount, Enter saves, with a little snowman preview. The snow becomes that colour, the mittens a darker shade of it, and the hat the opposite colour (black snowman = white hat, blue snowman = dark red hat). White (9/9/9, the default) is the classic look. Sent to everyone in the room.
+  - Microphone: Option 1 mic on/off, Option 2 mic volume, Option 3 voice volume, plus a live mic level meter.
+  - Players: everyone in your room with their headset, colour and mic. 1-9 pick a player, Option 1 mutes them, Option 2/3 change page.
+  - Credits.
+  A status bar (online, room, mic), a footer that says what the keys do on each tab, and short messages like "NAME SAVED!".
+- Multiplayer: player colour (`SnowmanNetwork.SetPlayerColor`, new `PlayerLook` message, saved between sessions; older builds ignore it). `GameComputerAPI.PlayerColor`, `OnlineCount`, `Status`.
+- Lobby server: the room list reply now carries `online` (everyone connected). Restart the server with the new `Server/lobby-server.js` to get the online count; without it the line is just hidden.
+- Run Build Game Scene again to get the new computer. The old primitive keyboard (`LobbyComputer`) is only used if the sample is missing.
+
 ## 0.5.3 - 2026-12-16
 - Snowman player looks better: bigger bottom snowball, slightly lumpy hand-packed snow, red and white striped scarf,
   red hat band, rounder mittens with a closer thumb. Re-import the Snowman Player sample (and run

@@ -17,6 +17,7 @@ namespace SnowmanImprection.Net
         EntityState = 3,
         EntityEvent = 4,
         MicState = 5,
+        PlayerLook = 6, // snowman colour (r, g, b bytes)
     }
 
     public enum NetStatus { Offline, Connecting, Online, JoiningRoom, InRoom }
@@ -25,6 +26,7 @@ namespace SnowmanImprection.Net
     {
         public uint Id; public string Name; public HeadsetType Headset; public ushort Weight;
         public bool MicOn = true;
+        public Color32 Color = SnowmanNetwork.DefaultColor;
         public NetPlayer Avatar;
     }
 
@@ -37,6 +39,7 @@ namespace SnowmanImprection.Net
         [Tooltip("Prefab with a NetPlayer (Remote) component: head, hands and body visuals.")]
         [SerializeField] NetPlayer remotePlayerPrefab;
         [SerializeField] string playerName = "Snowman";
+        Color32 playerColor = DefaultColor;
         [SerializeField] bool connectOnStart = true;
 
         public NetSettings Settings => settings;
@@ -48,6 +51,11 @@ namespace SnowmanImprection.Net
         public ushort LocalWeight { get; private set; } = 100;
         public float UploadKbps { get; private set; } = 4000f;
         public string PlayerName => playerName;
+        /// Your snowman colour (snow, darker mittens, opposite-colour hat). Saved between sessions and sent to everyone in the room.
+        public Color32 PlayerColor => playerColor;
+        public static readonly Color32 DefaultColor = new Color32(255, 255, 255, 255); // white = the classic snowman
+        /// People connected to the lobby server right now (0 = unknown, the server sends it with the room list).
+        public int OnlineCount { get; private set; }
         public int PlayerCount => Status == NetStatus.InRoom ? peers.Count + 1 : 0;
         public int MaxPlayers => settings != null ? settings.maxPlayers : 20;
         public IReadOnlyDictionary<uint, RoomPeer> Peers => peers;
@@ -63,6 +71,8 @@ namespace SnowmanImprection.Net
         public event Action<RoomPeer> OnPeerLeft;
         public event Action<string, string> OnError; // (code, message)
         public event Action<LobbyRoom[]> OnRoomList;
+        /// A player's colour changed (your own id is LocalId).
+        public event Action<uint, Color32> OnPlayerColor;
 
         readonly LobbyClient lobby = new();
         readonly Dictionary<uint, RoomPeer> peers = new();
@@ -80,12 +90,13 @@ namespace SnowmanImprection.Net
             LocalHeadset = settings.overrideHeadset ? settings.headsetOverride : PeerCapability.Detect();
             LocalWeight = PeerCapability.Quantise(PeerCapability.BaseWeight(LocalHeadset));
             playerName = PlayerPrefs.GetString("snow.name", playerName);
+            if (ColorUtility.TryParseHtmlString("#" + PlayerPrefs.GetString("snow.color", ""), out var saved)) playerColor = saved;
 
             lobby.OnMessage += OnLobbyMessage;
             lobby.OnDisconnected += why => { Debug.LogWarning("[Net] " + why); GoOffline(); OnError?.Invoke("disconnected", why); reconnectAt = Time.unscaledTime + 5f; };
             Mesh.OnData += OnMeshData;
             Mesh.OnPeerTimedOut += id => RemovePeer(id);
-            Mesh.OnPeerLinked += id => { if (peers.TryGetValue(id, out var p)) SendMicStateTo(id); };
+            Mesh.OnPeerLinked += id => { if (peers.TryGetValue(id, out var p)) { SendMicStateTo(id); SendLookTo(id); } };
             RegisterHandler(NetMsg.PlayerPose, (from, r) => { if (peers.TryGetValue(from, out var p) && p.Avatar) p.Avatar.ReceivePose(r); });
             Mesh.DirectTimeout = settings.directLinkTimeout;
             Mesh.PeerTimeout = settings.peerTimeout;
@@ -145,6 +156,17 @@ namespace SnowmanImprection.Net
             PlayerPrefs.SetString("snow.name", playerName);
             lobby.Name(playerName);
         }
+
+        public void SetPlayerColor(Color32 c)
+        {
+            c.a = 255;
+            playerColor = c;
+            PlayerPrefs.SetString("snow.color", ColorUtility.ToHtmlStringRGB(c));
+            if (Status == NetStatus.InRoom) { var w = WriteLook(); SendToAll(w, true); }
+            OnPlayerColor?.Invoke(LocalId, c);
+        }
+
+        public Color32 ColorOf(uint id) => id == LocalId ? playerColor : peers.TryGetValue(id, out var p) ? p.Color : DefaultColor;
 
         public string NameOf(uint id) => id == LocalId ? playerName : peers.TryGetValue(id, out var p) ? p.Name : "?";
 
@@ -230,7 +252,10 @@ namespace SnowmanImprection.Net
                 case "uptest_result":
                     if (m.kbps > 0) { UploadKbps = m.kbps; lastWeightCheck = -99f; }
                     break;
-                case "rooms": OnRoomList?.Invoke(m.rooms ?? Array.Empty<LobbyRoom>()); break;
+                case "rooms":
+                    if (m.online > 0) OnlineCount = m.online;
+                    OnRoomList?.Invoke(m.rooms ?? Array.Empty<LobbyRoom>());
+                    break;
                 case "error":
                     Debug.LogWarning($"[Net] {m.err}: {m.msg}");
                     if (Status == NetStatus.JoiningRoom) SetStatus(NetStatus.Online);
@@ -299,6 +324,15 @@ namespace SnowmanImprection.Net
                 peers[from].MicOn = r.Bool();
                 return;
             }
+            if (type == (byte)NetMsg.PlayerLook)
+            {
+                if (r.Remaining < 3) return;
+                var p = peers[from];
+                p.Color = new Color32(r.U8(), r.U8(), r.U8(), 255);
+                if (p.Avatar) p.Avatar.SetColor(p.Color);
+                OnPlayerColor?.Invoke(from, p.Color);
+                return;
+            }
             if (handlers.TryGetValue(type, out var h))
             {
                 try { h(from, r); } catch (Exception e) { Debug.LogWarning($"[Net] bad message {type} from {from}: {e.Message}"); }
@@ -310,6 +344,14 @@ namespace SnowmanImprection.Net
             var w = Begin(NetMsg.MicState); w.Bool(VoiceChat.Instance == null || VoiceChat.Instance.MicOn);
             SendTo(id, w, true);
         }
+
+        NetWriter WriteLook()
+        {
+            var w = Begin(NetMsg.PlayerLook); w.U8(playerColor.r); w.U8(playerColor.g); w.U8(playerColor.b);
+            return w;
+        }
+
+        internal void SendLookTo(uint id) => SendTo(id, WriteLook(), true);
 
         internal void BroadcastMicState()
         {

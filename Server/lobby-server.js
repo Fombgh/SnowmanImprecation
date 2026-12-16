@@ -106,7 +106,7 @@ function handle(c, m) {
     case 'list': {
       const list = [...rooms.values()].filter(r => !r.isPrivate)
         .map(r => ({ code: r.code, count: r.members.size, max: MAX_PLAYERS })).slice(0, 50);
-      return send(c, { t: 'rooms', rooms: list });
+      return send(c, { t: 'rooms', rooms: list, online: clients.size }); // online = everyone connected right now
     }
     case 'uptest_begin': c.upStart = process.hrtime.bigint(); return;
     case 'uptest_data': {

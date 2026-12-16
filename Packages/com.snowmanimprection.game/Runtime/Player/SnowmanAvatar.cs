@@ -69,6 +69,81 @@ namespace SnowmanImprection.Player
             LeftFingers = leftFingers; LeftThumb = leftThumb; RightFingers = rightFingers; RightThumb = rightThumb;
         }
 
+        /// Colours the snowman from the lobby computer's Color tab (sent to everyone in the room):
+        ///   snow (M_Snow) = the colour, mittens (M_Mitten) = the colour but darker,
+        ///   hat (M_Hat) = the opposite colour, darker (black snowman -> white hat, blue -> dark red).
+        /// Pure white (the default) keeps the original look: white snow, black hat, red mittens.
+        /// The cuffs, coal, carrot, scarf and hat band keep their own colours.
+        public void SetColor(Color c)
+        {
+            mpb ??= new MaterialPropertyBlock();
+            bool classic = c.r > 0.99f && c.g > 0.99f && c.b > 0.99f;
+            Colors(c, out var snow, out var hat, out var mitten);
+            foreach (var r in GetComponentsInChildren<Renderer>(true))
+            {
+                var mats = r.sharedMaterials;
+                for (int i = 0; i < mats.Length; i++)
+                {
+                    if (!mats[i]) continue;
+                    string n = mats[i].name;
+                    Color? tint = n.StartsWith("M_Snow") ? snow
+                                : n.StartsWith("M_Hat") ? hat
+                                : n.StartsWith("M_Mitten") && !n.StartsWith("M_MittenCuff") ? mitten
+                                : (Color?)null;
+                    if (tint == null) continue;
+                    if (classic) { r.SetPropertyBlock(null, i); continue; }
+                    r.GetPropertyBlock(mpb, i);
+                    mpb.SetColor("_BaseColor", tint.Value); // URP
+                    mpb.SetColor("_Color", tint.Value);     // Built-in
+                    r.SetPropertyBlock(mpb, i);
+                }
+            }
+        }
+
+        /// The three colours a snowman of colour c gets (the lobby computer's preview uses this too).
+        public static void Colors(Color c, out Color snow, out Color hat, out Color mitten)
+        {
+            snow = c;
+            mitten = c * 0.55f; mitten.a = 1f;
+            Color.RGBToHSV(c, out float h, out float s, out float v);
+            if (s < 0.2f)
+            {
+                // black, grey and white: the hat is the opposite brightness
+                float hv = v < 0.5f ? Mathf.Lerp(0.85f, 1f, 1f - v * 2f) : Mathf.Lerp(0.15f, 0.04f, (v - 0.5f) * 2f);
+                hat = Color.HSVToRGB(h, s, hv);
+            }
+            else
+            {
+                // colours: a third of the way round the colour wheel (blue -> red, red -> green, green -> blue),
+                // darker than the snow, or brighter when the snow itself is very dark
+                float hv = v < 0.35f ? 0.85f : v * 0.55f;
+                hat = Color.HSVToRGB(Mathf.Repeat(h + 1f / 3f, 1f), Mathf.Max(s, 0.6f), hv);
+            }
+            if (c.r > 0.99f && c.g > 0.99f && c.b > 0.99f) { hat = new Color(0.035f, 0.035f, 0.04f); mitten = new Color(0.55f, 0.03f, 0.05f); }
+        }
+        MaterialPropertyBlock mpb;
+
+        void Start()
+        {
+            // your own snowman starts in your saved colour
+            if (isLocalPlayer && SnowmanImprection.Net.SnowmanNetwork.Instance)
+            {
+                SetColor(SnowmanImprection.Net.SnowmanNetwork.Instance.PlayerColor);
+                SnowmanImprection.Net.SnowmanNetwork.Instance.OnPlayerColor += OnColor;
+            }
+        }
+
+        void OnDestroy()
+        {
+            if (SnowmanImprection.Net.SnowmanNetwork.Instance) SnowmanImprection.Net.SnowmanNetwork.Instance.OnPlayerColor -= OnColor;
+        }
+
+        void OnColor(uint id, Color32 c)
+        {
+            var net = SnowmanImprection.Net.SnowmanNetwork.Instance;
+            if (isLocalPlayer && net && id == net.LocalId) SetColor(c);
+        }
+
         void Awake()
         {
             // Remote snowmen match the size set by PlayerSize on the local player.
