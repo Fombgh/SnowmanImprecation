@@ -38,7 +38,7 @@
     },
     {
       "displayName": "Slushcrawler",
-      "description": "Slushcrawler: a melted zombie snowman that crawls, missing its left arm and swinging the severed arm in its right hand (PC VR and Quest glTF with Idle, Crawl, Attack and Death).",
+      "description": "Slushcrawler: a melted zombie snowman that crawls, missing its left arm and swinging the severed arm in its right hand (PC VR and Quest glTF with Idle, Crawl, Attack, Death and Rise), plus the infection cutscene where it kills a player who turns into a new Slushcrawler.",
       "path": "Samples~/Slushcrawler"
     }
   ]

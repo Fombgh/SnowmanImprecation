@@ -37,6 +37,11 @@ def shoot(name, loc, target, lens=50, frame=None, action=None):
     sc.render.filepath = os.path.join(outdir, name + ".png")
     bpy.ops.render.render(write_still=True)
 for tr in rig.animation_data.nla_tracks: tr.mute = True
+for o in bpy.data.objects:      # the kill-scene extras are not part of the model previews
+    top = o
+    while top.parent: top = top.parent
+    if top.name in ("Victim", "Newborn"):
+        o.hide_render = True
 T = (0, -0.3, 0.15)
 shots = {
  "front34": ((-1.3, -2.3, 0.9), T, 50),
@@ -48,12 +53,12 @@ shots = {
 }
 want = os.environ.get("SHOTS")
 if mode == "scale":
-    with bpy.data.libraries.load("/home/user/repo/SourceArt/SnowmanPlayer/SnowmanPlayer.blend") as (src, dst):
+    with bpy.data.libraries.load(os.environ.get("PLAYER_BLEND", "/home/user/work/SnowmanPlayer_new.blend")) as (src, dst):
         dst.objects = list(src.objects)
     for o in dst.objects:
         sc.collection.objects.link(o)
         if o.parent is None:
-            o.location = (0.75, -0.35, 0); o.rotation_euler = (0, 0, math.radians(-20))
+            o.location = (0.80, -0.35, 0); o.rotation_euler = (0, 0, math.radians(-20))
     shoot("scale", (-0.6, -2.9, 0.75), (0.25, -0.4, 0.35), 45)
     raise SystemExit
 for k, (l, t, lens) in shots.items():

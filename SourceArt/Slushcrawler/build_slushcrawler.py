@@ -118,7 +118,18 @@ def split_islands(verts, faces):
 HEAD_C0 = Vector((0, 0, 0.547)); BODY_C0 = Vector((0, 0, 0.21)); R0 = 0.21
 hv, hf = grab("Snowman_Head")
 bv, bf = grab("Snowman_Body")
-hat = island(hv, [f for f in hf if f[1] == "M_Hat"])
+hat = island(hv, [f for f in hf if f[1] in ("M_Hat", "M_Scarf")])      # hat + its red band
+_bs = [bv[i] for f, m in bf if m == "M_Snow" for i in f]
+BODY_C0 = Vector(((max(v.x for v in _bs) + min(v.x for v in _bs)) / 2, (max(v.y for v in _bs) + min(v.y for v in _bs)) / 2,
+                  (max(v.z for v in _bs) + min(v.z for v in _bs)) / 2))
+RB0 = (max(v.x for v in _bs) - min(v.x for v in _bs)) / 2
+scarf = [f for f in bf if f[1] in ("M_Scarf", "M_ScarfStripe")]
+scarf = island(bv, scarf) if scarf else None
+for nm in ("M_Scarf", "M_ScarfStripe"):        # keep the player's scarf colours
+    if nm in bpy.data.materials:
+        m = bpy.data.materials[nm]; m.name = "SC_" + nm[2:]
+        MATS.append(m); MI[m.name] = len(MATS) - 1
+print("body", BODY_C0, RB0, "scarf", bool(scarf))
 carrot = island(hv, [f for f in hf if f[1] == "M_Carrot"])
 eyes = split_islands(*island(hv, [f for f in hf if f[1] == "M_Coal"]))
 buttons = split_islands(*island(bv, [f for f in bf if f[1] == "M_Coal"]))
@@ -233,7 +244,7 @@ def head_world(p_local_from_c):
 # ---------------------------------------------------------------- melt fields
 def melt_body(p):
     """Original body-sphere point -> slumped, melted body."""
-    l = (p - BODY_C0) / R0              # unit sphere
+    l = (p - BODY_C0B) / R0             # unit sphere
     q = Vector((l.x * BODY_S.x, l.y * BODY_S.y, l.z * BODY_S.z)) * R0
     q = q + BODY_C
     t = sstep(-0.01, 0.20, q.z)
@@ -276,7 +287,8 @@ def melt_head_local(l):
 
 # ---------------------------------------------------------------- body
 SEG, RING = 72, 44
-bvts, bfcs = uv_sphere(BODY_C0, R0, SEG, RING)
+BODY_C0B = Vector((0, 0, 0.21))
+bvts, bfcs = uv_sphere(BODY_C0B, R0, SEG, RING)
 bvts = [melt_body(v) for v in bvts]
 body_faces = [(f, "SC_Snow") for f in bfcs]
 # torn socket where the left arm was
@@ -298,29 +310,46 @@ def body_w(i, co):
     return {"Body": 1 - b, "Tail": b} if b > 0 else {"Body": 1.0}
 add_part(bvts, body_faces, body_w)
 
+BODY_C0B = Vector((0, 0, 0.21))
 for bv_, bf_ in buttons:      # coal buttons slid down the melted belly
     vs = []
     c0 = sum(bv_, Vector()) / len(bv_)
     for v in bv_:
-        q = melt_body(c0) + (v - c0) * 0.9
+        q = melt_body(BODY_C0B + (c0 - BODY_C0) / RB0 * R0) + (v - c0) * 0.9
         q.z -= 0.012
         vs.append(q)
     add_part(vs, bf_, body_w)
 
 # ---------------------------------------------------------------- head
 hvts, hfcs = uv_sphere(Vector((0, 0, 0)), R0, SEG, RING)
-MOUTH_V0 = math.radians(-27)
-maw_v = set(); lip_pts = []
+MOUTH_V0 = math.radians(-19)
+MOUTH_HW = 0.92                               # half width of the grin (radians around the head)
+def saw(x):                                   # jagged 0..1 sawtooth for torn lips
+    return abs((x % 1.0) * 2 - 1)
+def mouth_mid(h):                             # corners curl UP into a grin
+    return MOUTH_V0 + 0.36 * abs(h / MOUTH_HW) ** 2.2
+def mouth_edges(h):
+    u = min(1.0, abs(h) / MOUTH_HW)
+    half = 0.15 * (1 - u ** 2) ** 0.7 + 0.012
+    top = mouth_mid(h) + half + 0.022 * saw(h * 4.3 + 0.2) - 0.011
+    bot = mouth_mid(h) - half * 1.15 - 0.022 * saw(h * 3.7 + 0.6) + 0.011
+    return top, bot
+maw_v = set()
 for i, l in enumerate(hvts):
     h = math.atan2(l.x, -l.y)                 # 0 at the front
     v = math.asin(max(-1, min(1, l.z / R0)))
-    hw = 0.62
-    half_h = 0.16 * (0.35 + 0.65 * math.cos(min(1.5, abs(h) / hw * 1.4))) + 0.03 * nz(l, 30)
-    e = (h / hw) ** 2 + ((v - MOUTH_V0 + 0.04 * math.sin(h * 5)) / max(0.02, half_h)) ** 2
-    if e < 1 and abs(h) < hw:
-        depth = 0.055 * math.sqrt(1 - e)
+    if abs(h) > MOUTH_HW + 0.08: continue
+    top, bot = mouth_edges(h)
+    if abs(h) < MOUTH_HW and bot < v < top:
+        mid = (top + bot) / 2; hh = max(0.01, (top - bot) / 2)
+        e = max(((v - mid) / hh) ** 2, (h / MOUTH_HW) ** 6)
+        depth = 0.08 * math.sqrt(max(0.0, 1 - e)) + 0.012
         hvts[i] = l * (1 - depth / R0)
-        if e < 0.8: maw_v.add(i)
+        if e < 0.85: maw_v.add(i)
+    else:                                     # snarling lip ridge just outside the edge
+        d = min(abs(v - top), abs(v - bot)) if abs(h) < MOUTH_HW else abs(h) - MOUTH_HW
+        if d < 0.07:
+            hvts[i] = l * (1 + 0.035 * (1 - d / 0.07) ** 2)
 hvts_m = [melt_head_local(l) for l in hvts]
 head_faces = [(f, "SC_Maw" if all(i in maw_v for i in f) else "SC_Snow") for f in hfcs]
 hw_ = [head_world(l) for l in hvts_m]
@@ -336,7 +365,7 @@ def head_col(i, co):
             if l.z < e.z:
                 ex += 1.6 * math.exp(-(dx / 0.013) ** 2) * (1 - sstep(0.0, 0.17, e.z - l.z))
         h = math.atan2(l.x, -l.y); vv = math.asin(max(-1, min(1, l.z / R0)))
-        ex += 0.6 * math.exp(-((h / 0.75) ** 2 + ((vv - MOUTH_V0) / 0.28) ** 2))
+        ex += 0.7 * math.exp(-((h / 1.0) ** 2 + ((vv - mouth_mid(h)) / 0.25) ** 2))
         for e in EYE_L:
             ex += 1.2 * math.exp(-((l - e).length / 0.045) ** 2)
     return snow_color(co, ex)
@@ -382,17 +411,39 @@ for v in hv_:
     hvs.append(on_head(hcen + Vector((-0.05, 0.015, -0.03))) + HEAD_ROT @ (Rh @ p))
 add_part(hvs, hf_, rigid("Head"))
 
-# icicle teeth around the maw
-for k in range(9):
-    top = k % 2 == 0
-    h = -0.48 + 0.96 * k / 8 + random.uniform(-0.03, 0.03)
-    vv = MOUTH_V0 + (0.085 if top else -0.075) * (0.35 + 0.65 * math.cos(min(1.5, abs(h) / 0.62 * 1.4)))
+# the player's scarf, slipped down and wrapped loosely under the drooping head
+if scarf:
+    sv_, sf_ = scarf
+    zc = sum(v.z for v in sv_) / len(sv_)
+    piv = Vector((0, 0, zc))
+    out_ = []
+    for v in sv_:
+        p = v - piv
+        p = Vector((p.x * 1.05, p.y * 1.05, p.z)) + nzv(v, 20) * 0.004
+        out_.append(head_world(Vector((0, 0.01, -0.17)) + p))
+    add_part(out_, sf_, head_w)
+
+# icicle fangs along both jaws: uneven, with two long fangs in each corner of the grin
+def fang(h, top, length, r):
+    t_, b_ = mouth_edges(h)
+    vv = (t_ - 0.012) if top else (b_ + 0.012)
     dirl = Vector((math.sin(h) * math.cos(vv), -math.cos(h) * math.cos(vv), math.sin(vv)))
-    root = dirl * (R0 - 0.004)
-    tipl = root + Vector((0, 0, -1 if top else 1)) * random.uniform(0.028, 0.048) - dirl * 0.012
-    a, b = head_world(melt_head_local(root)), head_world(melt_head_local(tipl) if False else melt_head_local(root) + (tipl - root))
-    tv, tf = tube(a, b, random.uniform(0.007, 0.010), 0.0012, 6)
+    root = dirl * (R0 - 0.01)
+    mid = mouth_mid(h)
+    down = Vector((0, 0, -1 if top else 1))
+    tipl = root + down * length - dirl * 0.016
+    a = head_world(melt_head_local(root))
+    b = a + HEAD_ROT @ (tipl - root)
+    tv, tf = tube(a, b, r, 0.0008, 6)
     add_part(tv, [(f, "SC_Ice") for f in tf], rigid("Head"))
+for k in range(13):
+    h = -0.78 + 1.56 * k / 12 + random.uniform(-0.025, 0.025)
+    long_ = abs(abs(h) - 0.5) < 0.07
+    fang(h, True, (0.075 if long_ else random.uniform(0.028, 0.05)), 0.011 if long_ else random.uniform(0.006, 0.009))
+for k in range(10):
+    h = -0.66 + 1.32 * k / 9 + random.uniform(-0.03, 0.03)
+    long_ = abs(abs(h) - 0.36) < 0.08
+    fang(h, False, (0.055 if long_ else random.uniform(0.02, 0.038)), 0.009 if long_ else random.uniform(0.006, 0.008))
 
 # ---------------------------------------------------------------- drips + icicles
 def drip(p, length, r, bone):
@@ -554,7 +605,8 @@ for part in PARTS:
         except ValueError:
             continue
         face.material_index = MI[m if m in MI else {"M_Coal": "SC_Coal", "M_Hat": "SC_Hat", "M_Carrot": "SC_Carrot",
-                                                     "M_Mitten": "SC_Mitten", "M_MittenCuff": "SC_MittenCuff"}[m]]
+                                                     "M_Mitten": "SC_Mitten", "M_MittenCuff": "SC_MittenCuff",
+                                                     "M_Scarf": "SC_Scarf", "M_ScarfStripe": "SC_ScarfStripe"}[m]]
         face.smooth = part["smooth"]
 bmesh.ops.remove_doubles(bm, verts=[v for v in bm.verts], dist=0.00001)
 bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
@@ -779,6 +831,216 @@ clips = [("Idle", IDLE_N, idle_body, idle_target), ("Crawl", CRAWL_N, crawl_body
 actions = []
 for name, n, bf_, tf_ in clips:
     actions.append(author(name, 0, n, bf_, tf_))
+# ================================================================ infection: kill the player, the player turns
+# The player snowman (victim) stands in front of the Slushcrawler. KillPlayer: hooked with the severed arm,
+# yanked off its base, pinned and bitten. PlayerTurns: the corpse twitches, melts, loses its left arm and sinks
+# into the puddle, and a new Slushcrawler rises out of it. Both clips drive three skeletons together.
+PLAYER_POS = Vector((0.0, -1.10, 0.0))
+VR_B = RB0 * 0.9                       # how high the victim's body centre sits when it lies on its back
+import shutil, tempfile
+victim_src = os.path.join(tempfile.mkdtemp(), "victim.blend"); shutil.copy(src, victim_src)
+with bpy.data.libraries.load(victim_src) as (lib_src, lib_dst):
+    lib_dst.objects = list(lib_src.objects)
+victim_objs = [o for o in lib_dst.objects if o is not None]
+for o in victim_objs:
+    scene.collection.objects.link(o)
+victim = next(o for o in victim_objs if o.type == "ARMATURE")
+victim.name = "Victim"
+victim.location = PLAYER_POS
+victim.rotation_euler = (0, 0, math.pi)
+# in the cutscene copy, hang the stick arms off Root (not Body) so the melt squash doesn't skew them
+bpy.ops.object.mode_set(mode="OBJECT")
+bpy.context.view_layer.objects.active = victim
+bpy.ops.object.mode_set(mode="EDIT")
+for side in ("L", "R"):
+    victim.data.edit_bones[f"Arm_{side}"].parent = victim.data.edit_bones["Root"]
+bpy.ops.object.mode_set(mode="OBJECT")
+bpy.context.view_layer.objects.active = rig
+bpy.ops.object.mode_set(mode="POSE")
+VPB = victim.pose.bones
+for p in VPB: p.rotation_mode = "QUATERNION"
+
+newborn = rig.copy(); newborn.data = rig.data.copy(); newborn.name = "Newborn"
+newborn.animation_data_clear()
+scene.collection.objects.link(newborn)
+for c in list(newborn.pose.bones["SeveredArm"].constraints):
+    newborn.pose.bones["SeveredArm"].constraints.remove(c)
+newborn_mesh = mesh_obj.copy(); newborn_mesh.name = "Newborn_Mesh"
+scene.collection.objects.link(newborn_mesh)
+newborn_mesh.parent = newborn
+newborn_mesh.modifiers["Armature"].object = newborn
+NEWBORN_POS = Vector((0.05, -0.95, 0.0))
+newborn.location = NEWBORN_POS
+NPB = newborn.pose.bones
+for p in NPB: p.rotation_mode = "QUATERNION"
+bpy.context.view_layer.update()
+
+def rot_on(rg, name, *rots):
+    q = Quaternion()
+    for ax, deg in rots:
+        q = Quaternion(Vector(ax).normalized(), math.radians(deg)) @ q
+    B = rg.data.bones[name].matrix_local.to_quaternion()
+    rg.pose.bones[name].rotation_quaternion = B.inverted() @ q @ B
+def loc_on(rg, name, v):
+    rg.pose.bones[name].location = rg.data.bones[name].matrix_local.to_quaternion().inverted() @ Vector(v)
+def scale_on(rg, name, s):
+    rg.pose.bones[name].scale = Vector(s)
+def reset_on(rg):
+    for p in rg.pose.bones:
+        p.rotation_quaternion = Quaternion(); p.location = Vector(); p.scale = Vector((1, 1, 1))
+def arm_unit(side, rots, trans, keep_size=False, scale=1.0, lay_flat=0.0):
+    """Move a stick arm + its mitten together as one piece (armature space), about the shoulder."""
+    bpy.context.view_layer.update()
+    a, h = VPB[f"Arm_{side}"], VPB[f"Hand_{side}"]
+    Ma, Mh = a.matrix.copy(), h.matrix.copy()
+    if keep_size:                       # undo the parents' melt squash so the stick keeps its shape
+        Ma = Matrix.LocRotScale(Ma.translation, Ma.to_quaternion(), None)
+        Mh = Matrix.LocRotScale(Mh.translation, Mh.to_quaternion(), None)
+    sh = Ma.translation.copy()
+    R = Quaternion()
+    if lay_flat > 0:                    # turn the arm so it lies along the ground
+        d = Ma.to_3x3() @ Vector((0, 1, 0)); flat = Vector((d.x, d.y, 0))
+        if flat.length > 1e-4:
+            R = Quaternion().slerp(d.rotation_difference(flat), lay_flat)
+    for ax, deg in rots:
+        R = Quaternion(Vector(ax).normalized(), math.radians(deg)) @ R
+    D = Matrix.Translation(sh + Vector(trans)) @ R.to_matrix().to_4x4() @ Matrix.Scale(scale, 4) @ Matrix.Translation(-sh)
+    a.matrix = D @ Ma
+    bpy.context.view_layer.update()
+    h.matrix = D @ Mh
+    bpy.context.view_layer.update()
+
+def author_fk(rg, name, n, fn):
+    rg.animation_data_create()
+    act = bpy.data.actions.new(name if rg is not newborn else name + "_newborn")
+    if rg is victim: act.name = name + "_victim"
+    rg.animation_data.action = act
+    for f in range(0, n + 1):
+        reset_on(rg)
+        fn(f)
+        bpy.context.view_layer.update()
+        for p in rg.pose.bones:
+            for path in ("rotation_quaternion", "location", "scale"):
+                p.keyframe_insert(path, frame=f, group=p.name)
+    rg.animation_data.action = None
+    act.use_fake_user = True
+    return act
+
+def ease(t): t = min(1.0, max(0.0, t)); return t * t * (3 - 2 * t)
+def bump(f, c, w): return math.exp(-((f - c) / w) ** 2)
+
+KILL_N = 96
+TURN_N = 150
+HOOK = Vector((0.0, -0.86, 0.10))
+DRAG = 0.28                                  # how far the victim's base is yanked toward the zombie
+PIN_ROOT = Vector((0.0, -0.95, 0.22))        # zombie root while it lies on top of the victim
+PIN_T = Vector((-0.30, -1.45, 0.03))         # long arm planted past the victim's head
+
+# ---------------- victim (player snowman): armature space, it faces -Y there (world +Y, toward the zombie)
+def victim_lying(f_kill):
+    """Pose while falling/lying; f_kill in KillPlayer frames (clamped)."""
+    fall = ease((f_kill - 18) / 16) ** 1.6 if f_kill > 18 else 0.0
+    ang = -88 * fall
+    drag = DRAG * ease((f_kill - 18) / 16)
+    bounce = 0.03 * bump(f_kill, 36, 2.0)
+    loc_on(victim, "Root", (0, -drag, VR_B * math.sin(math.radians(-ang)) + bounce))
+    rot_on(victim, "Root", (X, ang))
+    return fall
+
+def victim_kill(f):
+    startle = ease(f / 12) * (1 - ease((f - 18) / 4))
+    fall = victim_lying(f)
+    rot_on(victim, "Body", (X, 6 * startle))
+    hj = sum(bump(f, c, 1.6) for c in (60, 70, 80))
+    rot_on(victim, "Head", (X, 8 * startle - 14 * hj), (Z, 10 * math.sin(f * 0.9) * bump(f, 45, 10)))
+    flail = bump(f, 50, 14)
+    drop = ease((f - 84) / 12)
+    for side, sg in (("R", 1), ("L", -1)):
+        up = 30 * startle - 35 * drop
+        arm_unit(side, [((0, 1, 0), sg * up), ((1, 0, 0), 25 * flail * math.sin(f * 0.8 + sg))], (0, 0, 0))
+
+def victim_turn(f):
+    victim_lying(KILL_N)
+    tw = bump(f, 24, 1.5) - 0.7 * bump(f, 28, 1.5)
+    rot_on(victim, "Head", (X, -14 * tw), (Z, 18 * tw))
+    rot_on(victim, "Body", (X, 6 * tw))
+    m = ease((f - 32) / 45)                               # melt
+    vanish = 1 - ease((f - 78) / 24)                      # sinks into the puddle
+    vanish = max(vanish, 0.001)
+    scale_on(victim, "Body", (1 + 0.45 * m, 1 + 0.2 * m, 1 - 0.7 * m))
+    scale_on(victim, "Head", (1 + 0.35 * m, 1 + 0.15 * m, 1 - 0.6 * m))
+    scale_on(victim, "Root", (vanish, vanish, vanish))
+    loc_on(victim, "Root", (0, -DRAG, VR_B - 0.18 * m))
+    sag = ease((f - 32) / 45)
+    rot_on(victim, "Head", (X, -14 * tw - 20 * sag), (Z, 18 * tw + 25 * sag))
+    tear = ease((f - 40) / 18)
+    arm_unit("R", [((0, 1, 0), -35)], (0, 0, -0.1 * m))
+    bpy.context.view_layer.update()
+    shz = VPB["Arm_L"].matrix.translation.z
+    arm_unit("L", [((0, 0, 1), 35 * tear)], (0.10 * tear, 0.04 * tear, (0.03 - shz) * tear), lay_flat=tear)
+
+# ---------------- newborn (a second Slushcrawler rising from the puddle)
+def newborn_hidden(f, rg=None):
+    scale_on(rg or newborn, "Root", (0.001, 0.001, 0.001))
+def newborn_turn(f, rg=None):
+    rg = rg or newborn
+    if f < 76:
+        newborn_hidden(f, rg); return
+    r = ease((f - 76) / 42)
+    scale_on(rg, "Root", (1.5 - 0.5 * r, 1.5 - 0.5 * r, max(0.02, r)))
+    snap = ease((f - 110) / 6)
+    jer = bump(f, 122, 1.4) - bump(f, 127, 1.4) + 0.6 * bump(f, 136, 1.2)
+    rot_on(rg, "Head", (X, -45 * (1 - snap) + 10 * jer), (Y, 14 * jer), (Z, 10 * math.sin(f * 0.5) * (1 - ease((f - 140) / 10))))
+    rot_on(rg, "Body", (X, -10 * (1 - snap)))
+    rot_on(rg, "SeveredHand", (X, 25 * bump(f, 118, 5) - 15 * bump(f, 132, 3)))
+    rot_on(rg, "Stump_L", (Z, 20 * bump(f, 124, 2.5)))
+RISE_OFF = 76
+RISE_N = TURN_N - RISE_OFF
+
+# ---------------- attacker (IK baked, like the other clips)
+def kill_target(f):
+    keys = [(0, REST_T), (8, REST_T), (14, Vector((-0.36, -0.32, 0.50))), (18, HOOK),
+            (34, HOOK + Vector((-0.05, DRAG, -0.06))), (42, HOOK + Vector((-0.15, 0.05, 0.12))), (54, PIN_T), (KILL_N, PIN_T)]
+    for (fa, a), (fb, b) in zip(keys, keys[1:]):
+        if fa <= f <= fb:
+            return lerpv(a, b, ease((f - fa) / max(1, fb - fa)))
+    return PIN_T
+def kill_body(f):
+    rear = ease(f / 12) * (1 - ease((f - 15) / 4))
+    climb = ease((f - 36) / 20)
+    loc = Vector((0, 0.03 * rear, 0.06 * rear)) + PIN_ROOT * climb
+    set_loc("Root", loc)
+    set_rot("Root", (X, 15 * climb))
+    heave = bump(f, 26, 4)
+    set_loc("Body", (0, -0.04 * heave, 0.02 * heave))
+    set_rot("Body", (X, 12 * rear), (Y, -8 * heave))
+    bites = sum(bump(f, c, 2.2) for c in (59, 69, 79)) - 0.6 * sum(bump(f, c + 4, 2.0) for c in (59, 69, 79))
+    set_rot("Head", (X, 22 * rear - 8 * climb + 26 * bites), (Y, 10 * math.sin(f * 0.6) * climb))
+    set_rot("Stump_L", (Z, 25 * rear + 18 * bites))
+    set_rot("Tail", (Z, 8 * math.sin(f * 0.5) * climb))
+    set_rot("SeveredHand", (X, -30 * rear + 20 * bump(f, 18, 2)))
+def turn_target(f):
+    t = ease(f / 36)
+    p = lerpv(PIN_T, REST_T, t)
+    p.z += 0.15 * math.sin(math.pi * min(1, f / 36))
+    return p
+def turn_body(f):
+    t = ease(f / 36)
+    set_loc("Root", PIN_ROOT * (1 - t))
+    set_rot("Root", (X, 15 * (1 - t)), (Z, 20 * math.sin(math.pi * t)))
+    watch = ease((f - 40) / 15) * (1 - ease((f - 132) / 18))
+    set_rot("Head", (Z, 28 * watch), (Y, 10 * watch * math.sin(f * 0.15)))
+    s = math.sin(2 * math.pi * f / 72)
+    set_loc("Body", (0, 0, 0.008 * s))
+
+kill_act = author("KillPlayer", 0, KILL_N, kill_body, kill_target)
+turn_act = author("PlayerTurns", 0, TURN_N, turn_body, turn_target)
+victim_kill_act = author_fk(victim, "KillPlayer", KILL_N, victim_kill)
+victim_turn_act = author_fk(victim, "PlayerTurns", TURN_N, victim_turn)
+newborn_kill_act = author_fk(newborn, "KillPlayer", KILL_N, newborn_hidden)
+newborn_turn_act = author_fk(newborn, "PlayerTurns", TURN_N, newborn_turn)
+rise_act = author_fk(rig, "Rise", RISE_N, lambda f: newborn_turn(f + RISE_OFF, rig))
+
 for a in list(bpy.data.actions):
     if a.name.endswith("_src") or a.name.endswith("_ik"):
         bpy.data.actions.remove(a)
@@ -787,10 +1049,21 @@ bpy.data.objects.remove(ik_t); bpy.data.objects.remove(pole)
 rig.animation_data.action = None
 reset_pose()
 bpy.ops.object.mode_set(mode="OBJECT")
-# NLA tracks so every clip exports
-for a in actions:
-    tr = rig.animation_data.nla_tracks.new(); tr.name = a.name
-    st = tr.strips.new(a.name, 0, a); tr.mute = True
+MAIN_OBJS = [rig, mesh_obj]
+INFECT_OBJS = [rig, mesh_obj, newborn, newborn_mesh] + victim_objs
+def set_tracks(pairs):
+    """pairs: list of (object, action, track name)."""
+    for o in [rig, newborn, victim]:
+        ad = o.animation_data or o.animation_data_create()
+        ad.action = None
+        for tr in list(ad.nla_tracks): ad.nla_tracks.remove(tr)
+    for o, a, nm in pairs:
+        tr = o.animation_data.nla_tracks.new(); tr.name = nm
+        tr.strips.new(nm, 0, a); tr.mute = True
+MAIN_TRACKS = [(rig, a, a.name) for a in actions + [rise_act]]
+INFECT_TRACKS = [(rig, kill_act, "KillPlayer"), (victim, victim_kill_act, "KillPlayer"), (newborn, newborn_kill_act, "KillPlayer"),
+                 (rig, turn_act, "PlayerTurns"), (victim, victim_turn_act, "PlayerTurns"), (newborn, newborn_turn_act, "PlayerTurns")]
+set_tracks(MAIN_TRACKS)
 print("CRAWL_SPEED", CRAWL_SPEED, "AVG_SPEED", AVG_SPEED)
 with open(os.path.join(out, "stats.txt"), "w") as fh:
     fh.write(f"crawl_avg_speed {AVG_SPEED:.3f}\ncrawl_planted_speed {CRAWL_SPEED:.3f}\n")
@@ -798,16 +1071,31 @@ with open(os.path.join(out, "stats.txt"), "w") as fh:
 bpy.ops.wm.save_as_mainfile(filepath=os.path.join(out, "Slushcrawler.blend"))
 
 # ---------------------------------------------------------------- exports (PC VR full detail, Quest decimated)
-def export(path):
-    bpy.ops.export_scene.gltf(filepath=path, export_format="GLB", use_selection=False,
+def export(path, objs):
+    for o in bpy.data.objects: o.select_set(o in objs)
+    bpy.ops.export_scene.gltf(filepath=path, export_format="GLB", use_selection=True,
                               export_animations=True, export_animation_mode="NLA_TRACKS",
                               export_vertex_color="MATERIAL", export_yup=True, export_apply=True,
                               export_skins=True, export_def_bones=False, export_optimize_animation_size=True)
-export(os.path.join(out, "Slushcrawler_PCVR.glb"))
-dec = mesh_obj.modifiers.new("Decimate", "DECIMATE"); dec.ratio = 0.32
+def export_pair(tag):
+    set_tracks(MAIN_TRACKS)
+    export(os.path.join(out, f"Slushcrawler_{tag}.glb"), MAIN_OBJS)
+    set_tracks(INFECT_TRACKS)
+    export(os.path.join(out, f"Slushcrawler_Infection_{tag}.glb"), INFECT_OBJS)
+# in game the player is scaled 1.8x (PlayerSize), so the turned player (and every Slushcrawler) is too
+GAME_SCALE = 1.8
+for o in (rig, newborn, victim):
+    o.location = o.location * GAME_SCALE
+    o.scale = (GAME_SCALE,) * 3
+bpy.context.view_layer.update()
+export_pair("PCVR")
+newborn_mesh.data = mesh_obj.data.copy()
 bpy.context.view_layer.objects.active = mesh_obj
+dec = mesh_obj.modifiers.new("Decimate", "DECIMATE"); dec.ratio = 0.32
 mesh_obj.modifiers.move(1, 0)
 bpy.ops.object.modifier_apply(modifier="Decimate")
+newborn_mesh.data = mesh_obj.data
 print("QUEST TRIS", sum(len(p.vertices) - 2 for p in mesh_obj.data.polygons))
-export(os.path.join(out, "Slushcrawler_Quest.glb"))
+export_pair("Quest")
+set_tracks(MAIN_TRACKS)
 print("DONE")
