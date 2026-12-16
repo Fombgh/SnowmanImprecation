@@ -12,6 +12,7 @@
 
 using System.Collections.Generic;
 using System.Text;
+using UnityEngine;
 
 namespace SnowmanImprection.Net
 {
@@ -43,6 +44,16 @@ namespace SnowmanImprection.Net
         // ---------- name ----------
         public static string PlayerName { get => Net != null ? Net.PlayerName : ""; set => Net?.SetPlayerName(value); }
 
+        /// People connected to the game right now (0 = unknown). Refresh with RefreshPublicRooms().
+        public static int OnlineCount => Net != null ? Net.OnlineCount : 0;
+        public static NetStatus Status => Net != null ? Net.Status : NetStatus.Offline;
+        /// Why we can't play online ("UPDATE THE GAME", "BANNED", "RECONNECTING...", ...). Empty when fine.
+        public static string ConnectionProblem => Net != null ? Net.ConnectionProblem : "NO NETWORK";
+
+        // ---------- colour ----------
+        /// Your snowman colour (snow, darker mittens, opposite-colour hat). Setting it saves it and sends it to the room.
+        public static Color32 PlayerColor { get => Net != null ? Net.PlayerColor : SnowmanNetwork.DefaultColor; set => Net?.SetPlayerColor(value); }
+
         // ---------- mic / audio ----------
         public static bool MicOn { get => Voice != null && Voice.MicOn; set { if (Voice) Voice.MicOn = value; } }
         public static void ToggleMic() => MicOn = !MicOn;
@@ -58,17 +69,27 @@ namespace SnowmanImprection.Net
         public static bool IsPlayerMuted(uint id) => Voice && Voice.IsPlayerMuted(id);
         public static void SetPlayerVolume(uint id, float v) { if (Voice) Voice.SetPlayerVolume(id, v); }
 
+        // ---------- safety ----------
+        /// Hide and silence a player for you, saved for every future session too.
+        public static void BlockPlayer(uint id, bool blocked) => Net?.SetBlocked(id, blocked);
+        public static bool IsPlayerBlocked(uint id) => Net != null && Net.IsBlocked(id);
+        public static void ClearBlockList() => Net?.ClearBlockList();
+        public static int BlockedCount => Net != null ? Net.BlockedCount : 0;
+        /// Report reasons shown on the computer, in the order Option 3 cycles through them.
+        public static readonly string[] ReportReasons = { "BAD LANGUAGE", "BAD NAME", "HARASSMENT", "CHEATING" };
+        public static void ReportPlayer(uint id, string reason) => Net?.ReportPlayer(id, reason);
+
         // ---------- player list ----------
-        public struct PlayerRow { public uint Id; public string Name; public HeadsetType Headset; public bool MicOn; public bool Talking; public bool MutedByMe; public bool IsMe; }
+        public struct PlayerRow { public uint Id; public string Name; public HeadsetType Headset; public bool MicOn; public bool Talking; public bool MutedByMe; public bool IsMe; public Color32 Color; public bool Blocked; }
 
         public static List<PlayerRow> Players()
         {
             var rows = new List<PlayerRow>();
             if (Net == null) return rows;
-            rows.Add(new PlayerRow { Id = Net.LocalId, Name = Net.PlayerName, Headset = Net.LocalHeadset, MicOn = MicOn, Talking = Voice && Voice.IsTalking, IsMe = true });
+            rows.Add(new PlayerRow { Id = Net.LocalId, Name = Net.PlayerName, Headset = Net.LocalHeadset, MicOn = MicOn, Talking = Voice && Voice.IsTalking, IsMe = true, Color = Net.PlayerColor });
             foreach (var p in Net.Peers.Values)
                 rows.Add(new PlayerRow { Id = p.Id, Name = p.Name, Headset = p.Headset, MicOn = p.MicOn,
-                                         Talking = Voice && Voice.IsPlayerTalking(p.Id), MutedByMe = IsPlayerMuted(p.Id) });
+                                         Talking = Voice && Voice.IsPlayerTalking(p.Id), MutedByMe = IsPlayerMuted(p.Id), Color = p.Color, Blocked = p.Blocked });
             return rows;
         }
 

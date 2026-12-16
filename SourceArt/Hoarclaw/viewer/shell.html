@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Hoarclaw 3D model</title>
+<meta name="claude:search" content="Interactive animated 3D monster viewer for Hoarclaw, an original legless ice creature: shaggy white body with ice creeping across it, a floating, spinning ball of ice with a skull frozen inside for a head, and long claws of pure ice. He moves on his arms. Rotate, zoom, jump to parts of him and play idle, arm walk, arm run, leap, claw swipe, glacier slam, blizzard breath and deep freeze, with mist, snow and shattering ice effects. Shows the wireframe, PC VR and Quest versions and a player's view. Dark glacial studio, like a game character viewer.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Grenze+Gotisch:wght@700&family=Grenze:wght@500;600&display=swap">
+<style>:root{color-scheme:dark}*{box-sizing:border-box;min-width:0}html,body{height:100%}
+body{margin:0;background:#1b3a45;color:#f2fafc;font:500 18px/1.3 Grenze,Georgia,serif;overflow:hidden;display:flex;flex-direction:column;height:100dvh}
+#stage{position:relative;flex:1;min-height:0;overflow:hidden}canvas{display:block;touch-action:none;cursor:grab}canvas:active{cursor:grabbing}
+#load{position:absolute;inset:0;display:grid;place-items:center;padding:24px;text-align:center;pointer-events:none}[hidden]{display:none!important}
+header{position:fixed;left:24px;top:16px;pointer-events:none}header p{margin:2px 0 0;font-size:17px;color:#cfe4ea}h1{margin:0;font:700 clamp(38px,6vw,56px)/1 "Grenze Gotisch",Grenze,Georgia,serif}
+nav{flex:none;display:flex;flex-wrap:wrap;justify-content:center;gap:4px 28px;padding:10px;background:#10262e}nav div{display:flex;flex-wrap:wrap;justify-content:center;gap:6px}
+button{font:inherit;min-height:44px;padding:0 14px;color:#f2fafc;background:#285161;border:0;border-radius:3px;cursor:pointer}button:hover{background:#356a7e}
+button[aria-pressed=true]{background:#f2fafc;color:#10262e}button:focus-visible{outline:3px solid #f0a23c;outline-offset:2px}
+.v button{background:none;padding:0 11px;color:#cfe4ea}.v button:hover{color:#fff}.v button[aria-pressed=true]{color:#fff;box-shadow:inset 0 -3px #6fd8ff}
+@media(max-width:600px){header{left:16px;top:12px}header p{font-size:15px}nav{padding:6px 4px}nav div{width:100%;gap:3px}button{padding:0 9px;font-size:16px;min-height:44px}.v{flex-wrap:nowrap!important;justify-content:flex-start!important;overflow-x:auto}.v button{padding:0 8px;flex:none}}</style></head>
+<body><div id="stage"><div id="load">Loading Hoarclaw…</div></div><header hidden><h1>Hoarclaw</h1><div id="stats"><p id="stat">Loading…</p><p>About 3 m tall, next to the 1.75 m snowman player</p></div></header>
+<nav><div role="group" aria-label="Animation"><button data-a="Idle">Idle</button><button data-a="ArmWalk">Arm walk</button><button data-a="ArmRun">Arm run</button><button data-a="Leap">Leap</button><button data-a="ClawSwipe">Claw swipe</button><button data-a="GlacierSlam">Glacier slam</button><button data-a="BlizzardBreath">Blizzard breath</button><button data-a="DeepFreeze">Deep freeze</button><button data-a="RestPose">Rest</button></div>
+<div class="v" role="group" aria-label="Camera"><button data-k="all">Full body</button><button data-k="side">Side</button><button data-k="head">Head</button><button data-k="chest">Chest</button><button data-k="claws">Claws</button><button data-k="fur">Fur</button><button data-k="back">Back</button><button data-k="eye">VR view</button></div>
+<div class="v" role="group" aria-label="Display"><button id="wire">Wireframe</button><button id="face">Skull</button><button id="vfx">Cold VFX</button><button id="guy">Player</button><button id="quest">Quest version</button><button id="info">Stats</button><button id="spin">Spin</button></div></nav>
+<script>/*APP*/</script></body></html>

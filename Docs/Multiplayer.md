@@ -63,14 +63,29 @@ Mic only runs while in a room. Settings save between sessions.
 
 ## Running the lobby server
 
-Any small Linux server works (around $5 a month). Install Node 18+, then:
+See [Server/README.md](../Server/README.md) for hosting it for real (Docker or systemd, firewall,
+bans, reports). For local testing, run `node Server/lobby-server.js` on your PC and leave
+`serverHost` at 127.0.0.1 (or the PC's LAN IP for a headset on the same Wi-Fi).
 
-```
-node lobby-server.js
-```
+## Release features
 
-Open TCP 7777 and UDP 7778. Change with `TCP_PORT` / `UDP_PORT` environment variables.
-For local testing, run it on your PC and set `serverHost` to the PC's LAN IP.
+* **Editor vs release server**: `NetSettings.serverHost` is used in the editor, `releaseServerHost`
+  (your public server) in builds on headsets.
+* **Auto-reconnect**: if Wi-Fi drops, the server restarts or the headset wakes from sleep, the game
+  reconnects (2 s, doubling up to 60 s) and goes back into the same room. Only one warning is logged
+  while no server can be reached.
+* **Forced updates**: raise `NetSettings.buildNumber` with each release. Set `MIN_BUILD` on the server
+  and older builds show "UPDATE THE GAME" on the computer instead of joining.
+* **Block and report** (lobby computer, Players tab): Option 2 blocks a player (hidden and silent for
+  you, saved for future sessions, monsters they run still work). Option 3 starts a report, more
+  presses change the reason, Enter sends it to `reports.jsonl` on the server.
+* **Filters**: the server swaps rude names for SNOWMAN1234 and refuses rude room codes. Add your own
+  words in `data/words.txt`.
+* **Bans**: add a player's id (from `reports.jsonl`) or IP to `data/bans.json`. Picked up within 30 s,
+  and anyone banned who is online is kicked.
+* **Abuse protection**: hello required first, message rate limits, connection limit per IP, join and
+  report rate limits, relay bandwidth cap, and bad floats (NaN or huge values) in player or monster
+  packets are dropped.
 
 ## Bandwidth (20 players, worst case)
 
@@ -83,7 +98,10 @@ Fine for home Wi-Fi on a Quest 2.
 ## Known limits and what is not tested yet
 
 * Compiles against Unity 2021.3 APIs (checked here). It has not yet been run on real headsets.
-* The lobby server was tested here: room codes, 20 player cap (21st gets "room full"), relay, quick join, upload test.
+* The lobby server has automated tests (`cd Server && npm test`): rooms, cap, relay, quick join,
+  filters, bans, old builds, reports, flood limits, upload test.
+* Other players in your room can see your IP address (headsets link directly). The privacy policy
+  template says so.
 * Some home or mobile networks block direct links. Those pairs go through the relay
   (capped at 96 KB/s per player) so it still works, just via your server.
 * Steam Frame detection is a best guess. If it reads wrong, use `overrideHeadset` in Net Settings.

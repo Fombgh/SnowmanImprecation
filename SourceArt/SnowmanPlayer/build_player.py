@@ -83,6 +83,36 @@ for m in list(bpy.data.materials):
 # key points (new space)
 HEAD_C = to_new((0, 0, 5.076))
 BODY_C = to_new((-0.025, 0, 3.471))
+
+# ---------------------------------------------------------------- v2 look: bigger bottom ball, lumpy snow,
+# scarf, hat band, coal smile (Anthony: "make it just look better")
+from mathutils import noise
+BODY_R0 = 1.0 * S; BODY_R = 1.28 * S
+_top = BODY_C.z + BODY_R0
+BODY_C_NEW = Vector((BODY_C.x, BODY_C.y, _top - BODY_R + 0.02))   # same top, so it still meets the head
+M_SNOW_I = {o.name: [i for i, m in enumerate(o.data.materials) if m == M_SNOW] for o in (body, head)}
+
+for v in body.data.vertices:
+    v.co = BODY_C_NEW + (v.co - BODY_C) * (BODY_R / BODY_R0)
+BODY_C = BODY_C_NEW
+
+def lumpy(o, center, r, amp):
+    snow = set(M_SNOW_I[o.name])
+    vs = set()
+    for p in o.data.polygons:
+        if p.material_index in snow: vs.update(p.vertices)
+    for i in vs:
+        v = o.data.vertices[i]
+        d = (v.co - center)
+        if d.length < r * 0.8: continue       # inner shell / hat parts
+        n = d.normalized()
+        k = noise.noise(n * 2.2 + Vector((3.1, 1.7, 0.4))) * 0.7 + noise.noise(n * 5.0) * 0.3
+        v.co += n * (k * amp * r)
+lumpy(body, BODY_C, BODY_R, 0.035)
+lumpy(head, HEAD_C if 'HEAD_C' in dir() else to_new((0, 0, 5.076)), 1.0 * S, 0.025)
+for o in (body, head):
+    o.data.update()
+    for p in o.data.polygons: p.use_smooth = True
 EYE_C = to_new((0.45, 0, 5.56))       # between the coal eyes, halfway into the head: the headset sits here
 NOSE_TIP = to_new((1.555, 0, 5.02))
 
@@ -131,12 +161,12 @@ def build_mitten(side):        # side +1 right, -1 left
     bm = bmesh.new()
     groups = {}
     # palm + fingers: one soft mitten shape; verts past the knuckle bend with the Fingers bone
-    vm = ellipsoid(bm, P - L * 0.030, (X, L, W), (0.026, 0.098, 0.050), (16, 14))
+    vm = ellipsoid(bm, P - L * 0.022, (X, L, W), (0.031, 0.084, 0.056), (18, 14))
     # cuff
-    vc = tube(bm, P + L * 0.050, WRIST + L * 0.014, 0.041, 0.045, 14)
+    vc = tube(bm, P + L * 0.046, WRIST + L * 0.012, 0.043, 0.047, 18)
     # thumb
     side2 = W.cross(D_T).normalized()
-    vt = ellipsoid(bm, HINGE_T + D_T * 0.028, (D_T, side2, D_T.cross(side2)), (0.038, 0.018, 0.020), (10, 8))
+    vt = ellipsoid(bm, HINGE_T + D_T * 0.020, (D_T, side2, D_T.cross(side2)), (0.035, 0.019, 0.021), (12, 8))
     for v in bm.verts:
         v.co = g(v.co)
     if side < 0:   # mirroring flips winding
@@ -161,8 +191,8 @@ def build_mitten(side):        # side +1 right, -1 left
     return me, ids, g
 
 # rest hand placement (character frame): hands in front at chest height, controllers pointing forward
-HAND_POS = {+1: (0.30, 0.30, 0.22), -1: (-0.30, 0.30, 0.22)}
-SHOULDER = {+1: (0.165, 0.30, 0.0), -1: (-0.165, 0.30, 0.0)}
+HAND_POS = {+1: (0.36, 0.28, 0.22), -1: (-0.36, 0.28, 0.22)}
+SHOULDER = {+1: (0.20, 0.30, 0.0), -1: (-0.20, 0.30, 0.0)}
 
 def grip_to_world(side, p):            # grip-space point (already mirrored) -> Blender world
     hp = HAND_POS[side]
@@ -260,15 +290,160 @@ for side, sfx in ((+1, "R"), (-1, "L")):
     bpy.context.scene.collection.objects.link(o)
     vg = o.vertex_groups.new(name=f"Arm_{sfx}"); vg.add(list(range(len(me.vertices))), 1.0, "REPLACE")
 
+# ---------------------------------------------------------------- extras (v2)
+M_SCARF = mat("M_Scarf", (0.62, 0.05, 0.06), 0.95)
+M_SCARF2 = mat("M_ScarfStripe", (0.93, 0.93, 0.95), 1.0)
+
+def add_obj(name, bm, mats, group):
+    me = bpy.data.meshes.new(name); bm.to_mesh(me); bm.free()
+    for m in mats: me.materials.append(m)
+    o = bpy.data.objects.new(name, me); bpy.context.scene.collection.objects.link(o)
+    vg = o.vertex_groups.new(name=group); vg.add(list(range(len(me.vertices))), 1.0, "REPLACE")
+    for p in me.polygons: p.use_smooth = True
+    return o
+
+# scarf: a thick ring in the neck crease + a tail hanging down the front-left
+# neck crease: where the head sphere meets the body sphere
+_rh = 1.0 * S; _rb = BODY_R; _d = HEAD_C.z - BODY_C.z
+_zc = (_d * _d + _rb * _rb - _rh * _rh) / (2 * _d)          # from body centre
+NECK_R = math.sqrt(max(1e-6, _rb * _rb - _zc * _zc))
+NECK = Vector((HEAD_C.x, HEAD_C.y, BODY_C.z + _zc))
+print("NECK radius", NECK_R)
+bm = bmesh.new()
+SEG, RING = 32, 10
+R, tw, th = NECK_R + 0.012, 0.034, 0.03
+grid = []
+for i in range(SEG):
+    a = 2 * math.pi * i / SEG
+    wob = 1 + 0.08 * math.sin(a * 3 + 0.7)
+    row = []
+    for j in range(RING):
+        b = 2 * math.pi * j / RING
+        rad = R + math.cos(b) * tw * wob
+        row.append(bm.verts.new(NECK + Vector((math.cos(a) * rad, math.sin(a) * rad, math.sin(b) * th * wob))))
+    grid.append(row)
+for i in range(SEG):
+    for j in range(RING):
+        bm.faces.new((grid[i][j], grid[(i + 1) % SEG][j], grid[(i + 1) % SEG][(j + 1) % RING], grid[i][(j + 1) % RING]))
+# stripes: faces by angle band
+tail_top = NECK + Vector((0.055, -(NECK_R + 0.02), -0.01))
+# tail: a strip that lies on the belly, wrapped onto the body sphere (never inside it)
+TW, TL, TT = 0.065, 0.17, 0.014
+top_dir = (tail_top - BODY_C).normalized()
+side_dir = Vector((1, 0, 0))
+down_dir = side_dir.cross(top_dir).normalized()            # along the surface, downward
+if down_dir.z > 0: down_dir = -down_dir
+base_r = BODY_R + BODY_R * 0.035 + 0.008
+NU, NV = 3, 8
+grid = {}
+for j in range(NV + 1):
+    ang = (TL * j / NV) / base_r                            # walk down the sphere
+    d = (top_dir * math.cos(ang) + down_dir * math.sin(ang)).normalized()
+    sd = side_dir - d * side_dir.dot(d); sd.normalize()
+    for i in range(NU + 1):
+        for k, rr in enumerate((base_r, base_r + TT)):
+            u = (i / NU - 0.5) * TW
+            grid[i, j, k] = bm.verts.new(BODY_C + d * rr + sd * u)
+def quad(a, b, c, d_): bm.faces.new((a, b, c, d_))
+for j in range(NV):
+    for i in range(NU):
+        quad(grid[i, j, 1], grid[i, j + 1, 1], grid[i + 1, j + 1, 1], grid[i + 1, j, 1])   # front
+        quad(grid[i, j, 0], grid[i + 1, j, 0], grid[i + 1, j + 1, 0], grid[i, j + 1, 0])   # back
+    quad(grid[0, j, 0], grid[0, j + 1, 0], grid[0, j + 1, 1], grid[0, j, 1])
+    quad(grid[NU, j, 1], grid[NU, j + 1, 1], grid[NU, j + 1, 0], grid[NU, j, 0])
+for i in range(NU):
+    quad(grid[i, NV, 0], grid[i + 1, NV, 0], grid[i + 1, NV, 1], grid[i, NV, 1])
+for f in bm.faces:
+    c = f.calc_center_median()
+    band = int(((c - NECK).z + 1.0) / 0.045) % 2 if c.z < NECK.z - 0.03 else int((math.atan2((c - NECK).y, (c - NECK).x) + math.pi) / (2 * math.pi) * 12) % 2
+    f.material_index = band
+# keep every scarf vertex outside the (lumpy) head and body snow, so nothing clips through
+def push_out(verts, center, r, margin):
+    for v in verts:
+        d = v.co - center
+        if d.length < r + margin:
+            v.co = center + d.normalized() * (r + margin)
+for _ in range(2):
+    push_out(bm.verts, BODY_C, BODY_R, BODY_R * 0.035 + 0.008)
+    push_out(bm.verts, HEAD_C, 1.0 * S, 1.0 * S * 0.025 + 0.008)
+add_obj("Scarf", bm, [M_SCARF, M_SCARF2], "Body")
+
+# hat band
+hat_r = 0.479 * S; hb_z0 = to_new((0, 0, 6.10)).z; hb_z1 = to_new((0, 0, 6.33)).z
+bm = bmesh.new()
+ret = bmesh.ops.create_cone(bm, cap_ends=False, segments=32, radius1=hat_r * 1.04, radius2=hat_r * 1.04, depth=hb_z1 - hb_z0)
+for v in ret["verts"]: v.co += Vector((HEAD_C.x, HEAD_C.y, (hb_z0 + hb_z1) / 2))
+add_obj("HatBand", bm, [M_SCARF], "Head")
+
+
+def join(target, names):
+    bpy.ops.object.select_all(action="DESELECT")
+    for n in names: bpy.data.objects[n].select_set(True)
+    target.select_set(True)
+    bpy.context.view_layer.objects.active = target
+    bpy.ops.object.join()
+
 # body/head skinning
 for o, bname in ((body, "Body"), (head, "Head")):
     vg = o.vertex_groups.new(name=bname)
     vg.add(list(range(len(o.data.vertices))), 1.0, "REPLACE")
+join(body, ["Scarf"]); join(head, ["HatBand"])
 
 for o in bpy.data.objects:
     if o.type == "MESH":
         o.parent = rig
         m = o.modifiers.new("Armature", "ARMATURE"); m.object = rig
+
+# ---------------------------------------------------------------- textures (v3: "give it some texture")
+TEX = os.environ.get("SNOWMAN_TEX", os.path.join(os.path.dirname(src), "tex"))
+def img(name, noncolor=False):
+    im = bpy.data.images.load(os.path.join(TEX, name), check_existing=True)
+    if noncolor: im.colorspace_settings.name = "Non-Color"
+    return im
+
+def textured(m, color_tex, normal_tex=None, strength=0.6, tint=(1, 1, 1)):
+    nt = m.node_tree
+    b = next(n for n in nt.nodes if n.type == "BSDF_PRINCIPLED")
+    t = nt.nodes.new("ShaderNodeTexImage"); t.image = img(color_tex)
+    nt.links.new(t.outputs["Color"], b.inputs["Base Color"])
+    if normal_tex:
+        tn = nt.nodes.new("ShaderNodeTexImage"); tn.image = img(normal_tex, True)
+        nm = nt.nodes.new("ShaderNodeNormalMap"); nm.inputs["Strength"].default_value = strength
+        nt.links.new(tn.outputs["Color"], nm.inputs["Color"]); nt.links.new(nm.outputs["Normal"], b.inputs["Normal"])
+
+# metres covered by one repeat of each material's texture
+TILE = {"M_Snow": 0.30, "M_Mitten": 0.09, "M_MittenCuff": 0.09, "M_Scarf": 0.10, "M_ScarfStripe": 0.10,
+        "M_Stick": 0.12, "M_Hat": 0.25, "M_Coal": 0.05, "M_Carrot": 0.12}
+textured(M_SNOW, "T_Snow.png", "T_Snow_Normal.png", 0.5)
+textured(M_MITTEN, "T_Knit_Red.png", "T_Knit_Normal.png", 0.8)
+textured(M_CUFF, "T_Knit_White.png", "T_Knit_Normal.png", 0.8)
+textured(M_SCARF, "T_Knit_Red.png", "T_Knit_Normal.png", 0.8)
+textured(M_SCARF2, "T_Knit_White.png", "T_Knit_Normal.png", 0.8)
+textured(M_STICK, "T_Bark.png")
+textured(M_HAT, "T_Felt.png")
+textured(M_COAL, "T_Coal.png")
+textured(M_CARROT, "T_Carrot.png")
+
+for o in [o for o in bpy.data.objects if o.type == "MESH"]:
+    bpy.ops.object.select_all(action="DESELECT")
+    o.select_set(True); bpy.context.view_layer.objects.active = o
+    bpy.ops.object.mode_set(mode="EDIT"); bpy.ops.mesh.select_all(action="SELECT")
+    bpy.ops.uv.smart_project(angle_limit=math.radians(60), island_margin=0.01, scale_to_bounds=False)
+    bpy.ops.object.mode_set(mode="OBJECT")
+    me = o.data; uv = me.uv_layers.active.data
+    # world metres per UV unit, measured over the whole mesh
+    wa = sum(p.area for p in me.polygons)
+    ua = 0.0
+    for p in me.polygons:
+        pts = [uv[i].uv for i in p.loop_indices]
+        for k in range(1, len(pts) - 1):
+            ua += abs((pts[k] - pts[0]).cross(pts[k + 1] - pts[0])) / 2
+    m_per_uv = math.sqrt(wa / max(ua, 1e-9))
+    for p in me.polygons:
+        mname = me.materials[p.material_index].name
+        k = m_per_uv / TILE.get(mname, 0.2)
+        for i in p.loop_indices:
+            uv[i].uv = uv[i].uv * k
 
 tris = sum(sum(len(p.vertices) - 2 for p in o.data.polygons) for o in bpy.data.objects if o.type == "MESH")
 print("TRIS", tris)
@@ -284,5 +459,5 @@ bpy.ops.export_scene.fbx(
     apply_scale_options="FBX_SCALE_ALL", axis_forward="-Z", axis_up="Y",
     bake_space_transform=True, use_mesh_modifiers=True, mesh_smooth_type="FACE",
     add_leaf_bones=False, primary_bone_axis="Y", secondary_bone_axis="X",
-    use_armature_deform_only=False, bake_anim=False, path_mode="AUTO")
+    use_armature_deform_only=False, bake_anim=False, path_mode="STRIP", embed_textures=False)
 print("DONE")

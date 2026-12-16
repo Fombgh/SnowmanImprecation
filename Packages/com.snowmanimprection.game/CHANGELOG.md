@@ -1,5 +1,111 @@
 # Changelog
 
+## 0.13.0 - 2026-12-16
+- **One build with everything**, ready to test: bigger snowman with textures (PR 4), lobby computer and
+  Snowman OS (PR 6), release multiplayer (PR 7), press-Play setup (PR 8), Slushcrawler (PR 9), Hoarclaw (PR 10),
+  Broodpincer (PR 11), health, death and upgrades (PR 12).
+- **Steam Frame in Play mode**: Play goes through SteamVR when it is installed (Tools > Snowman Imprection >
+  Play Mode Headset to switch to the system default, e.g. Quest Link). Set Up Project For VR offers once to
+  install Valve's OpenXR Utilities and then turns on the Steam Frame Controller Profile (D-pad down = left thumb,
+  A = right thumb). Menu: Install Steam Frame Controller Support.
+- OpenXR dependency raised to 1.16.1 (Valve's package needs 1.16).
+- Desktop test controls wait 3 s for a headset and hand control back if one starts later.
+- Build Game Scene places Hoarclaw and Broodpincer in the Mines (models only).
+
+## 0.12.0 - 2026-12-16
+- New monster sample **Slushcrawler** (`Samples~/Slushcrawler`): the snowman player (new look, scarf and hat band) melted into a crawling zombie with a wide, jagged icicle-fanged grin. Its left arm is torn off (splintered stick stump in a torn, icy socket) and its right mitten holds the severed left arm by the broken end, so the left mitten at the far end reaches far in front of it.
+- Exported at in-game size to match the 1.8x player (about 0.8 m high, 2.6 m long including the stolen arm; the glTF root carries the 1.8 scale).
+- `Slushcrawler_PCVR.glb` (about 21k triangles) and `Slushcrawler_Quest.glb` (about 6.8k): one skinned mesh, 11 bones, clips Idle (2.4 s loop), Crawl (1 s loop, move it at 0.83 m/s), Attack (1.4 s, the slam lands at 0.57 s), Death (2 s) and Rise (3.5 s, a new zombie forms out of a puddle and rips off its own left arm).
+- `Slushcrawler_Infection_PCVR.glb` / `_Quest.glb`: the infection cutscene with the zombie, a player snowman and the new zombie. Clip KillPlayer (3.2 s): hooked with the severed arm, dragged down and bitten. Clip PlayerTurns (6 s): the dead player melts and sinks into the puddle, a new Slushcrawler rises from it with its left arm still on, grabs that arm, wrenches it, rips it out of the socket and swings it round to hold it by the broken end. The Rise clip on the main model does the same rise and rip (3.5 s).
+- `SlushcrawlerInfection` component (Runtime/Monsters): plays KillPlayer then PlayerTurns, fires onPlayerKilled / onZombieRisen and can spawn a real Slushcrawler prefab where the new one rose.
+- **Slushcrawler fights** (needs the health system from 0.11.0):
+  - `SlushcrawlerAttack`: when you're in reach it turns to you and plays its **Attack** clip. Damage only lands when the arm slams down (0.57 s in), and only if you're near where the mitten hits, so you can dodge. **50 damage** per slam (two slams kill), dealt through DamageDealer, so knockback, death and respawn work like the other monsters. Touching its body doesn't hurt.
+  - `SlushcrawlerJumpscare`: when a Slushcrawler kills you, the camera shows only the Slushcrawler on a **solid black background** as it lunges at your face playing its new **Jumpscare** clip (rears up, arm raised over its head, head thrashing), lit by a cold light. PlayerDeath still plays the scream, fades out and respawns you; its red pulse is turned off during this one so the background stays black.
+  - New clip **Jumpscare** (1.4 s) on the Slushcrawler models.
+  - Build Game Scene places a Slushcrawler at the forest monster spawn with both components (50 damage).
+- Source: `SourceArt/Slushcrawler` (build script, .blend, preview renders).
+
+## 0.11.0 - 2026-12-16
+- **Player health and death** (`Runtime/Combat`):
+  - `PlayerStats`: one per player. Health (100 by default), max health, alive/dead, deaths, what hit you last, time
+    alive, a short no-damage window after each hit and after spawning, optional regeneration. Your own headset owns
+    your health and tells the room (new `PlayerStats` message); hitting another player sends the hit to their headset
+    (new `PlayerDamage` message). `PlayerStats.Local`, `PlayerStats.Of(peerId)`, `PlayerStats.All` for other scripts.
+  - `DamageDealer`: put it on a monster, weapon or trap with a collider. Inspector: damage per hit, one-hit kill,
+    hit once per touch or keep hitting every N seconds, only while armed (for attack animations), knockback, and
+    the jumpscare model + scream to use if it kills you. Each headset checks only its own player, so a hit counts once.
+  - `PlayerDeath`: at 0 health the monster that killed you lunges at your face with a scream, red flash and controller
+    buzz, the screen fades to black, you're moved to the spawn point and get full health back.
+  - **Health upgrades**: everyone spawns with 100 (`PlayerStats.startingHealth`). `HealthUpgrade` is a pickup
+    (spinning, bobbing) that raises max health by "Extra Max Health" (25 by default, optionally healing that much
+    too). Upgrades stay through death and respawn, up to `maxHealthCap` (500), and the new max is sent to the room.
+    Either every player can grab it once, or it's shared: first to touch it takes it for everyone and it comes back
+    after a set time. Scripts can call `PlayerStats.AddMaxHealth(amount)` / `ResetUpgrades()`.
+  - `ArmLocomotion.Teleport` moves the rig and lets go of both hands.
+- Build Game Scene adds PlayerStats + PlayerDeath to the player (respawn at the lobby spawn), PlayerStats to the
+  remote snowman prefab, and a hitbox + DamageDealer to ShardBorn (34 per hit) and Singularity (40 per hit) so you can
+  test it by walking into them. Run Build Game Scene again to get it.
+
+## 0.10.0 - 2026-12-16
+- New monster sample **Broodpincer** (`Samples~/Broodpincer`): a spider monster about 5.2 m tall with eight giant legs, a muscular torso, a spider head and long thin arms with pincers.
+- `Broodpincer_PCVR.glb` (17,308 triangles) and `Broodpincer_Quest.glb` (8,420 triangles), 54 bones, clips Idle, Walk, Skitter, PincerStrike, RearUp, Pounce, WebSpit and RestPose. Imports through glTFast like ShardBorn. Speeds and hit times are in `Docs/Broodpincer.md`.
+- Source: `SourceArt/Broodpincer` (.blend, build scripts, preview renders).
+
+## 0.9.0 - 2026-12-16
+- New monster sample **Hoarclaw** (`Samples~/Hoarclaw`): a legless white ice monster that moves on its arms, with ice claws and a skull frozen inside a spinning ice ball that floats above its neck.
+- `Hoarclaw_PCVR.glb` (18,261 triangles) and `Hoarclaw_Quest.glb` (7,302 triangles): 47 bones, clips Idle, ArmWalk, ArmRun, Leap, ClawSwipe, GlacierSlam, BlizzardBreath, DeepFreeze and RestPose. Speeds and hit times are in `Docs/Hoarclaw.md`. Model and animations only: no effects or AI yet.
+- Source: `SourceArt/Hoarclaw`.
+
+## 0.7.0 - 2026-12-16
+- **Release-ready multiplayer.**
+  - Auto-reconnect: after a Wi-Fi drop, a server restart or the headset waking from sleep, the game reconnects (2 s, doubling up to 60 s) and goes back into the same room. Only one warning while no server can be reached.
+  - `NetSettings.releaseServerHost` (used by builds on headsets; the editor keeps `serverHost`) and `NetSettings.buildNumber` (the server can turn away old builds with `MIN_BUILD`).
+  - Block and report: `SnowmanNetwork.SetBlocked` / `ReportPlayer`, `GameComputerAPI.BlockPlayer` / `ReportPlayer`. Blocked players are hidden and silent, saved between sessions by their stable player id.
+  - Network floats are checked: NaN, infinity or huge values from a broken or modded client drop the message.
+  - The lobby connection counts as lost after 20 s of silence (catches dead Wi-Fi where TCP reports nothing).
+- **Snowman OS**: Players tab: 1-9 pick, 0 next page, Option 1 mute, Option 2 block, Option 3 report (press again for another reason, Enter sends). Status bar and Room tab show "UPDATE THE GAME", "BANNED", "RECONNECTING..." or "CAN'T REACH THE SERVER".
+- **Lobby server** (`Server/`): hello required first, message and join rate limits, connections per IP cap, name and room code word filter (+ `data/words.txt`), bans (`data/bans.json`, re-read every 30 s), reports (`data/reports.jsonl`), `MIN_BUILD`, stable public player ids, fullest-room-first quick join, per-minute stats log, clean shutdown (players reconnect). Dockerfile, docker-compose, systemd unit, `npm test` (8 tests).
+- Docs: `Server/README.md` (hosting), `Docs/Release.md` (release checklist incl. Meta reporting + privacy policy), `Docs/PrivacyPolicy.md` (template).
+- Protocol stays 1 and old messages still work; new hello fields (`uid`, `build`) and the `report` message are optional for other servers.
+
+- **Press Play and it works.** Build Game Scene now also sets up the project (new menu **Set Up Project For VR**):
+  Input System on, OpenXR for PC and Quest with the controller profiles (Touch, Touch Pro/Plus, Index, Vive, Simple,
+  Steam Frame if Valve's package is there, Meta Quest Support on Android), layers Player/Monster/BossOnly, and the
+  Android settings Quest needs. Only what is missing is changed; every change is logged.
+- Package now depends on XR Plug-in Management 4.4.0 and OpenXR 1.15.1 (Unity installs them).
+- **Desktop test controls** (`DesktopTestControls`): no headset? Mouse looks, WASD walks, left/right mouse push the
+  mittens, G makes fists. Does nothing when a headset is running.
+- **Local lobby** (`LocalLobbyServer`, `LocalLobbyHost`): with Server Host 127.0.0.1 and no server running, the game
+  hosts the lobby itself (same protocol as `Server/lobby-server.js`), so rooms work in Play without Node.
+- Map: Generate Colliders forced on, glass see-through, crystals/lamps/fire/screen/pictures glow, realtime lighting
+  (no surprise bake). Boss-pen bars and invisible walls on the BossOnly layer, monsters on Monster.
+- `BossSummonPad` stubs on the 4 giant crystals: log + `onSummon(colour)` event, ready for the boss summon.
+- Run Build Game Scene again to get all of this.
+
+## 0.6.0 - 2026-12-16
+- **Lobby computer model** (sample "Lobby Computer"): a wooden computer with mitten-sized keys (0.195 m, 0.23 m apart, sized for the 1.8x snowman), a 3.2 x 1.8 m screen and speakers. Keys: 0-9, A-Z, Backspace, Up, Down, Option 1/2/3 and Enter. Build Game Scene puts it on the lobby desk in front of the map's old monitor.
+- **Snowman OS** (`SnowmanOS`, `OSKey`): the computer's screen. Up/Down change tab:
+  - Room: type a code, Enter joins it. Option 1 quick join, Option 2 leave, Option 3 random code. Shows your room, players in it, how many people are online and a reminder that Option 1 joins a random public lobby.
+  - Name: type a name (up to 12), Enter saves it.
+  - Color: Option 1/2/3 pick red/green/blue, 0-9 set the amount, Enter saves, with a little snowman preview. The snow becomes that colour, the mittens a darker shade of it, and the hat the opposite colour (black snowman = white hat, blue snowman = dark red hat). White (9/9/9, the default) is the classic look. Sent to everyone in the room.
+  - Microphone: Option 1 mic on/off, Option 2 mic volume, Option 3 voice volume, plus a live mic level meter.
+  - Players: everyone in your room with their headset, colour and mic. 1-9 pick a player, Option 1 mutes them, Option 2/3 change page.
+  - Credits.
+  A status bar (online, room, mic), a footer that says what the keys do on each tab, and short messages like "NAME SAVED!".
+- Multiplayer: player colour (`SnowmanNetwork.SetPlayerColor`, new `PlayerLook` message, saved between sessions; older builds ignore it). `GameComputerAPI.PlayerColor`, `OnlineCount`, `Status`.
+- Lobby server: the room list reply now carries `online` (everyone connected). Restart the server with the new `Server/lobby-server.js` to get the online count; without it the line is just hidden.
+- Run Build Game Scene again to get the new computer. The old primitive keyboard (`LobbyComputer`) is only used if the sample is missing.
+
+## 0.5.3 - 2026-12-16
+- Snowman player looks better: bigger bottom snowball, slightly lumpy hand-packed snow, red and white striped scarf,
+  red hat band, rounder mittens with a closer thumb. Re-import the Snowman Player sample (and run
+  Build Game Scene again, or re-create the remote prefab) to get it.
+- Snowman textures: packed snow (with a normal map), knitted mittens, cuffs and scarf (knit normal map), bark arms,
+  felt hat, coal and carrot. The scarf sits on top of the snow (no clipping). They live in the sample's Textures folder; normal maps are set up automatically.
+- `PlayerSize` (on the Player, default 1.8): you, your hands and every snowman are 1.8x bigger, so the map no longer
+  dwarfs you. Arm reach and jump speeds scale with it. Change **Size** on the Player to tune it.
+- Build Game Scene adds PlayerSize and makes the lobby keyboard bigger to match. Run it again to get this.
+
 ## 0.5.2 - 2026-12-16
 - Snowman Map v5: the four crystal pictures on the crystal-cave pedestal no longer float. Each one is now set into a stone backing plate that rests on the pedestal top, with a stone strut behind it. Re-import the Snowman Map sample (or run Build Game Scene again) to get it.
 

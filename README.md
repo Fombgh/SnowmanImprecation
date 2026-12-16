@@ -9,7 +9,7 @@ VR horror game for Quest 2, 3, 3S and Steam Frame. Gorilla-style arm locomotion;
 | `Packages/com.snowmanimprection.game` | **The Unity package.** Scripts, map, monsters. This is what Unity installs. |
 | `Server/lobby-server.js` | Lobby server for multiplayer. Runs on a small Linux server or your PC, not in Unity. |
 | `SourceArt/` | Blender files, map generator script and preview renders. Not needed in Unity. |
-| `Docs/` | Notes: `Multiplayer.md`, `Map.md`, `ShardBorn.md`. |
+| `Docs/` | Notes: `Multiplayer.md`, `Map.md`, `ShardBorn.md`, `Hoarclaw.md`. |
 
 ## Install in Unity (2022.3 or newer)
 
@@ -20,10 +20,11 @@ VR horror game for Quest 2, 3, 3S and Steam Frame. Gorilla-style arm locomotion;
    https://github.com/Fombgh/SnowmanImprecation.git?path=/Packages/com.snowmanimprection.game
    ```
 
-3. Unity installs the package and glTFast (needed for the `.glb` monsters).
+3. Unity installs the package, glTFast (needed for the `.glb` monsters), the Input System, XR Plug-in Management and OpenXR.
 4. In Package Manager, select **Snowman Imprection > Samples** and click **Import** on:
    - **Snowman Map**: map v5. Import settings (colliders, Point filtering, ASTC) are applied automatically.
    - **ShardBorn**: ShardBorn, his sword and the summon effects.
+   - **Hoarclaw**: the ice monster that moves on its arms.
    - **Singularity**: sets itself up after import. If it doesn't, run **Tools > Singularity > Set Up**.
 
 The samples are copied into `Assets/Samples/Snowman Imprection/...`, so you can edit them freely.
@@ -31,21 +32,58 @@ The samples are copied into `Assets/Samples/Snowman Imprection/...`, so you can 
 **If the repository is private**, Unity needs to be signed in to GitHub through Git. The easiest way is to install
 [GitHub Desktop](https://desktop.github.com/) and sign in once, or make the repository public in its Settings.
 
-## Quick start: one-click game scene
+## Quick start: one-click game scene, then press Play
 
-After installing, run **Tools > Snowman Imprection > Build Game Scene**. It imports any missing samples, then makes
-`Assets/Scenes/SnowmanImprection.unity` with:
+After installing, run **Tools > Snowman Imprection > Build Game Scene**. It sets up the project, imports any missing
+samples, then makes `Assets/Scenes/SnowmanImprection.unity`. Press **Play** and it runs, nothing else to set up.
 
-- the Snowman Map (colliders on), night sky, fog and moonlight
-- the VR player at the lobby spawn: head camera + controllers, arm locomotion, the snowman with mittens
+Project setup (also on its own as **Tools > Snowman Imprection > Set Up Project For VR**; it only changes what's
+missing and logs each change):
+
+- Input System on (Active Input Handling = Both). If it was off, Unity asks to restart once.
+- XR Plug-in Management: **OpenXR** for PC (Quest Link / Air Link / Steam Link, SteamVR, Steam Frame) and Android
+  (Quest 2, 3, 3S), started with the game. If you already picked another plug-in (e.g. Oculus) it is kept.
+- OpenXR controller profiles: Oculus Touch, Meta Quest Touch Pro / Plus, Valve Index, HTC Vive, Khronos Simple, plus
+  Steam Frame if Valve's OpenXR package is installed. **Meta Quest Support** on Android.
+- Layers **Player**, **Monster** and **BossOnly** (BossOnly blocks players but not monsters).
+- Android for Quest: IL2CPP, ARM64, minimum API 29, internet permission.
+
+The scene:
+
+- the Snowman Map with colliders on every surface (climbable), see-through glass, glowing crystals/lamps/fire/screen,
+  night sky, fog, moonlight and realtime lights (no baking needed to play)
+- the VR player at the lobby spawn facing the computer: head camera + controllers, arm locomotion, PlayerSize 1.8,
+  the snowman with mittens (grip = fingers, X/A = thumbs)
 - multiplayer + proximity voice (`Network` object, `NetSettings` asset, remote snowman prefab)
-- the lobby computer by the desk: poke the keys with your mittens to type a room code, JOIN, QUICK, LEAVE, MIC and volumes
-  (it quick-joins a public room when the game starts)
-- ShardBorn and Singularity standing at their spawn markers (models only, no AI yet)
+- the lobby computer running Snowman OS (room codes, name, colour, microphone, players, credits)
+- ShardBorn and Singularity at their spawn markers (models only, no AI yet), on the Monster layer
+- the boss-pen bars and invisible walls on the BossOnly layer
+- summon pads on top of the 4 giant crystals (stub: they log and fire an event; no boss spawn yet)
 
-Then, once per project: tick **OpenXR** in **Project Settings > XR Plug-in Management** (PC / Steam Frame tab, and Android
-for Quest), and put your lobby server's address in the NetSettings asset (**Server Host**). If Singularity is missing
-from the scene, run **Tools > Singularity > Set Up** and build the scene again.
+**No headset?** Press Play anyway: after a second the keyboard and mouse take over. Click the Game view, mouse looks,
+**WASD** walks (Shift runs, Space jumps), **left / right mouse** push the left / right mitten forward (poke computer
+keys, grab walls and pull), mouse wheel changes reach, **G** makes fists, **Esc** frees the mouse.
+
+**No lobby server?** When NetSettings' Server Host is `127.0.0.1` and nothing is listening, the game hosts the lobby
+itself (`LocalLobbyHost`), so room codes and quick join work on this PC. For other headsets run `Server/lobby-server.js`
+and put its address in the NetSettings asset.
+
+Not done yet (never asked for beyond placement): monster AI, boss summoning, opening the heavy boss door. If
+Singularity is missing from the scene, run **Tools > Singularity > Set Up** and build the scene again.
+
+### Test on Steam Frame (Play mode in Unity)
+
+1. On the PC: install **Steam** and **SteamVR**. Turn on the Steam Frame, connect it to the PC with Steam Link,
+   and wait until SteamVR shows the headset and both controllers.
+2. In Unity, run **Tools > Snowman Imprection > Build Game Scene**. Say **Install** when it offers Valve's OpenXR
+   Utilities (Steam Frame buttons), and **Restart now** if it asks (only the first time).
+3. After the restart, run **Build Game Scene** once more, then open `Assets/Scenes/SnowmanImprection.unity`.
+4. Put the headset on and press **Play**. You start in the lobby facing the computer.
+   - Grip = close the mitten, D-pad down = left thumb, A = right thumb (X / A if Valve's package isn't installed).
+   - Put a hand on the floor or a wall and pull to move; let go mid-swing to jump.
+   - Poke the computer keys with your mittens; Up / Down change tabs.
+5. Nothing in the headset? Check **Tools > Snowman Imprection > Play Mode Headset** is on **Steam Frame (SteamVR)**,
+   and that SteamVR was running before you pressed Play.
 
 ### Updating
 
@@ -55,8 +93,8 @@ Samples are copies, so re-import a sample to get its new version (this overwrite
 
 ## Player rig (arm locomotion)
 
-You need an XR plugin first: **Project Settings > XR Plug-in Management**, tick **OpenXR** (PC VR / Steam Frame)
-and **Oculus** or **OpenXR** for Android (Quest).
+Build Game Scene does all of this for you. To build a rig by hand you need an XR plugin first
+(**Tools > Snowman Imprection > Set Up Project For VR**, or tick **OpenXR** in **Project Settings > XR Plug-in Management**).
 
 1. Make an empty object `Player` on a new layer called **Player**. Add a **Rigidbody** and **ArmLocomotion**.
 2. Put an **XR Origin** (from XR Interaction Toolkit) or your own camera + two tracked controllers under `Player`.
