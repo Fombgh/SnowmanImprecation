@@ -2,7 +2,7 @@
 
 ## 0.5.3 - 2026-12-16
 - Snowman player looks better: bigger bottom snowball, slightly lumpy hand-packed snow, red and white striped scarf,
-  red hat band, coal smile, rounder mittens with a closer thumb. Re-import the Snowman Player sample (and run
+  red hat band, rounder mittens with a closer thumb. Re-import the Snowman Player sample (and run
   Build Game Scene again, or re-create the remote prefab) to get it.
 - `PlayerSize` (on the Player, default 1.8): you, your hands and every snowman are 1.8x bigger, so the map no longer
   dwarfs you. Arm reach and jump speeds scale with it. Change **Size** on the Player to tune it.

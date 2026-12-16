@@ -347,18 +347,6 @@ ret = bmesh.ops.create_cone(bm, cap_ends=False, segments=32, radius1=hat_r * 1.0
 for v in ret["verts"]: v.co += Vector((HEAD_C.x, HEAD_C.y, (hb_z0 + hb_z1) / 2))
 add_obj("HatBand", bm, [M_SCARF], "Head")
 
-# coal smile: 5 lumps on the face under the nose
-bm = bmesh.new()
-for i in range(5):
-    az = math.radians(-30 + i * 15)
-    el = math.radians(-24 + 7 * (abs(i - 2) / 2) ** 1.6)
-    d = Vector((math.cos(el) * math.cos(az), math.cos(el) * math.sin(az), math.sin(el)))   # original space dir (+x = face)
-    dn = Vector((d.y, -d.x, d.z))                                                       # to new orientation
-    c = HEAD_C + dn * (1.0 * S * 1.0)
-    r = 0.012 if i in (0, 4) else 0.014
-    rr = bmesh.ops.create_uvsphere(bm, u_segments=8, v_segments=6, radius=r)
-    for v in rr["verts"]: v.co += c
-add_obj("Smile", bm, [M_COAL], "Head")
 
 def join(target, names):
     bpy.ops.object.select_all(action="DESELECT")
@@ -371,7 +359,7 @@ def join(target, names):
 for o, bname in ((body, "Body"), (head, "Head")):
     vg = o.vertex_groups.new(name=bname)
     vg.add(list(range(len(o.data.vertices))), 1.0, "REPLACE")
-join(body, ["Scarf"]); join(head, ["HatBand", "Smile"])
+join(body, ["Scarf"]); join(head, ["HatBand"])
 
 for o in bpy.data.objects:
     if o.type == "MESH":
