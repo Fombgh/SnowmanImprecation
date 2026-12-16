@@ -16,6 +16,7 @@ namespace SnowmanImprection.Net
     {
         public int id; public string name; public int headset; public int weight;
         public string ip; public int port; public string lip; public int lport;
+        public string pid; // public player id (stable between sessions, used for block lists and reports)
     }
 
     [Serializable] public class LobbyRoom { public string code; public int count; public int max; }
@@ -24,7 +25,7 @@ namespace SnowmanImprection.Net
     public class LobbyMsg
     {
         public string t;
-        public int id; public string token; public int udpPort;
+        public int id; public string pid; public string token; public int udpPort;
         public string code; public bool isPrivate; public int max;
         public LobbyPeer[] peers; public LobbyPeer peer;
         public int w; public string name;
@@ -41,7 +42,10 @@ namespace SnowmanImprection.Net
         readonly StringBuilder line = new();
         readonly Decoder utf8 = Encoding.UTF8.GetDecoder();
         readonly char[] charBuf = new char[16384];
-        float lastPing;
+        float lastPing, lastHeard;
+        /// Seconds without any message from the server before the connection counts as dead
+        /// (catches Wi-Fi drops and the headset waking from sleep, where TCP never reports an error).
+        public float SilenceTimeout = 20f;
 
         public bool Connected => tcp != null && tcp.Connected && stream != null;
         public bool Connecting => connectTask != null && !connectTask.IsCompleted;
@@ -69,6 +73,7 @@ namespace SnowmanImprection.Net
                 if (connectTask == null || !connectTask.IsCompleted) return;
                 if (connectTask.IsFaulted || !tcp.Connected) { Fail("Could not reach the lobby server"); return; }
                 stream = tcp.GetStream();
+                lastHeard = Time.unscaledTime;
             }
             Flush();
             try
@@ -86,10 +91,13 @@ namespace SnowmanImprection.Net
                         if (text.Length == 0) continue;
                         LobbyMsg m = null;
                         try { m = JsonUtility.FromJson<LobbyMsg>(text); } catch (Exception e) { Debug.LogWarning("[Lobby] bad message: " + e.Message); }
+                        lastHeard = Time.unscaledTime;
                         if (m != null) OnMessage?.Invoke(m);
                     }
                 }
+                if (stream == null) return;
                 if (Time.unscaledTime - lastPing > 5f) { lastPing = Time.unscaledTime; Send("{\"t\":\"ping\"}"); }
+                if (Time.unscaledTime - lastHeard > SilenceTimeout) { Fail("Lost the lobby server (no reply)"); return; }
             }
             catch (Exception e) { Fail("Lobby connection lost: " + e.Message); }
         }
@@ -137,8 +145,12 @@ namespace SnowmanImprection.Net
             return sb.Append('"').ToString();
         }
 
-        public void Hello(string name, HeadsetType headset, ushort weight, string localIp, int localPort)
-            => Send($"{{\"t\":\"hello\",\"protocol\":1,\"name\":{Esc(name)},\"headset\":{(int)headset},\"weight\":{weight},\"lip\":{Esc(localIp)},\"lport\":{localPort}}}");
+        /// uid: this install's random id (never shown to other players; the server turns it into "pid").
+        /// build: game build number, so the server can turn away old builds after an update.
+        public void Hello(string name, HeadsetType headset, ushort weight, string localIp, int localPort, string uid, int build)
+            => Send($"{{\"t\":\"hello\",\"protocol\":1,\"build\":{build},\"uid\":{Esc(uid)},\"name\":{Esc(name)},\"headset\":{(int)headset},\"weight\":{weight},\"lip\":{Esc(localIp)},\"lport\":{localPort}}}");
+        /// Report a player in your room to the server's moderation log.
+        public void Report(uint target, string reason) => Send($"{{\"t\":\"report\",\"target\":{target},\"reason\":{Esc(reason)}}}");
         public void Join(string code, bool isPrivate, bool createIfMissing)
             => Send($"{{\"t\":\"join\",\"code\":{Esc(code)},\"isPrivate\":{(isPrivate ? "true" : "false")},\"create\":{(createIfMissing ? "true" : "false")}}}");
         public void QuickJoin() => Send("{\"t\":\"quickjoin\"}");
@@ -147,11 +159,11 @@ namespace SnowmanImprection.Net
         public void Name(string n) => Send($"{{\"t\":\"name\",\"name\":{Esc(n)}}}");
         public void ListRooms() => Send("{\"t\":\"list\"}");
 
-        /// Rough upload test: sends ~150 KB and the server reports how fast it arrived.
+        /// Rough upload test: sends ~100 KB and the server reports how fast it arrived.
         public void UploadTest()
         {
             Send("{\"t\":\"uptest_begin\"}");
-            Send("{\"t\":\"uptest_data\",\"d\":\"" + new string('x', 150_000) + "\"}");
+            Send("{\"t\":\"uptest_data\",\"d\":\"" + new string('x', 100_000) + "\"}");
         }
     }
 }

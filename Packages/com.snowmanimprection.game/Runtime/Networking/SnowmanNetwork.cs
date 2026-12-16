@@ -28,6 +28,10 @@ namespace SnowmanImprection.Net
         public bool MicOn = true;
         public Color32 Color = SnowmanNetwork.DefaultColor;
         public NetPlayer Avatar;
+        /// Public player id from the server: the same for this player every session (blocks and reports use it).
+        public string Pid = "";
+        /// You blocked this player: you don't see or hear them (monsters they run still work).
+        public bool Blocked;
     }
 
     [DefaultExecutionOrder(-100)]
@@ -56,6 +60,13 @@ namespace SnowmanImprection.Net
         public static readonly Color32 DefaultColor = new Color32(255, 255, 255, 255); // white = the classic snowman
         /// People connected to the lobby server right now (0 = unknown, the server sends it with the room list).
         public int OnlineCount { get; private set; }
+        /// Your public player id (from the server). Empty until connected.
+        public string LocalPid { get; private set; } = "";
+        /// Why we can't play online, for the computer screen. Empty when everything is fine.
+        /// "UPDATE THE GAME", "BANNED", "CAN'T REACH THE SERVER", "RECONNECTING..."
+        public string ConnectionProblem { get; private set; } = "";
+        /// True after the server said this build is too old or this player is banned: no more reconnecting.
+        public bool CannotConnect { get; private set; }
         public int PlayerCount => Status == NetStatus.InRoom ? peers.Count + 1 : 0;
         public int MaxPlayers => settings != null ? settings.maxPlayers : 20;
         public IReadOnlyDictionary<uint, RoomPeer> Peers => peers;
@@ -79,7 +90,11 @@ namespace SnowmanImprection.Net
         readonly Dictionary<byte, Action<uint, NetReader>> handlers = new();
         readonly NetWriter writer = new();
         (string code, bool priv, bool quick)? pendingJoin;
-        float lastWeightCheck, reconnectAt = -1f;
+        float lastWeightCheck, reconnectAt = -1f, reconnectDelay = 2f, pausedAt = -1f;
+        bool warnedOffline, everConnected;
+        (string code, bool priv)? wantRoom; // the room we're in (or joining), to get back into after a dropped connection
+        string installId;
+        readonly HashSet<string> blockedPids = new();
 
         void Awake()
         {
@@ -91,9 +106,12 @@ namespace SnowmanImprection.Net
             LocalWeight = PeerCapability.Quantise(PeerCapability.BaseWeight(LocalHeadset));
             playerName = PlayerPrefs.GetString("snow.name", playerName);
             if (ColorUtility.TryParseHtmlString("#" + PlayerPrefs.GetString("snow.color", ""), out var saved)) playerColor = saved;
+            installId = PlayerPrefs.GetString("snow.uid", "");
+            if (installId.Length != 32) { installId = Guid.NewGuid().ToString("N"); PlayerPrefs.SetString("snow.uid", installId); }
+            foreach (var b in PlayerPrefs.GetString("snow.blocked", "").Split(',')) if (b.Length > 0) blockedPids.Add(b);
 
             lobby.OnMessage += OnLobbyMessage;
-            lobby.OnDisconnected += why => { Debug.LogWarning("[Net] " + why); GoOffline(); OnError?.Invoke("disconnected", why); reconnectAt = Time.unscaledTime + 5f; };
+            lobby.OnDisconnected += OnLobbyLost;
             Mesh.OnData += OnMeshData;
             Mesh.OnPeerTimedOut += id => RemovePeer(id);
             Mesh.OnPeerLinked += id => { if (peers.TryGetValue(id, out var p)) { SendMicStateTo(id); SendLookTo(id); } };
@@ -107,15 +125,45 @@ namespace SnowmanImprection.Net
         void OnDestroy() { if (Instance == this) { lobby.Close(); Mesh.Close(); } }
         void OnApplicationQuit() { lobby.Close(); Mesh.Close(); }
 
+        // Quest: taking the headset off pauses the app. After a long pause the connection is
+        // usually dead without anyone noticing, so start fresh and get back into the same room.
+        void OnApplicationPause(bool paused)
+        {
+            if (paused) { pausedAt = Time.realtimeSinceStartup; return; }
+            if (pausedAt > 0 && Time.realtimeSinceStartup - pausedAt > 10f && Status != NetStatus.Offline)
+            {
+                lobby.Close();
+                OnLobbyLost("Woke up from sleep");
+                reconnectAt = Time.unscaledTime + 0.5f;
+            }
+            pausedAt = -1f;
+        }
+
+        void OnLobbyLost(string why)
+        {
+            bool wasOnline = Status >= NetStatus.Online;
+            GoOffline();
+            if (CannotConnect) return;
+            // quiet when there is no server (e.g. pressing Play with no server running): one warning until it works again
+            if (!warnedOffline) { Debug.LogWarning("[Net] " + why + ". Retrying in the background."); warnedOffline = true; }
+            if (wasOnline) reconnectDelay = 2f;
+            reconnectAt = Time.unscaledTime + reconnectDelay;
+            reconnectDelay = Mathf.Min(reconnectDelay * 2f, 60f);
+            ConnectionProblem = everConnected ? "RECONNECTING..." : "CAN'T REACH THE SERVER";
+            if (wasOnline) OnError?.Invoke("disconnected", why);
+        }
+
         // ================= public API (used by the in-game computer) =================
 
         public void Connect()
         {
-            if (Status != NetStatus.Offline) return;
+            if (Status != NetStatus.Offline || CannotConnect) return;
+            if (string.IsNullOrWhiteSpace(settings.ActiveHost)) { ConnectionProblem = "NO SERVER SET"; return; }
             SetStatus(NetStatus.Connecting);
-            Mesh.Open();
-            lobby.Connect(settings.serverHost, settings.serverTcpPort);
-            lobby.Hello(playerName, LocalHeadset, LocalWeight, PeerMesh.GetLocalIPv4(), Mesh.LocalPort); // queued until connected
+            try { Mesh.Open(); }
+            catch (Exception e) { OnLobbyLost("Network unavailable: " + e.Message); return; }
+            lobby.Connect(settings.ActiveHost, settings.serverTcpPort);
+            lobby.Hello(playerName, LocalHeadset, LocalWeight, PeerMesh.GetLocalIPv4(), Mesh.LocalPort, installId, settings.buildNumber); // queued until connected
         }
 
         /// Join a room by code. If nobody is in it yet, it is created.
@@ -126,6 +174,7 @@ namespace SnowmanImprection.Net
             if (Status == NetStatus.InRoom && code == RoomCode) return;
             if (Status == NetStatus.Offline || Status == NetStatus.Connecting) { pendingJoin = (code, isPrivate, false); Connect(); return; }
             LeaveRoomLocal();
+            wantRoom = (code, isPrivate);
             SetStatus(NetStatus.JoiningRoom);
             lobby.Join(code, isPrivate, true);
         }
@@ -135,12 +184,14 @@ namespace SnowmanImprection.Net
         {
             if (Status == NetStatus.Offline || Status == NetStatus.Connecting) { pendingJoin = ("", false, true); Connect(); return; }
             LeaveRoomLocal();
+            wantRoom = null;
             SetStatus(NetStatus.JoiningRoom);
             lobby.QuickJoin();
         }
 
         public void LeaveRoom()
         {
+            wantRoom = null; pendingJoin = null;
             if (Status != NetStatus.InRoom && Status != NetStatus.JoiningRoom) return;
             lobby.Leave();
             LeaveRoomLocal();
@@ -167,6 +218,46 @@ namespace SnowmanImprection.Net
         }
 
         public Color32 ColorOf(uint id) => id == LocalId ? playerColor : peers.TryGetValue(id, out var p) ? p.Color : DefaultColor;
+
+        // ================= safety: block and report =================
+
+        /// Block or unblock a player. Blocked players are hidden and silent for you, in every room and
+        /// every session (saved). They still count for the shared world so monsters keep working.
+        public void SetBlocked(uint id, bool blocked)
+        {
+            if (!peers.TryGetValue(id, out var p)) return;
+            p.Blocked = blocked;
+            if (!string.IsNullOrEmpty(p.Pid))
+            {
+                if (blocked) blockedPids.Add(p.Pid); else blockedPids.Remove(p.Pid);
+                PlayerPrefs.SetString("snow.blocked", string.Join(",", blockedPids));
+            }
+            ApplyBlock(p);
+        }
+
+        public bool IsBlocked(uint id) => peers.TryGetValue(id, out var p) && p.Blocked;
+
+        /// Unblock everyone (also players not in your room).
+        public void ClearBlockList()
+        {
+            blockedPids.Clear(); PlayerPrefs.DeleteKey("snow.blocked");
+            foreach (var p in peers.Values) { p.Blocked = false; ApplyBlock(p); }
+        }
+
+        public int BlockedCount => blockedPids.Count;
+
+        /// Send a report about a player to the server's moderation log. reason: short text like "VOICE", "NAME", "CHEATING".
+        public void ReportPlayer(uint id, string reason)
+        {
+            if (Status < NetStatus.Online || !peers.ContainsKey(id)) return;
+            lobby.Report(id, reason);
+        }
+
+        void ApplyBlock(RoomPeer p)
+        {
+            if (p.Avatar) foreach (var r in p.Avatar.GetComponentsInChildren<Renderer>(true)) r.enabled = !p.Blocked;
+            if (VoiceChat.Instance) VoiceChat.Instance.SetPlayerMuted(p.Id, p.Blocked);
+        }
 
         public string NameOf(uint id) => id == LocalId ? playerName : peers.TryGetValue(id, out var p) ? p.Name : "?";
 
@@ -221,17 +312,26 @@ namespace SnowmanImprection.Net
             {
                 case "welcome":
                     LocalId = (uint)m.id;
-                    Mesh.SetServer(settings.serverHost, m.udpPort, m.token, LocalId);
+                    LocalPid = m.pid ?? "";
+                    if (!string.IsNullOrEmpty(m.name)) playerName = m.name; // the server may swap a rude name
+                    try { Mesh.SetServer(settings.ActiveHost, m.udpPort, m.token, LocalId); }
+                    catch (Exception e) { Debug.LogWarning("[Net] UDP setup failed: " + e.Message); }
                     SetStatus(NetStatus.Online);
+                    everConnected = true; warnedOffline = false; reconnectDelay = 2f; ConnectionProblem = "";
                     lobby.UploadTest();
                     if (pendingJoin is { } pj)
                     {
                         pendingJoin = null;
                         if (pj.quick) QuickJoin(); else JoinRoom(pj.code, pj.priv);
                     }
+                    else if (wantRoom is { } wr)
+                    {
+                        Debug.Log("[Net] Reconnected, rejoining " + wr.code);
+                        JoinRoom(wr.code, wr.priv);
+                    }
                     break;
                 case "joined":
-                    RoomCode = m.code; RoomIsPrivate = m.isPrivate;
+                    RoomCode = m.code; RoomIsPrivate = m.isPrivate; wantRoom = (m.code, m.isPrivate);
                     if (m.peers != null) foreach (var p in m.peers) AddPeer(p);
                     RebuildBalancer();
                     SetStatus(NetStatus.InRoom);
@@ -247,7 +347,8 @@ namespace SnowmanImprection.Net
                     if (peers.TryGetValue((uint)m.id, out var wp)) { wp.Weight = (ushort)m.w; RebuildBalancer(); }
                     break;
                 case "name":
-                    if (peers.TryGetValue((uint)m.id, out var np)) { np.Name = m.name; if (np.Avatar) np.Avatar.SetDisplayName(m.name); }
+                    if ((uint)m.id == LocalId) { playerName = m.name; PlayerPrefs.SetString("snow.name", playerName); }
+                    else if (peers.TryGetValue((uint)m.id, out var np)) { np.Name = m.name; if (np.Avatar) np.Avatar.SetDisplayName(m.name); }
                     break;
                 case "uptest_result":
                     if (m.kbps > 0) { UploadKbps = m.kbps; lastWeightCheck = -99f; }
@@ -258,7 +359,17 @@ namespace SnowmanImprection.Net
                     break;
                 case "error":
                     Debug.LogWarning($"[Net] {m.err}: {m.msg}");
-                    if (Status == NetStatus.JoiningRoom) SetStatus(NetStatus.Online);
+                    if (m.err == "old_version" || m.err == "banned")
+                    {
+                        CannotConnect = true; // stop retrying; the player needs to update (or is banned)
+                        ConnectionProblem = m.err == "old_version" ? "UPDATE THE GAME" : "BANNED";
+                    }
+                    else if (m.err == "restart") reconnectDelay = 2f;
+                    if (Status == NetStatus.JoiningRoom)
+                    {
+                        SetStatus(NetStatus.Online);
+                        if (m.err != "rate") wantRoom = null; // e.g. our old room filled up while we were away
+                    }
                     OnError?.Invoke(m.err, m.msg);
                     break;
             }
@@ -268,7 +379,8 @@ namespace SnowmanImprection.Net
         {
             uint id = (uint)p.id;
             if (id == LocalId || peers.ContainsKey(id)) return;
-            var rp = new RoomPeer { Id = id, Name = p.name, Headset = (HeadsetType)p.headset, Weight = (ushort)Mathf.Max(1, p.weight) };
+            var rp = new RoomPeer { Id = id, Name = p.name, Headset = (HeadsetType)p.headset, Weight = (ushort)Mathf.Max(1, p.weight), Pid = p.pid ?? "" };
+            rp.Blocked = rp.Pid.Length > 0 && blockedPids.Contains(rp.Pid);
             peers[id] = rp;
             Mesh.AddOrUpdatePeer(id, p.ip, p.port, p.lip, p.lport);
             if (remotePlayerPrefab != null)
@@ -277,6 +389,7 @@ namespace SnowmanImprection.Net
                 rp.Avatar.InitRemote(id, rp.Name);
                 DontDestroyOnLoad(rp.Avatar.gameObject);
             }
+            if (rp.Blocked) ApplyBlock(rp);
             OnPeerJoined?.Invoke(rp);
         }
 

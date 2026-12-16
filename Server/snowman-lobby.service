@@ -1,0 +1,22 @@
+# systemd service (no Docker). Copy the Server folder to /opt/snowman-lobby, then:
+#   sudo cp snowman-lobby.service /etc/systemd/system/
+#   sudo systemctl enable --now snowman-lobby
+#   journalctl -u snowman-lobby -f        (live log: online count, reports)
+# Bans, reports and words.txt live in /var/lib/snowman-lobby.
+[Unit]
+Description=Snowman Imprection lobby server
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+WorkingDirectory=/opt/snowman-lobby
+ExecStart=/usr/bin/node lobby-server.js
+Environment=TCP_PORT=7777 UDP_PORT=7778 DATA_DIR=/var/lib/snowman-lobby MIN_BUILD=0
+Restart=always
+RestartSec=2
+DynamicUser=yes
+StateDirectory=snowman-lobby
+NoNewPrivileges=yes
+
+[Install]
+WantedBy=multi-user.target

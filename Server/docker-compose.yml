@@ -1,0 +1,13 @@
+# docker compose up -d     (from the Server folder)
+services:
+  lobby:
+    build: .
+    restart: unless-stopped
+    # host networking so the server sees players' real addresses (needed for direct headset links)
+    network_mode: host
+    environment:
+      TCP_PORT: "7777"
+      UDP_PORT: "7778"
+      MIN_BUILD: "0"        # raise after a breaking update to make old builds say "UPDATE THE GAME"
+    volumes:
+      - ./data:/data        # bans.json, reports.jsonl, words.txt, id-secret.txt (first: mkdir data && sudo chown 1000:1000 data)

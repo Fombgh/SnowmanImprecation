@@ -1,6 +1,17 @@
 # Changelog
 
 ## 0.7.0 - 2026-12-16
+- **Release-ready multiplayer.**
+  - Auto-reconnect: after a Wi-Fi drop, a server restart or the headset waking from sleep, the game reconnects (2 s, doubling up to 60 s) and goes back into the same room. Only one warning while no server can be reached.
+  - `NetSettings.releaseServerHost` (used by builds on headsets; the editor keeps `serverHost`) and `NetSettings.buildNumber` (the server can turn away old builds with `MIN_BUILD`).
+  - Block and report: `SnowmanNetwork.SetBlocked` / `ReportPlayer`, `GameComputerAPI.BlockPlayer` / `ReportPlayer`. Blocked players are hidden and silent, saved between sessions by their stable player id.
+  - Network floats are checked: NaN, infinity or huge values from a broken or modded client drop the message.
+  - The lobby connection counts as lost after 20 s of silence (catches dead Wi-Fi where TCP reports nothing).
+- **Snowman OS**: Players tab: 1-9 pick, 0 next page, Option 1 mute, Option 2 block, Option 3 report (press again for another reason, Enter sends). Status bar and Room tab show "UPDATE THE GAME", "BANNED", "RECONNECTING..." or "CAN'T REACH THE SERVER".
+- **Lobby server** (`Server/`): hello required first, message and join rate limits, connections per IP cap, name and room code word filter (+ `data/words.txt`), bans (`data/bans.json`, re-read every 30 s), reports (`data/reports.jsonl`), `MIN_BUILD`, stable public player ids, fullest-room-first quick join, per-minute stats log, clean shutdown (players reconnect). Dockerfile, docker-compose, systemd unit, `npm test` (8 tests).
+- Docs: `Server/README.md` (hosting), `Docs/Release.md` (release checklist incl. Meta reporting + privacy policy), `Docs/PrivacyPolicy.md` (template).
+- Protocol stays 1 and old messages still work; new hello fields (`uid`, `build`) and the `report` message are optional for other servers.
+
 - **Press Play and it works.** Build Game Scene now also sets up the project (new menu **Set Up Project For VR**):
   Input System on, OpenXR for PC and Quest with the controller profiles (Touch, Touch Pro/Plus, Index, Vive, Simple,
   Steam Frame if Valve's package is there, Meta Quest Support on Android), layers Player/Monster/BossOnly, and the
