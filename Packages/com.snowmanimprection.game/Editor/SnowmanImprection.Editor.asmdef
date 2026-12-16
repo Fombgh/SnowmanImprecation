@@ -3,7 +3,8 @@
     "rootNamespace": "SnowmanImprection.EditorTools",
     "references": [
         "SnowmanImprection.Runtime",
-        "SnowmanImprection.Input"
+        "SnowmanImprection.Input",
+        "Unity.InputSystem"
     ],
     "includePlatforms": [
         "Editor"

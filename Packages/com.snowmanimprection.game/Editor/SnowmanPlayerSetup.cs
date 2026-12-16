@@ -16,7 +16,7 @@ namespace SnowmanImprection.EditorTools
     {
         const string Menu = "Tools/Snowman Imprection/";
 
-        static GameObject FindModel()
+        public static GameObject FindModelQuiet()
         {
             foreach (var guid in AssetDatabase.FindAssets("SnowmanPlayer t:Model"))
             {
@@ -24,6 +24,13 @@ namespace SnowmanImprection.EditorTools
                 if (Path.GetFileNameWithoutExtension(path) == "SnowmanPlayer")
                     return AssetDatabase.LoadAssetAtPath<GameObject>(path);
             }
+            return null;
+        }
+
+        public static GameObject FindModel()
+        {
+            var found = FindModelQuiet();
+            if (found) return found;
             EditorUtility.DisplayDialog("Snowman Player",
                 "SnowmanPlayer.fbx not found. Import the \"Snowman Player\" sample from Window > Package Manager > Snowman Imprection > Samples first.", "OK");
             return null;
@@ -39,8 +46,15 @@ namespace SnowmanImprection.EditorTools
                 EditorUtility.DisplayDialog("Snowman Player", "Select your Player object (the one with ArmLocomotion).", "OK");
                 return;
             }
+            var av = AddSnowman(loco);
+            if (av) Selection.activeGameObject = av.gameObject;
+        }
+
+        /// Adds the snowman model, SnowmanAvatar and MittenInput to an ArmLocomotion player. Returns null if the model is missing.
+        public static SnowmanAvatar AddSnowman(ArmLocomotion loco)
+        {
             var model = FindModel();
-            if (!model) return;
+            if (!model) return null;
 
             Undo.SetCurrentGroupName("Add Snowman To Player");
             var player = loco.transform;
@@ -65,8 +79,8 @@ namespace SnowmanImprection.EditorTools
             var np = player.GetComponentInChildren<NetPlayer>();
             if (np) { Undo.RecordObject(np, "Link avatar"); np.avatar = av; }
             EditorUtility.SetDirty(loco);
-            Selection.activeGameObject = go;
             Debug.Log("[Snowman] Snowman added. Keep the Player layer out of ArmLocomotion's Climbable Layers.");
+            return av;
         }
 
         static Transform EnsureVisual(ArmLocomotion loco, Transform player, Transform current, string name)
@@ -80,10 +94,19 @@ namespace SnowmanImprection.EditorTools
         }
 
         [MenuItem(Menu + "Create Remote Snowman Prefab")]
-        static void CreateRemotePrefab()
+        static void CreateRemotePrefabMenu()
+        {
+            var prefab = CreateRemotePrefab();
+            if (!prefab) return;
+            EditorGUIUtility.PingObject(prefab);
+            Selection.activeObject = prefab;
+        }
+
+        /// Saves Assets/SnowmanImprection/RemoteSnowman.prefab (a new name if it exists). Returns its NetPlayer.
+        public static NetPlayer CreateRemotePrefab()
         {
             var model = FindModel();
-            if (!model) return;
+            if (!model) return null;
 
             var root = new GameObject("RemoteSnowman");
             var np = root.AddComponent<NetPlayer>();
@@ -100,6 +123,8 @@ namespace SnowmanImprection.EditorTools
 
             var tag = Child("NameTag").gameObject.AddComponent<TextMesh>();
             tag.anchor = TextAnchor.MiddleCenter; tag.characterSize = 0.03f; tag.fontSize = 48;
+            var font = SnowmanImprection.Lobby.LobbyComputer.DefaultFont();
+            if (font) { tag.font = font; tag.GetComponent<MeshRenderer>().sharedMaterial = font.material; }
             np.nameTag = tag;
 
             var go = (GameObject)PrefabUtility.InstantiatePrefab(model, root.transform);
@@ -116,9 +141,8 @@ namespace SnowmanImprection.EditorTools
             var path = AssetDatabase.GenerateUniqueAssetPath("Assets/SnowmanImprection/RemoteSnowman.prefab");
             var prefab = PrefabUtility.SaveAsPrefabAsset(root, path);
             Object.DestroyImmediate(root);
-            EditorGUIUtility.PingObject(prefab);
-            Selection.activeObject = prefab;
             Debug.Log($"[Snowman] Saved {path}. Drag it into SnowmanNetwork's Remote Player Prefab.");
+            return prefab.GetComponent<NetPlayer>();
         }
 
         static void SetLayer(GameObject go, int layer)

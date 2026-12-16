@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.5.0 - 2026-12-16
+- **Tools > Snowman Imprection > Build Game Scene**: one click makes a playable scene with the map, night lighting,
+  the VR player (camera + controllers, arm locomotion, snowman with mittens), multiplayer + voice, the lobby computer
+  and the monsters at their markers. Imports any missing samples first and adds the scene to Build Settings.
+- Lobby computer (`LobbyComputer`, `ComputerKey`, `KeyPresser`): poke keys with your mittens to type a room code,
+  JOIN, QUICK join, LEAVE, MIC on/off and mic/voice volume. Quick-joins a public room on start by default.
+- `XRFloorOrigin`: asks the headset for floor-level tracking.
+
 ## 0.4.0 - 2026-12-16
 - Snowman player model with mitten hands and stick arms (sample "Snowman Player").
 - `SnowmanAvatar` + `MittenInput`: grip closes the mitten; thumbs on X/A (Quest) and D-pad down/A (Steam Frame).
