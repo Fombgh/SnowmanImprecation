@@ -582,7 +582,7 @@ bone("Stump_L", SOCKET, STUB_TIP, "Body", roll=UP)
 bone("UpperArm_R", SHOULDER_R, ELBOW_R, "Body", roll=Vector((0, -1, 0)))
 bone("ForeArm_R", ELBOW_R, WRIST_R, "UpperArm_R", roll=Vector((0, 0, 1)), connect=True)
 bone("Hand_R", WRIST_R, GRIP_R, "ForeArm_R", roll=Vector((0, 0, 1)), connect=True)
-bone("SeveredArm", GRIP_R, SEV_END, "Hand_R", roll=Vector((0, 0, 1)), connect=True)
+bone("SeveredArm", GRIP_R, SEV_END, "Hand_R", roll=Vector((0, 0, 1)), connect=False)
 bone("SeveredHand", SEV_END, SEV_HAND_TIP, "SeveredArm", roll=Vector((0, 0, 1)), connect=True)
 bpy.ops.object.mode_set(mode="OBJECT")
 
@@ -930,7 +930,7 @@ def ease(t): t = min(1.0, max(0.0, t)); return t * t * (3 - 2 * t)
 def bump(f, c, w): return math.exp(-((f - c) / w) ** 2)
 
 KILL_N = 96
-TURN_N = 190
+TURN_N = 181
 HOOK = Vector((0.0, -0.86, 0.10))
 DRAG = 0.28                                  # how far the victim's base is yanked toward the zombie
 PIN_ROOT = Vector((0.0, -0.95, 0.22))        # zombie root while it lies on top of the victim
@@ -959,7 +959,7 @@ def victim_kill(f):
         up = 30 * startle - 35 * drop
         arm_unit(side, [((0, 1, 0), sg * up), ((1, 0, 0), 25 * flail * math.sin(f * 0.8 + sg))], (0, 0, 0))
 
-RIP = 40                                   # frames the arm-ripping adds before the melt
+RIP = 0
 def lerp_q(a, b, t): return a.slerp(b, min(1.0, max(0.0, t)))
 def apply_unit(side, pivot, q, t):
     """Rigidly move a stick arm + mitten: p -> pivot + t + q @ (p - pivot) (armature space)."""
@@ -993,71 +993,105 @@ def grip_mitten(side, amt):
 def victim_turn(f):
     victim_lying(KILL_N)
     tw = bump(f, 24, 1.5) - 0.7 * bump(f, 28, 1.5)
-    strain = bump(f, 54, 6) + 0.8 * bump(f, 63, 2)        # straining while it pulls
-    rot_on(victim, "Body", (X, 6 * tw), (Y, 6 * strain * math.sin(f * 1.3)))
-    m = ease((f - 32 - RIP) / 45)                         # melt
-    vanish = max(1 - ease((f - 78 - RIP) / 24), 0.001)    # sinks into the puddle
+    rot_on(victim, "Body", (X, 6 * tw))
+    m = ease((f - 32) / 45)                               # melt
+    vanish = max(1 - ease((f - 78) / 24), 0.001)          # sinks into the puddle
     scale_on(victim, "Body", (1 + 0.45 * m, 1 + 0.2 * m, 1 - 0.7 * m))
     scale_on(victim, "Head", (1 + 0.35 * m, 1 + 0.15 * m, 1 - 0.6 * m))
     scale_on(victim, "Root", (vanish, vanish, vanish))
     loc_on(victim, "Root", (0, -DRAG, VR_B - 0.18 * m))
-    look = ease((f - 30) / 10) * (1 - ease((f - 74) / 10))  # head turns to watch its own hand
-    sag = ease((f - 32 - RIP) / 45)
-    rot_on(victim, "Head", (X, -14 * tw - 20 * sag - 12 * look), (Z, 18 * tw + 25 * sag + 30 * look + 10 * strain))
-    # base pose: arms flopped out, exactly where KillPlayer ended
+    sag = ease((f - 32) / 45)
+    rot_on(victim, "Head", (X, -14 * tw - 20 * sag), (Z, 18 * tw + 25 * sag))
+    # arms stay where KillPlayer left them and sag into the puddle as it melts
     arm_unit("R", [((0, 1, 0), -35)], (0, 0, -0.1 * m))
-    arm_unit("L", [((0, 1, 0), 35)], (0, 0, 0))
-    bpy.context.view_layer.update()
-    SL = VPB["Arm_L"].head.copy(); TL = VPB["Arm_L"].tail.copy(); TR0 = VPB["Arm_R"].tail.copy()
-    SR = VPB["Arm_R"].head.copy()
-    arm_dir = (TL - SL).normalized()
-    up = Vector((0, 0, 1))
-    across = (SR - SL); across.z = 0; across.normalize()
-    pull = (up * 0.9 + across * 0.2 - arm_dir * 0.35).normalized()
-    G0 = SL + (TL - SL) * 0.45                            # where the right mitten grabs the left arm
-    # left arm: still attached and wrenched (46-62), torn off (62-66), held up (66-74), dropped (74-88)
-    twist = arm_dir
-    q_wob = Quaternion(twist, math.radians(28 * math.sin((f - 46) * 0.9)) * bump(f, 54, 7))
-    tug = 0.016 * sum(bump(f, c, 1.4) for c in (49, 54, 59))
-    rip = ease((f - 62) / 4)
-    q_rip = Quaternion(up.cross(arm_dir).normalized(), math.radians(-40 * rip))
-    held_t = pull * (0.26 * rip) + pull * 0.01 * math.sin(f * 2.1) * bump(f, 70, 3)
-    q_held = q_rip @ q_wob
-    # dropped beside the body, lying flat
-    out = (SL - SR); out.z = 0; out.normalize()
-    flat = Vector((arm_dir.x, arm_dir.y, 0)).normalized()
-    q_flat = Quaternion((0, 0, 1), math.radians(-30)) @ arm_dir.rotation_difference(flat)
-    t_flat = out * 0.10 + Vector((0, 0, 0.03 - SL.z))
-    drop = ease((f - 74) / 12)
-    hop = 0.10 * math.sin(math.pi * min(1.0, max(0.0, (f - 74) / 12)))
-    q_L = lerp_q(q_held, q_flat, drop)
-    t_L = held_t.lerp(t_flat, drop) + up * hop
-    apply_unit("L", SL, q_L, t_L)
-    # right arm: reaches across (30-46), grips and pulls with the left arm, lets go (74), falls back (74-86)
-    G = SL + t_L + q_L @ (G0 - SL) + up * 0.022
-    reach = ease((f - 30) / 16) * (1 - ease((f - 74) / 12))
-    if reach > 0:
-        aim_arm("R", TR0.lerp(G, reach))
-    grip_mitten("R", ease((f - 42) / 5) * (1 - ease((f - 73) / 3)))
+    arm_unit("L", [((0, 1, 0), 35)], (0, 0, -0.1 * m))
 
 # ---------------- newborn (a second Slushcrawler rising from the puddle)
 def newborn_hidden(f, rg=None):
     scale_on(rg or newborn, "Root", (0.001, 0.001, 0.001))
+def mlerp(A, B, t):
+    t = min(1.0, max(0.0, t))
+    la, qa, sa = A.decompose(); lb, qb, sb = B.decompose()
+    return Matrix.LocRotScale(la.lerp(lb, t), qa.slerp(qb, t), sa.lerp(sb, t))
+def aim_rest(rg, name, head, tail):
+    """Rest matrix of a bone moved/rotated so it runs head -> tail (roll follows the shortest turn)."""
+    bn = rg.data.bones[name]
+    h0, t0, Mr = bn.head_local, bn.tail_local, bn.matrix_local
+    R = (t0 - h0).rotation_difference(tail - head).to_matrix().to_4x4()
+    return Matrix.Translation(head) @ R @ Matrix.Translation(-h0) @ Mr
+def two_bone(S, W, l1, l2, pole):
+    d = W - S; dist = min(d.length, (l1 + l2) * 0.995); dn = d.normalized()
+    a = (l1 * l1 + dist * dist - l2 * l2) / (2 * dist)
+    h = math.sqrt(max(0.0, l1 * l1 - a * a))
+    p = (pole - dn * pole.dot(dn)).normalized()
+    return S + dn * a + p * h, S + dn * dist
+
+def newborn_rip(f, rg):
+    """f in Rise frames. The new zombie comes up with its left arm still on, grabs it at the shoulder,
+    wrenches it, tears it out of the socket and swings it round into the usual held-by-the-broken-end pose."""
+    P = rg.pose.bones; B_ = rg.data.bones
+    bpy.context.view_layer.update()
+    Bd = P["Body"].matrix @ B_["Body"].matrix_local.inverted()     # body pose (incl. the rise squash)
+    rest = {n: B_[n].matrix_local.copy() for n in ("UpperArm_R", "ForeArm_R", "Hand_R", "SeveredArm")}
+    Mrel = rest["Hand_R"].inverted() @ rest["SeveredArm"]
+    sev_len = (B_["SeveredArm"].tail_local - B_["SeveredArm"].head_local)
+    # the arm still attached: broken end in the socket, hanging out and down to the ground
+    d_att = (sock_n * 0.8 + Vector((0, -0.45, -0.28))).normalized()
+    h_att = SOCKET - sock_n * 0.025
+    M_att = aim_rest(rg, "SeveredArm", h_att, h_att + d_att * sev_len.length)
+    up = Vector((0, 0, 1))
+    wob = math.radians(30 * math.sin((f - 56) * 1.0)) * bump(f, 62, 6)
+    tug = 0.02 * sum(bump(f, c, 1.3) for c in (58, 62, 66))
+    M_wob = (Matrix.Translation(h_att) @ Matrix.Rotation(wob, 4, d_att) @ Matrix.Translation(-h_att + sock_n * tug + up * 0.4 * tug)) @ M_att
+    rip = ease((f - 68) / 4)
+    out = (sock_n * 0.6 + Vector((0, -0.5, 0.6))).normalized()
+    M_rip = Matrix.Translation(out * 0.16 * rip) @ (Matrix.Translation(h_att) @ Matrix.Rotation(math.radians(40 * rip), 4, d_att.cross(up).normalized()) @ Matrix.Translation(-h_att)) @ M_wob
+    swing = ease((f - 73) / 16)
+    M_S = mlerp(M_rip, rest["SeveredArm"], swing)
+    M_S = Matrix.Translation(up * 0.12 * math.sin(math.pi * min(1.0, max(0.0, (f - 73) / 16)))) @ M_S
+    if f < 56: M_S = M_att
+    elif f < 68: M_S = M_wob
+    # right hand: planted on the ground (0-44), reaches over and grips the arm at the shoulder (44-56), then holds it
+    M_grip = M_S @ Mrel.inverted()
+    M_plant = Matrix.Translation(Vector((-0.30, -0.33, 0.07)) - rest["Hand_R"].translation) @ rest["Hand_R"]
+    reach = ease((f - 44) / 12)
+    M_H = mlerp(M_plant, M_grip, reach) if reach < 1 else M_grip
+    # stick arm solved to the wrist, elbow up and out to its right
+    S0 = B_["UpperArm_R"].head_local
+    l1 = (B_["UpperArm_R"].tail_local - S0).length; l2 = (B_["ForeArm_R"].tail_local - B_["ForeArm_R"].head_local).length
+    W = M_H.translation
+    E, W2 = two_bone(S0, W, l1, l2, Vector((-0.6, 0.1, 1.0)))
+    for n, M in (("UpperArm_R", aim_rest(rg, "UpperArm_R", S0, E)), ("ForeArm_R", aim_rest(rg, "ForeArm_R", E, W2)),
+                 ("Hand_R", M_H), ("SeveredArm", M_S)):
+        P[n].matrix = Bd @ M
+        bpy.context.view_layer.update()
+    # the stump only shows once the arm is torn out
+    st = 0.001 if f < 68 else 1.0
+    P["Stump_L"].scale = Vector((st, st, st))
+    P["Stump_L"].rotation_quaternion = Quaternion(Vector((0, 0, 1)), math.radians(25 * bump(f, 71, 2)))
+    P["SeveredHand"].rotation_quaternion = Quaternion(Vector((1, 0, 0)), math.radians(-25 * bump(f, 72, 3) + 20 * bump(f, 86, 3)))
+
+RIP_END = 92
 def newborn_turn(f, rg=None):
-    if rg is None: f = f - RIP                 # in the cutscene the zombie rises after the arm is ripped off
+    if rg is None: f = f - RIP
     rg = rg or newborn
     if f < 76:
         newborn_hidden(f, rg); return
-    r = ease((f - 76) / 42)
+    g = f - 76                                # frames since it started rising
+    r = ease(g / 42)
     scale_on(rg, "Root", (1.5 - 0.5 * r, 1.5 - 0.5 * r, max(0.02, r)))
-    snap = ease((f - 110) / 6)
-    jer = bump(f, 122, 1.4) - bump(f, 127, 1.4) + 0.6 * bump(f, 136, 1.2)
-    rot_on(rg, "Head", (X, -45 * (1 - snap) + 10 * jer), (Y, 14 * jer), (Z, 10 * math.sin(f * 0.5) * (1 - ease((f - 140) / 10))))
-    rot_on(rg, "Body", (X, -10 * (1 - snap)))
-    rot_on(rg, "SeveredHand", (X, 25 * bump(f, 118, 5) - 15 * bump(f, 132, 3)))
-    rot_on(rg, "Stump_L", (Z, 20 * bump(f, 124, 2.5)))
+    snap = ease((g - 34) / 6)
+    look = ease((g - 42) / 8) * (1 - ease((g - 74) / 10))     # looks down at its own arm
+    roar = bump(g, 70, 3)
+    jer = bump(g, 96, 1.4) - bump(g, 100, 1.4)
+    rot_on(rg, "Head", (X, -45 * (1 - snap) + 10 * jer - 12 * look + 18 * roar), (Y, 14 * jer - 10 * look),
+           (Z, 22 * look + 8 * math.sin(g * 0.9) * bump(g, 62, 6)))
+    rot_on(rg, "Body", (X, -10 * (1 - snap) + 5 * roar), (Y, 7 * bump(g, 62, 6) * math.sin(g * 1.1)))
+    if g < RIP_END:
+        newborn_rip(g, rg)
+
 RISE_OFF = 76
-RISE_N = 150 - RISE_OFF
+RISE_N = 181 - RISE_OFF
 
 # ---------------- attacker (IK baked, like the other clips)
 def kill_target(f):
