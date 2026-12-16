@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.9.0 - 2026-12-16
+- New monster sample **Broodpincer** (`Samples~/Broodpincer`): a spider monster about 5.2 m tall with eight giant legs, a muscular torso, a spider head and long thin arms with pincers.
+- `Broodpincer_PCVR.glb` (17,308 triangles) and `Broodpincer_Quest.glb` (8,420 triangles), 54 bones, clips Idle, Walk, Skitter, PincerStrike, RearUp, Pounce, WebSpit and RestPose. Imports through glTFast like ShardBorn. Speeds and hit times are in `Docs/Broodpincer.md`.
+- Source: `SourceArt/Broodpincer` (.blend, build scripts, preview renders).
+
 ## 0.5.2 - 2026-12-16
 - Snowman Map v5: the four crystal pictures on the crystal-cave pedestal no longer float. Each one is now set into a stone backing plate that rests on the pedestal top, with a stone strut behind it. Re-import the Snowman Map sample (or run Build Game Scene again) to get it.
 

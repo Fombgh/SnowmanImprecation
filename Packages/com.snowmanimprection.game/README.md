@@ -15,5 +15,6 @@ for how to install it and set up a scene.
 | `Samples~/SnowmanMap` | Map v5 FBX + textures. |
 | `Samples~/ShardBorn` | ShardBorn, sword and summon effects (.glb). |
 | `Samples~/Singularity` | Singularity, ready-made with materials, Animator and prefabs. |
+| `Samples~/Broodpincer` | Broodpincer, the spider monster (.glb). |
 
 Import the samples from **Window > Package Manager > Snowman Imprection > Samples**.
