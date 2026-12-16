@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.7.0 - 2026-12-16
+- **Press Play and it works.** Build Game Scene now also sets up the project (new menu **Set Up Project For VR**):
+  Input System on, OpenXR for PC and Quest with the controller profiles (Touch, Touch Pro/Plus, Index, Vive, Simple,
+  Steam Frame if Valve's package is there, Meta Quest Support on Android), layers Player/Monster/BossOnly, and the
+  Android settings Quest needs. Only what is missing is changed; every change is logged.
+- Package now depends on XR Plug-in Management 4.4.0 and OpenXR 1.15.1 (Unity installs them).
+- **Desktop test controls** (`DesktopTestControls`): no headset? Mouse looks, WASD walks, left/right mouse push the
+  mittens, G makes fists. Does nothing when a headset is running.
+- **Local lobby** (`LocalLobbyServer`, `LocalLobbyHost`): with Server Host 127.0.0.1 and no server running, the game
+  hosts the lobby itself (same protocol as `Server/lobby-server.js`), so rooms work in Play without Node.
+- Map: Generate Colliders forced on, glass see-through, crystals/lamps/fire/screen/pictures glow, realtime lighting
+  (no surprise bake). Boss-pen bars and invisible walls on the BossOnly layer, monsters on Monster.
+- `BossSummonPad` stubs on the 4 giant crystals: log + `onSummon(colour)` event, ready for the boss summon.
+- Run Build Game Scene again to get all of this.
+
 ## 0.6.0 - 2026-12-16
 - **Lobby computer model** (sample "Lobby Computer"): a wooden computer with mitten-sized keys (0.195 m, 0.23 m apart, sized for the 1.8x snowman), a 3.2 x 1.8 m screen and speakers. Keys: 0-9, A-Z, Backspace, Up, Down, Option 1/2/3 and Enter. Build Game Scene puts it on the lobby desk in front of the map's old monitor.
 - **Snowman OS** (`SnowmanOS`, `OSKey`): the computer's screen. Up/Down change tab:
