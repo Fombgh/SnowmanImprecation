@@ -14,6 +14,7 @@ for how to install it and set up a scene.
 | `Samples~/SnowmanPlayer` | Snowman player model with mittens (rigged FBX). |
 | `Samples~/SnowmanMap` | Map v5 FBX + textures. |
 | `Samples~/ShardBorn` | ShardBorn, sword and summon effects (.glb). |
+| `Samples~/Hoarclaw` | Hoarclaw, the ice monster that moves on its arms (.glb). |
 | `Samples~/Singularity` | Singularity, ready-made with materials, Animator and prefabs. |
 
 Import the samples from **Window > Package Manager > Snowman Imprection > Samples**.

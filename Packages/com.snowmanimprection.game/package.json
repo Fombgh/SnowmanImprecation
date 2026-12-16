@@ -1,8 +1,8 @@
 {
   "name": "com.snowmanimprection.game",
-  "version": "0.5.2",
+  "version": "0.9.0",
   "displayName": "Snowman Imprection",
-  "description": "VR horror game for Quest 2, 3, 3S and Steam Frame: snowman player with mitten hands, gorilla-style arm locomotion, headset-shared multiplayer with proximity voice, the Snowman map and the ShardBorn and Singularity monsters.",
+  "description": "VR horror game for Quest 2, 3, 3S and Steam Frame: snowman player with mitten hands, gorilla-style arm locomotion, headset-shared multiplayer with proximity voice, the Snowman map and the ShardBorn, Singularity and Hoarclaw monsters.",
   "unity": "2022.3",
   "keywords": [
     "vr",
@@ -35,6 +35,11 @@
       "displayName": "Singularity",
       "description": "Singularity (Void Demon) with materials, shaders, Animator and prefabs. Sets itself up after import (Tools > Singularity > Set Up).",
       "path": "Samples~/Singularity"
+    },
+    {
+      "displayName": "Hoarclaw",
+      "description": "Hoarclaw ice monster: no legs, moves on its arms, skull frozen inside a floating ice ball (PC VR and Quest glTF with 9 animations).",
+      "path": "Samples~/Hoarclaw"
     }
   ]
 }

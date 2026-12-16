@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.9.0 - 2026-12-16
+- New monster sample **Hoarclaw** (`Samples~/Hoarclaw`): a legless white ice monster that moves on its arms, with ice claws and a skull frozen inside a spinning ice ball that floats above its neck.
+- `Hoarclaw_PCVR.glb` (18,261 triangles) and `Hoarclaw_Quest.glb` (7,302 triangles): 47 bones, clips Idle, ArmWalk, ArmRun, Leap, ClawSwipe, GlacierSlam, BlizzardBreath, DeepFreeze and RestPose. Speeds and hit times are in `Docs/Hoarclaw.md`. Model and animations only: no effects or AI yet.
+- Source: `SourceArt/Hoarclaw`.
+
 ## 0.5.2 - 2026-12-16
 - Snowman Map v5: the four crystal pictures on the crystal-cave pedestal no longer float. Each one is now set into a stone backing plate that rests on the pedestal top, with a stone strut behind it. Re-import the Snowman Map sample (or run Build Game Scene again) to get it.
 
