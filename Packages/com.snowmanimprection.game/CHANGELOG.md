@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.11.0 - 2026-12-16
+- **Player health and death** (`Runtime/Combat`):
+  - `PlayerStats`: one per player. Health (100 by default), max health, alive/dead, deaths, what hit you last, time
+    alive, a short no-damage window after each hit and after spawning, optional regeneration. Your own headset owns
+    your health and tells the room (new `PlayerStats` message); hitting another player sends the hit to their headset
+    (new `PlayerDamage` message). `PlayerStats.Local`, `PlayerStats.Of(peerId)`, `PlayerStats.All` for other scripts.
+  - `DamageDealer`: put it on a monster, weapon or trap with a collider. Inspector: damage per hit, one-hit kill,
+    hit once per touch or keep hitting every N seconds, only while armed (for attack animations), knockback, and
+    the jumpscare model + scream to use if it kills you. Each headset checks only its own player, so a hit counts once.
+  - `PlayerDeath`: at 0 health the monster that killed you lunges at your face with a scream, red flash and controller
+    buzz, the screen fades to black, you're moved to the spawn point and get full health back.
+  - `ArmLocomotion.Teleport` moves the rig and lets go of both hands.
+- Build Game Scene adds PlayerStats + PlayerDeath to the player (respawn at the lobby spawn), PlayerStats to the
+  remote snowman prefab, and a hitbox + DamageDealer to ShardBorn (34 per hit) and Singularity (40 per hit) so you can
+  test it by walking into them. Run Build Game Scene again to get it.
+
 ## 0.7.0 - 2026-12-16
 - **Press Play and it works.** Build Game Scene now also sets up the project (new menu **Set Up Project For VR**):
   Input System on, OpenXR for PC and Quest with the controller profiles (Touch, Touch Pro/Plus, Index, Vive, Simple,
