@@ -22,7 +22,7 @@ VR horror game for Quest 2, 3, 3S and Steam Frame. Gorilla-style arm locomotion;
 
 3. Unity installs the package and glTFast (needed for the `.glb` monsters).
 4. In Package Manager, select **Snowman Imprection > Samples** and click **Import** on:
-   - **Snowman Map**: map v3. Import settings (colliders, Point filtering, ASTC) are applied automatically.
+   - **Snowman Map**: map v4. Import settings (colliders, Point filtering, ASTC) are applied automatically.
    - **ShardBorn**: ShardBorn, his sword and the summon effects.
    - **Singularity**: sets itself up after import. If it doesn't, run **Tools > Singularity > Set Up**.
 
