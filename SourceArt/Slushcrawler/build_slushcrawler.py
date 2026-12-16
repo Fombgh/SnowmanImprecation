@@ -826,8 +826,27 @@ def die_body(f):
     set_rot("Stump_L", (Z, -25 * t))
     set_rot("SeveredHand", (X, 20 * sstep(30, 50, f)))
 
+def ease(t): t = min(1.0, max(0.0, t)); return t * t * (3 - 2 * t)
+# Jumpscare: 1.4 s. Rears up into the camera, long arm raised over its head, head thrashing, maw forward.
+JS_N = 42
+def js_target(f):
+    up_ = ease(f / 6)
+    p = lerpv(REST_T, Vector((-0.30, -0.42, 0.78)), up_)
+    p += Vector((0.04 * math.sin(f * 1.7), 0.03 * math.sin(f * 2.3), 0.03 * math.sin(f * 1.9))) * up_
+    return p
+def js_body(f):
+    up_ = ease(f / 6)
+    sh = up_ * (1 - 0.4 * ease((f - 30) / 12))
+    set_loc("Body", (0, 0.03 * up_, 0.13 * up_))
+    set_rot("Body", (X, -12 * up_), (Y, 4 * math.sin(f * 2.1) * sh))
+    set_rot("Head", (X, 4 * up_ - 6 * math.sin(f * 1.3) * sh), (Y, 14 * math.sin(f * 2.7) * sh), (Z, 10 * math.sin(f * 3.3 + 1) * sh))
+    set_rot("Stump_L", (Z, 30 * up_ + 15 * math.sin(f * 3.1) * sh), (X, -10 * up_))
+    set_rot("SeveredHand", (X, -35 * up_ + 15 * math.sin(f * 2.5) * sh))
+    set_rot("Tail", (X, -10 * up_))
+
 clips = [("Idle", IDLE_N, idle_body, idle_target), ("Crawl", CRAWL_N, crawl_body, crawl_target),
-         ("Attack", ATK_N, atk_body, atk_target), ("Death", DIE_N, die_body, die_target)]
+         ("Attack", ATK_N, atk_body, atk_target), ("Death", DIE_N, die_body, die_target),
+         ("Jumpscare", JS_N, js_body, js_target)]
 actions = []
 for name, n, bf_, tf_ in clips:
     actions.append(author(name, 0, n, bf_, tf_))

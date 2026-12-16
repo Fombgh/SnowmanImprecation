@@ -67,4 +67,6 @@ for k, (l, t, lens) in shots.items():
 if mode == "anim":
     for act, frames in [tuple(x.split(":")[0:1]) + (tuple(int(v) for v in x.split(":")[1].split("/")),) for x in os.environ.get("ANIMS", "Crawl:0/8/17/23,Attack:11/14/17/30,Idle:44,Death:60").split(",")]:
         for f in frames:
-            shoot(f"anim_{act}_{f}", (-1.7, -1.9, 1.1), (0, -0.4, 0.2), 40, f, act)
+            cl = os.environ.get("ACAM"); ct = os.environ.get("ATGT")
+            shoot(f"anim_{act}_{f}", tuple(float(x) for x in cl.split(",")) if cl else (-1.7, -1.9, 1.1),
+                  tuple(float(x) for x in ct.split(",")) if ct else (0, -0.4, 0.2), 40, f, act)

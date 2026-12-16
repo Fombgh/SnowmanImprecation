@@ -1,20 +1,32 @@
 // Snowman Imprection - Tools > Snowman Imprection > Build Game Scene
-// Makes a ready-to-play scene with everything in the package:
+// Makes a ready-to-play scene with everything in the package, so you can press Play straight after:
+//   * project setup (Set Up Project For VR): Input System on, OpenXR + controller profiles for
+//     PC and Quest, layers, Android settings
 //   * imports any samples that aren't imported yet (map, snowman player, ShardBorn, Singularity)
 //   * the Snowman Map with colliders, a night sky, fog and moonlight
 //   * the VR player at the lobby spawn: head camera + controllers (Input System tracking),
 //     ArmLocomotion, the snowman with mittens, and hand spheres that press keys
 //   * multiplayer: SnowmanNetwork + VoiceChat + NetSettings asset + the remote snowman prefab
-//   * the lobby computer (poke the keys with your mittens to type a room code, join, quick join, mic)
-//   * ShardBorn and Singularity standing at their spawn markers (no AI yet)
+//   * the lobby computer on the lobby desk, running Snowman OS (poke the keys with your mittens:
+//     room codes, name, colour, microphone, players, credits)
+//   * ShardBorn and Singularity standing at their spawn markers (no AI yet). Touching one hurts
+//     (DamageDealer), so you can test health, the jumpscare and the respawn
+//   * player health (PlayerStats) and death (PlayerDeath: jumpscare, back to the lobby spawn)
+//   * boss-pen bars and invisible walls on the BossOnly layer (block players, not monsters)
+//   * summon pads on the 4 giant crystals (stub: logs + an event, no boss spawn yet)
+//   * no headset? desktop test controls take over (mouse + WASD), see DesktopTestControls
+//   * no lobby server? the game hosts one itself on 127.0.0.1 (LocalLobbyHost)
 // Saved to Assets/Scenes/SnowmanImprection.unity and added to Build Settings.
 
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using SnowmanImprection.Combat;
 using SnowmanImprection.Lobby;
 using SnowmanImprection.Locomotion;
 using SnowmanImprection.Net;
 using SnowmanImprection.Player;
+using SnowmanImprection.World;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -77,6 +89,8 @@ namespace SnowmanImprection.EditorTools
                 if (s.displayName == "Snowman Player" && SnowmanPlayerSetup.FindModelQuiet()) continue;
                 if (s.displayName == "ShardBorn" && Find("ShardBorn_Quest", null) != null) continue;
                 if (s.displayName == "Singularity" && Find("Singularity_Quest", null) != null) continue;
+                if (s.displayName == "Slushcrawler" && Find("Slushcrawler_Quest", null) != null) continue;
+                if (s.displayName == "Lobby Computer" && Find("LobbyComputer", "Model") != null) continue;
                 Debug.Log("[Snowman] Importing sample: " + s.displayName);
                 if (s.Import()) any = true;
             }
@@ -100,9 +114,12 @@ namespace SnowmanImprection.EditorTools
             var snowman = SnowmanPlayerSetup.FindModel();
             if (!snowman) return;
 
+            var setup = SnowmanProjectSetup.Run();
             Directory.CreateDirectory(OutDir);
             Directory.CreateDirectory(Path.GetDirectoryName(ScenePath));
-            int playerLayer = EnsureLayer("Player");
+            int playerLayer = SnowmanProjectSetup.EnsureLayer(SnowmanProjectSetup.PlayerLayer);
+            int monsterLayer = SnowmanProjectSetup.EnsureLayer(SnowmanProjectSetup.MonsterLayer);
+            int bossOnlyLayer = SnowmanProjectSetup.EnsureLayer(SnowmanProjectSetup.BossOnlyLayer);
 
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
 
@@ -121,24 +138,26 @@ namespace SnowmanImprection.EditorTools
             RenderSettings.fogDensity = 0.006f;
             RenderSettings.skybox = null;
             RenderSettings.sun = moon;
+            UseRealtimeLighting();
 
             // ---- map
             Transform map = null;
             var mapPath = Find("SnowmanMap_v", "Model");
             if (mapPath != null)
             {
+                EnsureMapColliders(mapPath);
                 var mapGo = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>(mapPath));
                 map = mapGo.transform;
                 foreach (var t in mapGo.GetComponentsInChildren<Transform>(true))
                     GameObjectUtility.SetStaticEditorFlags(t.gameObject, (StaticEditorFlags)~0);
                 SnowmanMapImportSettings.ClampLights(mapGo); // in case the map was imported before the light fix
-                var mi = AssetImporter.GetAtPath(mapPath) as ModelImporter;
-                if (mi && !mi.addCollider) Debug.LogWarning("[Snowman] The map FBX has Generate Colliders OFF. Turn it on so you can climb.");
+                FixMapMaterials(mapGo, mapPath);
                 foreach (var n in new[] { "BossArena_BossOnlyBlockers", "BossArena_BossOnlyBars" })
                 {
                     var t = FindDeep(map, n);
                     if (!t) continue;
                     if (n.EndsWith("Blockers")) foreach (var r in t.GetComponentsInChildren<Renderer>()) r.enabled = false;
+                    SetLayer(t.gameObject, bossOnlyLayer); // players can't get through, monsters can
                 }
             }
             else Debug.LogWarning("[Snowman] Snowman Map sample not found, building the scene without a map.");
@@ -169,6 +188,9 @@ namespace SnowmanImprection.EditorTools
             rb.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
             var loco = player.AddComponent<ArmLocomotion>();
             player.AddComponent<XRFloorOrigin>();
+            player.AddComponent<DesktopTestControls>(); // only does anything when no headset is running
+            var size = player.AddComponent<PlayerSize>();
+            player.transform.localScale = Vector3.one * size.size; // preview; PlayerSize applies it in play
 
             var offset = Child(player.transform, "Camera Offset", playerLayer);
             var camGo = Child(offset, "Main Camera", playerLayer).gameObject;
@@ -212,12 +234,30 @@ namespace SnowmanImprection.EditorTools
             localNet.rightHand = loco.rightHandVisual;
             localNet.avatar = avatar;
 
+            // ---- health + death (jumpscare, then back here)
+            var respawn = new GameObject("RespawnPoint").transform;
+            respawn.SetPositionAndRotation(spawnPos, spawnYaw);
+            player.AddComponent<PlayerStats>();
+            var death = player.AddComponent<PlayerDeath>();
+            death.spawnPoint = respawn;
+            death.disableWhileDead = new Behaviour[] { loco, player.GetComponent<DesktopTestControls>() };
+
             // ---- multiplayer
             var settings = LoadOrCreateNetSettings();
             var remote = AssetDatabase.LoadAssetAtPath<NetPlayer>(OutDir + "/RemoteSnowman.prefab") ?? SnowmanPlayerSetup.CreateRemotePrefab();
+            if (remote && !remote.GetComponent<PlayerStats>())
+            {   // prefab from an older Build Game Scene: give it health so other players' hits and health show up
+                var path = AssetDatabase.GetAssetPath(remote);
+                var root = PrefabUtility.LoadPrefabContents(path);
+                root.AddComponent<PlayerStats>();
+                PrefabUtility.SaveAsPrefabAsset(root, path);
+                PrefabUtility.UnloadPrefabContents(root);
+                remote = AssetDatabase.LoadAssetAtPath<NetPlayer>(path);
+            }
             var netGo = new GameObject("Network");
             var net = netGo.AddComponent<SnowmanNetwork>();
             netGo.AddComponent<VoiceChat>();
+            netGo.AddComponent<LocalLobbyHost>(); // no lobby server running? the game hosts one on 127.0.0.1
             var so = new SerializedObject(net);
             so.FindProperty("settings").objectReferenceValue = settings;
             so.FindProperty("remotePlayerPrefab").objectReferenceValue = remote;
@@ -228,8 +268,26 @@ namespace SnowmanImprection.EditorTools
 
             // ---- monsters (models only, no AI yet)
             var monsters = new GameObject("Monsters (no AI yet)").transform;
-            PlaceMonster(monsters, Find("Singularity_Quest", "Prefab"), map ? FindDeep(map, "BossSpawn_Arena") : null);
-            PlaceMonster(monsters, Find("ShardBorn_Quest", null), map ? FindFirstStartingWith(map, "MonsterSpawn_") : null);
+            AddHitbox(PlaceMonster(monsters, Find("Singularity_Quest", "Prefab"), map ? FindDeep(map, "BossSpawn_Arena") : null), 40f);
+            AddHitbox(PlaceMonster(monsters, Find("ShardBorn_Quest", null), map ? FindFirstStartingWith(map, "MonsterSpawn_") : null), 34f);
+            AddSlushcrawler(PlaceMonster(monsters, Find("Slushcrawler_Quest", null), map ? (FindDeep(map, "MonsterSpawn_Forest_1") ?? FindDeep(map, "MonsterSpawn_Forest_0")) : null));
+            SetLayer(monsters.gameObject, monsterLayer);
+
+            // ---- boss summon pads on the giant crystals (stub)
+            if (map)
+            {
+                var pads = new GameObject("Boss Summon Pads (stub)").transform;
+                foreach (var t in map.GetComponentsInChildren<Transform>(true))
+                {
+                    if (!t.name.StartsWith("BossSummon_")) continue;
+                    var pad = new GameObject("SummonPad_" + t.name.Substring("BossSummon_".Length));
+                    pad.layer = 2; // Ignore Raycast
+                    pad.transform.SetParent(pads, false);
+                    pad.transform.position = t.position;
+                    pad.AddComponent<SphereCollider>();
+                    pad.AddComponent<BossSummonPad>().crystal = t.name.Substring("BossSummon_".Length);
+                }
+            }
 
             SaveGeneratedMaterials(scene);
 
@@ -243,11 +301,19 @@ namespace SnowmanImprection.EditorTools
             Selection.activeGameObject = player;
             if (SceneView.lastActiveSceneView) SceneView.lastActiveSceneView.FrameSelected();
 
-            EditorUtility.DisplayDialog("Snowman Imprection",
-                "Scene saved to " + ScenePath + ".\n\nStill to do once:\n" +
-                "1. Project Settings > XR Plug-in Management: tick OpenXR (PC / Steam Frame) and OpenXR or Oculus on Android (Quest).\n" +
-                "2. Set the lobby server address in " + AssetDatabase.GetAssetPath(settings) + " (Server Host), and run Server/lobby-server.js.\n" +
-                "3. Optional: bake lighting (Window > Rendering > Lighting).", "OK");
+            string msg = "Scene saved to " + ScenePath + ". Press Play.\n\n" +
+                "With a headset: connect it first (Quest Link / Air Link, or SteamVR for Steam Frame).\n" +
+                "Without one: click the Game view, mouse looks, WASD walks, left/right mouse push the mittens.\n" +
+                "Multiplayer: with no server running the game hosts rooms on this PC. For other headsets run " +
+                "Server/lobby-server.js and put its address in " + AssetDatabase.GetAssetPath(settings) + ".";
+            if (setup.warnings.Count > 0) msg += "\n\nCheck:\n- " + string.Join("\n- ", setup.warnings);
+            if (setup.needsRestart)
+            {
+                if (EditorUtility.DisplayDialog("Snowman Imprection", msg +
+                        "\n\nUnity must restart once to turn on the Input System (the head and hands use it).", "Restart now", "Later"))
+                    SnowmanProjectSetup.RestartEditor();
+            }
+            else EditorUtility.DisplayDialog("Snowman Imprection", msg, "OK");
         }
 
         // ------------------------------------------------------------------ pieces
@@ -282,7 +348,58 @@ namespace SnowmanImprection.EditorTools
             return s;
         }
 
+        /// The lobby computer model (Lobby Computer sample) on the map's computer desk, running Snowman OS.
+        /// Falls back to the old primitive keyboard if the sample isn't there.
         static void BuildComputer(Transform marker, Vector3 spawnPos)
+        {
+            var path = Find("LobbyComputer", "Model");
+            var asset = path != null ? AssetDatabase.LoadAssetAtPath<GameObject>(path) : null;
+            if (!asset) { BuildPlaceholderComputer(marker, spawnPos); return; }
+
+            // facing = horizontal direction from the screen towards the player
+            Vector3 facing, screenTarget; float deskTop;
+            if (marker)
+            {
+                facing = ScreenNormal(marker) ?? Vector3.ProjectOnPlane(spawnPos - marker.position, Vector3.up).normalized;
+                // The map's Lobby_Computer marker sits on its monitor, 1.15 m above the desk top and
+                // 2.4 m behind the desk's front edge. Our screen goes 0.75 m in front of it, which puts
+                // the keyboard 0.1 m from the desk edge and hides the map's own monitor and keyboard.
+                screenTarget = marker.position + facing * 0.75f;
+                deskTop = marker.position.y - 1.15f;
+            }
+            else
+            {
+                facing = Vector3.back;
+                screenTarget = spawnPos + new Vector3(0, 0, 3.5f);
+                deskTop = spawnPos.y + 1.25f;
+            }
+            facing.y = 0; facing.Normalize();
+
+            var go = (GameObject)PrefabUtility.InstantiatePrefab(asset);
+            go.name = "Lobby Computer";
+            var root = go.transform;
+            root.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
+            var screen = FindDeep(root, "Screen")?.GetComponent<Renderer>();
+            var kbCase = FindDeep(root, "Keyboard_Case")?.GetComponent<Renderer>();
+            if (!screen || !kbCase) { Debug.LogWarning("[Snowman] LobbyComputer model is missing Screen or Keyboard_Case."); Object.DestroyImmediate(go); BuildPlaceholderComputer(marker, spawnPos); return; }
+
+            // turn the model so its keyboard side faces the player, then slide it into place
+            Vector3 modelFacing = Vector3.ProjectOnPlane(kbCase.bounds.center - screen.bounds.center, Vector3.up).normalized;
+            var rot = Quaternion.LookRotation(facing, Vector3.up) * Quaternion.Inverse(Quaternion.LookRotation(modelFacing, Vector3.up));
+            Vector3 screenOffset = rot * screen.bounds.center; // model origin = desk top
+            root.SetPositionAndRotation(new Vector3(screenTarget.x - screenOffset.x, deskTop, screenTarget.z - screenOffset.z), rot);
+
+            var os = go.AddComponent<SnowmanOS>();
+            os.screen = screen;
+            var fontPath = Find("DejaVuSansMono-Bold", "Font");
+            if (fontPath != null) os.font = AssetDatabase.LoadAssetAtPath<Font>(fontPath);
+            const string matPath = OutDir + "/Materials/SnowmanOS_Unlit.mat";
+            var mat = AssetDatabase.LoadAssetAtPath<Material>(matPath);
+            if (!mat) { Directory.CreateDirectory(OutDir + "/Materials"); mat = SnowmanOS.UnlitMaterial(); AssetDatabase.CreateAsset(mat, matPath); }
+            os.uiMaterial = mat; // keeps the unlit shader in builds
+        }
+
+        static void BuildPlaceholderComputer(Transform marker, Vector3 spawnPos)
         {
             Vector3 pos; Vector3 facing; // facing = direction the screen faces (towards the player)
             if (marker)
@@ -319,6 +436,7 @@ namespace SnowmanImprection.EditorTools
             kb.SetParent(root, false);
             kb.localPosition = new Vector3(0, -1.0f, -1.45f);
             kb.localRotation = Quaternion.Euler(-20f, 0, 0);
+            kb.localScale = Vector3.one * 1.8f; // keys sized for the big snowman
             var comp = kb.gameObject.AddComponent<LobbyComputer>();
             comp.screen = text;
             comp.Build();
@@ -341,14 +459,51 @@ namespace SnowmanImprection.EditorTools
             return null;
         }
 
-        static void PlaceMonster(Transform parent, string assetPath, Transform at)
+        static GameObject PlaceMonster(Transform parent, string assetPath, Transform at)
         {
-            if (assetPath == null) return;
+            if (assetPath == null) return null;
             var asset = AssetDatabase.LoadAssetAtPath<GameObject>(assetPath);
-            if (!asset) return;
+            if (!asset) return null;
             var go = (GameObject)PrefabUtility.InstantiatePrefab(asset, parent);
             if (at) go.transform.SetPositionAndRotation(at.position, Quaternion.Euler(0, at.eulerAngles.y, 0));
             else go.transform.position = new Vector3(parent.childCount * 6f, 0, 20f);
+            return go;
+        }
+
+        /// Slushcrawler: attacks with its Attack clip when you're in reach (50 damage when the slam lands),
+        /// and kills you with a black-background jumpscare. Edit the numbers on SlushcrawlerAttack.
+        static void AddSlushcrawler(GameObject monster)
+        {
+            if (!monster) return;
+            var dd = monster.AddComponent<DamageDealer>();
+            dd.damagePerHit = 50f;
+            dd.sourceName = "Slushcrawler";
+            var atk = monster.AddComponent<SnowmanImprection.Monsters.SlushcrawlerAttack>();
+            atk.damage = 50f;
+            atk.dealer = dd;
+            var js = monster.AddComponent<SnowmanImprection.Monsters.SlushcrawlerJumpscare>();
+            js.scareModel = AssetDatabase.LoadAssetAtPath<GameObject>(AssetDatabase.GetAssetPath(PrefabUtility.GetCorrespondingObjectFromSource(monster)));
+            var anim = monster.GetComponentInChildren<Animation>();
+            if (anim && anim.GetClip("Idle")) { anim.clip = anim.GetClip("Idle"); anim.playAutomatically = true; }
+        }
+
+        /// A trigger box around the monster's body + a DamageDealer, so touching it hurts (edit the numbers on it).
+        static void AddHitbox(GameObject monster, float damage)
+        {
+            if (!monster) return;
+            var rends = monster.GetComponentsInChildren<Renderer>();
+            if (rends.Length == 0) return;
+            var b = rends[0].bounds;
+            foreach (var r in rends) b.Encapsulate(r.bounds);
+            var box = monster.AddComponent<BoxCollider>();
+            box.isTrigger = true;
+            var t = monster.transform;
+            box.center = t.InverseTransformPoint(b.center);
+            var s = t.lossyScale;
+            box.size = new Vector3(b.size.x / Mathf.Max(0.0001f, Mathf.Abs(s.x)), b.size.y / Mathf.Max(0.0001f, Mathf.Abs(s.y)),
+                b.size.z / Mathf.Max(0.0001f, Mathf.Abs(s.z))) * 0.8f; // a bit inside the outline, so grazing doesn't count
+            var dd = monster.AddComponent<DamageDealer>();
+            dd.damagePerHit = damage;
         }
 
         static Material Unlit(Color c)
@@ -380,24 +535,101 @@ namespace SnowmanImprection.EditorTools
             AssetDatabase.SaveAssets();
         }
 
-        static int EnsureLayer(string name)
+        static void SetLayer(GameObject go, int layer)
         {
-            int existing = LayerMask.NameToLayer(name);
-            if (existing >= 0) return existing;
-            var tm = new SerializedObject(AssetDatabase.LoadAllAssetsAtPath("ProjectSettings/TagManager.asset")[0]);
-            var layers = tm.FindProperty("layers");
-            for (int i = 8; i < layers.arraySize; i++)
+            if (layer <= 0) return;
+            foreach (var t in go.GetComponentsInChildren<Transform>(true)) t.gameObject.layer = layer;
+        }
+
+        /// Arm locomotion needs a collider on every map surface.
+        static void EnsureMapColliders(string mapPath)
+        {
+            var mi = AssetImporter.GetAtPath(mapPath) as ModelImporter;
+            if (!mi || mi.addCollider) return;
+            mi.addCollider = true;
+            mi.SaveAndReimport();
+            Debug.Log("[Snowman] Turned on Generate Colliders for the map so every surface is climbable.");
+        }
+
+        /// No light baking: everything is realtime so Play works straight away (bake later for Quest
+        /// performance, see the map README). Stops Unity auto-baking a big map in the background.
+        static void UseRealtimeLighting()
+        {
+            const string path = OutDir + "/SnowmanLighting.lighting";
+            var ls = AssetDatabase.LoadAssetAtPath<LightingSettings>(path);
+            if (!ls)
             {
-                var p = layers.GetArrayElementAtIndex(i);
-                if (string.IsNullOrEmpty(p.stringValue))
-                {
-                    p.stringValue = name;
-                    tm.ApplyModifiedPropertiesWithoutUndo();
-                    return i;
-                }
+                ls = new LightingSettings { name = "SnowmanLighting", bakedGI = false, realtimeGI = false };
+                AssetDatabase.CreateAsset(ls, path);
             }
-            Debug.LogWarning("[Snowman] No free layer for \"Player\"; using Default.");
-            return 0;
+            Lightmapping.lightingSettings = ls;
+        }
+
+        // Map materials from the README: glass see-through, glowing things glow.
+        static readonly (string prefix, float strength, bool useTexture)[] Glow =
+        {
+            ("M_LampGlow", 1.5f, false), ("M_Fire", 1.5f, false), ("M_ComputerScreen", 1f, true),
+            ("M_Crystal", 1f, true), ("M_Icon_Crystal", 0.6f, true), ("M_LordImprecator", 0.3f, true),
+        };
+
+        static void FixMapMaterials(GameObject map, string mapPath)
+        {
+            var done = new HashSet<Material>();
+            foreach (var r in map.GetComponentsInChildren<Renderer>(true))
+                foreach (var m in r.sharedMaterials)
+                {
+                    if (!m || !done.Add(m)) continue;
+                    var path = AssetDatabase.GetAssetPath(m);
+                    if (path == mapPath || !path.EndsWith(".mat")) continue; // embedded in the FBX: read-only
+                    bool changed = false;
+                    if (m.name.StartsWith("M_Glass")) changed = MakeTransparent(m, 0.25f);
+                    else
+                        foreach (var g in Glow)
+                            if (m.name.StartsWith(g.prefix)) { changed = MakeGlow(m, g.strength, g.useTexture); break; }
+                    if (changed) EditorUtility.SetDirty(m);
+                }
+        }
+
+        static bool MakeGlow(Material m, float strength, bool useTexture)
+        {
+            if (!m.HasProperty("_EmissionColor") || m.IsKeywordEnabled("_EMISSION")) return false;
+            Color baseCol = m.HasProperty("_BaseColor") ? m.GetColor("_BaseColor") : m.HasProperty("_Color") ? m.GetColor("_Color") : Color.white;
+            Texture tex = m.HasProperty("_BaseMap") ? m.GetTexture("_BaseMap") : m.HasProperty("_MainTex") ? m.GetTexture("_MainTex") : null;
+            if (useTexture && tex && m.HasProperty("_EmissionMap"))
+            {
+                m.SetTexture("_EmissionMap", tex);
+                m.SetColor("_EmissionColor", Color.white * strength);
+            }
+            else m.SetColor("_EmissionColor", baseCol * strength);
+            m.EnableKeyword("_EMISSION");
+            m.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeEmissive;
+            return true;
+        }
+
+        static bool MakeTransparent(Material m, float alpha)
+        {
+            if (m.renderQueue >= 3000) return false;
+            if (m.HasProperty("_Surface")) // URP Lit
+            {
+                m.SetFloat("_Surface", 1); m.SetFloat("_Blend", 0);
+                m.SetOverrideTag("RenderType", "Transparent");
+                m.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+                m.SetInt("_SrcBlend", (int)UnityEngine.Rendering.BlendMode.SrcAlpha);
+            }
+            else if (m.HasProperty("_Mode")) // Built-in Standard: Transparent mode
+            {
+                m.SetFloat("_Mode", 3);
+                m.SetOverrideTag("RenderType", "Transparent");
+                m.DisableKeyword("_ALPHATEST_ON"); m.DisableKeyword("_ALPHABLEND_ON"); m.EnableKeyword("_ALPHAPREMULTIPLY_ON");
+                m.SetInt("_SrcBlend", (int)UnityEngine.Rendering.BlendMode.One);
+            }
+            else return false;
+            m.SetInt("_DstBlend", (int)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+            m.SetInt("_ZWrite", 0);
+            m.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Transparent;
+            foreach (var prop in new[] { "_BaseColor", "_Color" })
+                if (m.HasProperty(prop)) { var c = m.GetColor(prop); c.a = alpha; m.SetColor(prop, c); }
+            return true;
         }
 
         static Transform FindDeep(Transform t, string n)

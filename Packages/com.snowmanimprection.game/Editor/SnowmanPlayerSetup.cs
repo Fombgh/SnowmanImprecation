@@ -110,6 +110,7 @@ namespace SnowmanImprection.EditorTools
 
             var root = new GameObject("RemoteSnowman");
             var np = root.AddComponent<NetPlayer>();
+            root.AddComponent<SnowmanImprection.Combat.PlayerStats>(); // shows their health; hits on them go to their headset
             Transform Child(string n) { var t = new GameObject(n).transform; t.SetParent(root.transform, false); return t; }
             np.body = Child("Body");
             np.head = Child("Head");

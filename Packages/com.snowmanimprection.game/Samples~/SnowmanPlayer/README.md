@@ -1,6 +1,6 @@
 # Snowman Player
 
-`SnowmanPlayer.fbx`: the snowman (about 0.96 m tall) with red mitten hands and stick arms, one armature.
+`SnowmanPlayer.fbx`: the snowman (about 1 m tall at size 1 (PlayerSize makes it 1.8x in game)) with red mitten hands, a striped scarf and stick arms, one armature.
 
 Bones the scripts use (found by name): `Body`, `Head` (+ `EyeCenter`, `NoseTip` helpers),
 `Hand_L/R` (origin = controller grip point), `Fingers_L/R` and `Thumb_L/R` (the parts that curl),

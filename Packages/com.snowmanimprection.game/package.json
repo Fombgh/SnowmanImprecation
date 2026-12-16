@@ -1,6 +1,6 @@
 {
   "name": "com.snowmanimprection.game",
-  "version": "0.8.0",
+  "version": "0.12.0",
   "displayName": "Snowman Imprection",
   "description": "VR horror game for Quest 2, 3, 3S and Steam Frame: snowman player with mitten hands, gorilla-style arm locomotion, headset-shared multiplayer with proximity voice, the Snowman map and the ShardBorn, Singularity and Slushcrawler monsters.",
   "unity": "2022.3",
@@ -13,7 +13,9 @@
   ],
   "dependencies": {
     "com.unity.cloud.gltfast": "6.0.1",
-    "com.unity.inputsystem": "1.7.0"
+    "com.unity.inputsystem": "1.7.0",
+    "com.unity.xr.management": "4.4.0",
+    "com.unity.xr.openxr": "1.15.1"
   },
   "samples": [
     {
@@ -37,8 +39,13 @@
       "path": "Samples~/Singularity"
     },
     {
+      "displayName": "Lobby Computer",
+      "description": "Wooden lobby computer with mitten-sized keys and the Snowman OS screen (FBX, textures, font). Build Game Scene puts it on the lobby desk.",
+      "path": "Samples~/LobbyComputer"
+    },
+    {
       "displayName": "Slushcrawler",
-      "description": "Slushcrawler: a melted zombie snowman that crawls, missing its left arm and swinging the severed arm in its right hand (PC VR and Quest glTF with Idle, Crawl, Attack, Death and Rise), plus the infection cutscene where it kills a player who turns into a new Slushcrawler.",
+      "description": "Slushcrawler: a melted zombie snowman that crawls, missing its left arm and swinging the severed arm in its right hand (PC VR and Quest glTF with Idle, Crawl, Attack, Death, Rise and Jumpscare), plus the infection cutscene where it kills a player who turns into a new Slushcrawler.",
       "path": "Samples~/Slushcrawler"
     }
   ]

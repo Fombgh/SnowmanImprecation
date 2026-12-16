@@ -15,6 +15,6 @@ Outputs `Slushcrawler.blend`, `Slushcrawler_PCVR.glb` (about 21k triangles), `Sl
 Everything is modelled at the player model's own size and exported with a 1.8 root scale (GAME_SCALE), to match PlayerSize in game. One skinned mesh with 11 bones:
 Root, Body, Tail, Head, EyeCenter (no deform), Stump_L, UpperArm_R, ForeArm_R, Hand_R, SeveredArm, SeveredHand.
 
-Clips (30 fps): Idle 2.4 s loop, Crawl 1 s loop (move the object at 0.83 m/s in game), Attack 1.4 s (slam lands at 0.57 s), Death 2 s, Rise 3.5 s (rises and rips off its own left arm).
+Clips (30 fps): Idle 2.4 s loop, Crawl 1 s loop (move the object at 0.83 m/s in game), Attack 1.4 s (slam lands at 0.57 s), Death 2 s, Rise 3.5 s (rises and rips off its own left arm), Jumpscare 1.4 s (rears up into the camera, arm raised).
 Infection cutscene: KillPlayer 3.2 s (hook, drag down, three bites) then PlayerTurns 6 s (twitch, melt, sink; a new Slushcrawler named Newborn rises with its left arm on, then rips it off and holds it by the broken end). Use Runtime/Monsters/SlushcrawlerInfection.cs to play them in order.
 The arm in every clip is solved with IK and baked to plain keys, so no constraints are needed in Unity.
