@@ -327,17 +327,45 @@ for i in range(SEG):
         bm.faces.new((grid[i][j], grid[(i + 1) % SEG][j], grid[(i + 1) % SEG][(j + 1) % RING], grid[i][(j + 1) % RING]))
 # stripes: faces by angle band
 tail_top = NECK + Vector((0.055, -(NECK_R + 0.02), -0.01))
-tail = bmesh.ops.create_cube(bm, size=1.0)["verts"]
-for v in tail:
-    x, y, z = v.co
-    # 0.06 wide, 0.012 thick, 0.17 long, hanging and slightly curving out over the belly
-    t = (0.5 - z)                       # 0 top .. 1 bottom
-    v.co = tail_top + Vector((x * 0.065, y * 0.016 - t * 0.05, -t * 0.17))
-    v.co.y -= math.sin(t * math.pi * 0.5) * 0.03
+# tail: a strip that lies on the belly, wrapped onto the body sphere (never inside it)
+TW, TL, TT = 0.065, 0.17, 0.014
+top_dir = (tail_top - BODY_C).normalized()
+side_dir = Vector((1, 0, 0))
+down_dir = side_dir.cross(top_dir).normalized()            # along the surface, downward
+if down_dir.z > 0: down_dir = -down_dir
+base_r = BODY_R + BODY_R * 0.035 + 0.008
+NU, NV = 3, 8
+grid = {}
+for j in range(NV + 1):
+    ang = (TL * j / NV) / base_r                            # walk down the sphere
+    d = (top_dir * math.cos(ang) + down_dir * math.sin(ang)).normalized()
+    sd = side_dir - d * side_dir.dot(d); sd.normalize()
+    for i in range(NU + 1):
+        for k, rr in enumerate((base_r, base_r + TT)):
+            u = (i / NU - 0.5) * TW
+            grid[i, j, k] = bm.verts.new(BODY_C + d * rr + sd * u)
+def quad(a, b, c, d_): bm.faces.new((a, b, c, d_))
+for j in range(NV):
+    for i in range(NU):
+        quad(grid[i, j, 1], grid[i, j + 1, 1], grid[i + 1, j + 1, 1], grid[i + 1, j, 1])   # front
+        quad(grid[i, j, 0], grid[i + 1, j, 0], grid[i + 1, j + 1, 0], grid[i, j + 1, 0])   # back
+    quad(grid[0, j, 0], grid[0, j + 1, 0], grid[0, j + 1, 1], grid[0, j, 1])
+    quad(grid[NU, j, 1], grid[NU, j + 1, 1], grid[NU, j + 1, 0], grid[NU, j, 0])
+for i in range(NU):
+    quad(grid[i, NV, 0], grid[i + 1, NV, 0], grid[i + 1, NV, 1], grid[i, NV, 1])
 for f in bm.faces:
     c = f.calc_center_median()
-    band = int(((c - NECK).z + 1.0) * 60) % 2 if c.z < NECK.z - 0.03 else int((math.atan2((c - NECK).y, (c - NECK).x) + math.pi) / (2 * math.pi) * 12) % 2
+    band = int(((c - NECK).z + 1.0) / 0.045) % 2 if c.z < NECK.z - 0.03 else int((math.atan2((c - NECK).y, (c - NECK).x) + math.pi) / (2 * math.pi) * 12) % 2
     f.material_index = band
+# keep every scarf vertex outside the (lumpy) head and body snow, so nothing clips through
+def push_out(verts, center, r, margin):
+    for v in verts:
+        d = v.co - center
+        if d.length < r + margin:
+            v.co = center + d.normalized() * (r + margin)
+for _ in range(2):
+    push_out(bm.verts, BODY_C, BODY_R, BODY_R * 0.035 + 0.008)
+    push_out(bm.verts, HEAD_C, 1.0 * S, 1.0 * S * 0.025 + 0.008)
 add_obj("Scarf", bm, [M_SCARF, M_SCARF2], "Body")
 
 # hat band

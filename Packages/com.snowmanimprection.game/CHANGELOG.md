@@ -5,7 +5,7 @@
   red hat band, rounder mittens with a closer thumb. Re-import the Snowman Player sample (and run
   Build Game Scene again, or re-create the remote prefab) to get it.
 - Snowman textures: packed snow (with a normal map), knitted mittens, cuffs and scarf (knit normal map), bark arms,
-  felt hat, coal and carrot. They live in the sample's Textures folder; normal maps are set up automatically.
+  felt hat, coal and carrot. The scarf sits on top of the snow (no clipping). They live in the sample's Textures folder; normal maps are set up automatically.
 - `PlayerSize` (on the Player, default 1.8): you, your hands and every snowman are 1.8x bigger, so the map no longer
   dwarfs you. Arm reach and jump speeds scale with it. Change **Size** on the Player to tune it.
 - Build Game Scene adds PlayerSize and makes the lobby keyboard bigger to match. Run it again to get this.
