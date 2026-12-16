@@ -31,6 +31,17 @@ namespace SnowmanImprection.Player
                 loco.minJumpSpeed *= size;
                 loco.maxJumpSpeed *= size;
             }
+            var gorilla = GetComponent<GorillaLocomotion.Player>();
+            if (gorilla)
+            {
+                // Another Axiom's numbers are in metres for a real-size player; colliders scale with the transform.
+                gorilla.maxArmLength *= size;
+                gorilla.unStickDistance *= size;
+                gorilla.minimumRaycastDistance *= size;
+                gorilla.velocityLimit *= size;
+                gorilla.maxJumpSpeed *= size;
+                gorilla.InitializeValues();
+            }
         }
 
         void OnValidate()

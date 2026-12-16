@@ -54,9 +54,15 @@ namespace SnowmanImprection.Locomotion
         public bool hapticsOnTouch = true;
         [Range(0f, 1f)] public float hapticStrength = 0.3f;
 
-        public bool LeftTouching => left.touching;
-        public bool RightTouching => right.touching;
-        public bool AnyTouching => left.touching || right.touching;
+        public bool LeftTouching => gorilla ? gorilla.IsHandTouching(true) : left.touching;
+        public bool RightTouching => gorilla ? gorilla.IsHandTouching(false) : right.touching;
+        public bool AnyTouching => LeftTouching || RightTouching;
+
+        /// When a GorillaLocomotion.Player (Another Axiom's Gorilla Tag movement) is on this object, it does
+        /// the moving and this script only keeps the rig, hand rotations, haptics and events.
+        public GorillaLocomotion.Player Gorilla => gorilla;
+        GorillaLocomotion.Player gorilla;
+        bool gorillaLeftWas, gorillaRightWas;
         /// <summary>Called with true for the left hand, false for the right, when a hand first touches.</summary>
         public event System.Action<bool, RaycastHit> HandTouched;
 
@@ -79,6 +85,14 @@ namespace SnowmanImprection.Locomotion
         void Awake()
         {
             body = GetComponent<Rigidbody>();
+            gorilla = GetComponent<GorillaLocomotion.Player>();
+            if (gorilla)
+            {
+                body.freezeRotation = true;
+                body.useGravity = true;
+                history = new Vector3[Mathf.Max(2, velocityHistory)];
+                return; // Gorilla Locomotion uses its own head/body colliders
+            }
             body.freezeRotation = true;
             body.interpolation = RigidbodyInterpolation.Interpolate;
             body.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
@@ -96,8 +110,32 @@ namespace SnowmanImprection.Locomotion
             if (rightController) right.pos = rightController.position;
         }
 
+        void OnEnable() { if (gorilla) gorilla.enabled = true; }
+        void OnDisable() { if (gorilla) gorilla.enabled = false; }
+
+        void Update()
+        {
+            if (!gorilla) return;
+            bool l = gorilla.IsHandTouching(true), r = gorilla.IsHandTouching(false);
+            if (l && !gorillaLeftWas) GorillaTouched(true);
+            if (r && !gorillaRightWas) GorillaTouched(false);
+            gorillaLeftWas = l; gorillaRightWas = r;
+        }
+
+        void GorillaTouched(bool isLeft)
+        {
+            var hand = isLeft ? leftHandVisual : rightHandVisual;
+            var hit = default(RaycastHit);
+            if (hand && head) Physics.Raycast(head.position, hand.position - head.position, out hit, (hand.position - head.position).magnitude + 0.2f, climbableLayers, QueryTriggerInteraction.Ignore);
+            HandTouched?.Invoke(isLeft, hit);
+            if (!hapticsOnTouch) return;
+            var device = UnityEngine.XR.InputDevices.GetDeviceAtXRNode(isLeft ? UnityEngine.XR.XRNode.LeftHand : UnityEngine.XR.XRNode.RightHand);
+            if (device.isValid) device.SendHapticImpulse(0, hapticStrength, 0.05f);
+        }
+
         void FixedUpdate()
         {
+            if (gorilla) return;
             if (!head || !leftController || !rightController) return;
             float dt = Time.fixedDeltaTime;
 
@@ -142,6 +180,13 @@ namespace SnowmanImprection.Locomotion
 
         void LateUpdate()
         {
+            if (gorilla)
+            {
+                // Gorilla Locomotion places the hands (it stops them at surfaces); add the controllers' rotation.
+                if (leftHandVisual && leftController) leftHandVisual.rotation = leftController.rotation;
+                if (rightHandVisual && rightController) rightHandVisual.rotation = rightController.rotation;
+                return;
+            }
             // Visual hands sit where the hands really are. While free they follow the controller
             // every frame so they don't lag at 72-120 Hz.
             if (leftHandVisual && leftController)
@@ -211,6 +256,12 @@ namespace SnowmanImprection.Locomotion
             if (rightController) right.pos = rightController.position;
             if (history != null) for (int i = 0; i < history.Length; i++) history[i] = Vector3.zero;
             wasTouching = false;
+            if (gorilla)
+            {
+                if (leftHandVisual && leftController) leftHandVisual.position = leftController.position;
+                if (rightHandVisual && rightController) rightHandVisual.position = rightController.position;
+                gorilla.InitializeValues(); // forget the old hand and head positions
+            }
         }
 
         void SetVelocity(Vector3 v)

@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.13.2 - 2026-12-16
+- **Movement is now Another Axiom's Gorilla Locomotion** (the Gorilla Tag movement, MIT licence, in
+  Runtime/Locomotion/GorillaLocomotion with its licence). Build Game Scene puts it on the Player with Another
+  Axiom's own settings; PlayerSize scales them for the 1.8x snowman. ArmLocomotion now just hands it the rig
+  and keeps the mitten rotation, haptics, respawn teleport and the desktop test controls working.
+- Lobby computer fix: it now sits on the lobby desk the right way up. The map has both a desk mesh and a marker
+  called "Lobby_Computer", and the desk mesh was picked (its origin is outside the lobby). The computer model
+  also lost Unity's import rotation, which tipped the keyboard over.
+
 ## 0.13.1 - 2026-12-16
 - Build Game Scene now always uses this version's map, snowman and monster samples. Before, if an older copy of a
   sample was already in Assets/Samples it skipped the new one, so updates didn't reach the scene (old snowman,

@@ -161,7 +161,7 @@ namespace SnowmanImprection.EditorTools
             Transform spawn = map ? FindDeep(map, "PlayerSpawn") : null;
             Vector3 spawnPos = spawn ? spawn.position : new Vector3(0, 1, 0);
             Quaternion spawnYaw = Quaternion.identity;
-            var compMarker = map ? FindDeep(map, "Lobby_Computer") : null;
+            var compMarker = map ? FindComputerMarker(map) : null;
             if (compMarker)
             {
                 var d = Vector3.ProjectOnPlane(compMarker.position - spawnPos, Vector3.up);
@@ -222,6 +222,10 @@ namespace SnowmanImprection.EditorTools
                 kp.isLeftHand = isLeft;
                 t.GetComponent<SphereCollider>().isTrigger = true;
             }
+
+            // ---- Another Axiom's Gorilla Locomotion (Gorilla Tag movement) does the moving
+            loco.climbableLayers = ~((1 << playerLayer) | (1 << 2)); // not yourself, not Ignore Raycast
+            AddGorillaLocomotion(player, loco, camGo.transform, playerLayer);
 
             var localNet = player.AddComponent<NetPlayer>();
             localNet.body = player.transform;
@@ -378,7 +382,10 @@ namespace SnowmanImprection.EditorTools
             var go = (GameObject)PrefabUtility.InstantiatePrefab(asset);
             go.name = "Lobby Computer";
             var root = go.transform;
-            root.SetPositionAndRotation(Vector3.zero, Quaternion.identity);
+            // Keep the FBX's own root rotation (Unity's axis conversion from Blender). Overwriting it
+            // tipped the keyboard over and threw the computer off the desk.
+            var importRot = root.localRotation;
+            root.SetPositionAndRotation(Vector3.zero, importRot);
             var screen = FindDeep(root, "Screen")?.GetComponent<Renderer>();
             var kbCase = FindDeep(root, "Keyboard_Case")?.GetComponent<Renderer>();
             if (!screen || !kbCase) { Debug.LogWarning("[Snowman] LobbyComputer model is missing Screen or Keyboard_Case."); Object.DestroyImmediate(go); BuildPlaceholderComputer(marker, spawnPos); return; }
@@ -387,7 +394,7 @@ namespace SnowmanImprection.EditorTools
             Vector3 modelFacing = Vector3.ProjectOnPlane(kbCase.bounds.center - screen.bounds.center, Vector3.up).normalized;
             var rot = Quaternion.LookRotation(facing, Vector3.up) * Quaternion.Inverse(Quaternion.LookRotation(modelFacing, Vector3.up));
             Vector3 screenOffset = rot * screen.bounds.center; // model origin = desk top
-            root.SetPositionAndRotation(new Vector3(screenTarget.x - screenOffset.x, deskTop, screenTarget.z - screenOffset.z), rot);
+            root.SetPositionAndRotation(new Vector3(screenTarget.x - screenOffset.x, deskTop, screenTarget.z - screenOffset.z), rot * importRot);
 
             var os = go.AddComponent<SnowmanOS>();
             os.screen = screen;
@@ -440,6 +447,25 @@ namespace SnowmanImprection.EditorTools
             var comp = kb.gameObject.AddComponent<LobbyComputer>();
             comp.screen = text;
             comp.Build();
+        }
+
+        /// Where the map's lobby computer is. The FBX has BOTH a desk mesh called "Lobby_Computer" (its
+        /// origin is the map origin, outside the lobby) and the marker empty ("Lobby_Computer" or
+        /// "Lobby_Computer.001"), so take the one without a mesh, else the computer screen's centre.
+        static Transform FindComputerMarker(Transform map)
+        {
+            foreach (var t in map.GetComponentsInChildren<Transform>(true))
+                if (t.name.StartsWith("Lobby_Computer") && !t.name.Contains("Screen") && !t.GetComponent<MeshFilter>() && t.childCount == 0)
+                    return t;
+            foreach (var r in map.GetComponentsInChildren<Renderer>(true))
+                if (r.name.Contains("Lobby_ComputerScreen"))
+                {
+                    var m = new GameObject("Lobby_Computer_Marker").transform;
+                    m.SetParent(map, false);
+                    m.position = r.bounds.center;
+                    return m;
+                }
+            return null;
         }
 
         /// Which way the map's computer screen faces, from the screen mesh's normals.
@@ -533,6 +559,41 @@ namespace SnowmanImprection.EditorTools
                     AssetDatabase.CreateAsset(m, path);
                 }
             AssetDatabase.SaveAssets();
+        }
+
+        /// GorillaLocomotion.Player with Another Axiom's own default numbers (from their Gorilla Rig prefab).
+        /// PlayerSize scales the distances and speeds at runtime.
+        static void AddGorillaLocomotion(GameObject player, ArmLocomotion loco, Transform head, int playerLayer)
+        {
+            var headCol = head.gameObject.AddComponent<SphereCollider>();
+            headCol.radius = 0.15f;
+            var bodyGo = new GameObject("Body Collider");
+            bodyGo.layer = playerLayer;
+            bodyGo.transform.SetParent(head, false);
+            var bodyCol = bodyGo.AddComponent<CapsuleCollider>();
+            bodyCol.radius = 0.15f; bodyCol.height = 0.5f; bodyCol.center = new Vector3(0, -0.4f, 0);
+
+            var rb = player.GetComponent<Rigidbody>();
+            rb.useGravity = true;
+            rb.constraints = RigidbodyConstraints.FreezeRotation;
+
+            var g = player.AddComponent<GorillaLocomotion.Player>();
+            g.headCollider = headCol;
+            g.bodyCollider = bodyCol;
+            g.leftHandTransform = loco.leftController;
+            g.rightHandTransform = loco.rightController;
+            g.leftHandFollower = loco.leftHandVisual;   // the mittens stop at walls and floors
+            g.rightHandFollower = loco.rightHandVisual;
+            g.locomotionEnabledLayers = loco.climbableLayers;
+            g.velocityHistorySize = 8;
+            g.maxArmLength = 1.5f;
+            g.unStickDistance = 1f;
+            g.velocityLimit = 0.4f;
+            g.maxJumpSpeed = 6.5f;
+            g.jumpMultiplier = 1.1f;
+            g.minimumRaycastDistance = 0.05f;
+            g.defaultSlideFactor = 0.03f;
+            g.defaultPrecision = 0.995f;
         }
 
         static void SetLayer(GameObject go, int layer)
