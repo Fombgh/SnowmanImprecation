@@ -7,7 +7,7 @@
 - Lobby computer (`LobbyComputer`, `ComputerKey`, `KeyPresser`): poke keys with your mittens to type a room code,
   JOIN, QUICK join, LEAVE, MIC on/off and mic/voice volume. Quick-joins a public room on start by default.
 - `XRFloorOrigin`: asks the headset for floor-level tracking.
-- Map lights are scaled on import so the brightest is 20 (they came in at up to 25,000). Right-click the map FBX > Reimport to apply it to an already imported map; Build Game Scene also fixes them in the scene.
+- Snowman Map v5 re-exported with lights at 1.5 to 20. Map lights are also scaled on import so the brightest is 20 (they came in at up to 25,000). Right-click the map FBX > Reimport to apply it to an already imported map; Build Game Scene also fixes them in the scene.
 
 ## 0.4.0 - 2026-12-16
 - Snowman player model with mitten hands and stick arms (sample "Snowman Player").

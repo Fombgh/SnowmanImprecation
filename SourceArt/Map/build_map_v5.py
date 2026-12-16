@@ -740,7 +740,8 @@ for name, loc, kind, size, rot in EMPTIES:
     e = bpy.data.objects.new(name, None); e.empty_display_type = kind; e.empty_display_size = size
     e.location = loc; e.rotation_euler = rot; mk.objects.link(e)
 for name, loc, col, en, rad in LIGHTS:
-    ld = bpy.data.lights.new(name, "POINT"); ld.color = col; ld.energy = en; ld.shadow_soft_size = 0.5
+    ld = bpy.data.lights.new(name, "POINT"); ld.color = col; ld.energy = round(min(20.0, max(1.5, en / 1500.0)), 2);  # Unity intensity = Blender energy (FBX x100, Unity /100)
+    ld.shadow_soft_size = 0.5
     ld.use_custom_distance = True; ld.cutoff_distance = rad
     lo = bpy.data.objects.new(name, ld); lo.location = loc; mk.objects.link(lo)
 
