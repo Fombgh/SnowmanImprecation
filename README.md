@@ -144,3 +144,7 @@ Run the lobby server with `node Server/lobby-server.js` (Node 18+, TCP 7777 / UD
 
 Nothing here has been run on a headset yet. The runtime scripts compile against the Unity 2021.3 API (unchanged in 2022.3);
 the editor script and the samples have not been opened in Unity. Send any red Console error back to Claude.
+
+## Credits
+
+- Movement: [Gorilla Locomotion](https://github.com/Another-Axiom/GorillaLocomotion) by Another Axiom (MIT licence).
