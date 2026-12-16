@@ -5,7 +5,7 @@ Files (in the ShardBorn sample): `ShardBorn_PCVR.glb`, `ShardBorn_Quest.glb`, `S
 
 - Height: 10.5 m to the horn tips. Leave import scale at 1.
 - Animations include `Run`, `RunUnarmed`, `DrawSword`, `SheatheSword`, `Summon`. Animations play in place, so move him from script.
-- Run speed: move him at about 13.6 m/s during the run so his feet don't slide.
+- Run speed: move him at about 21.4 m/s during the run so his feet don't slide.
 - Sword follows the bone `weaponR`. Trail markers: `trailBase`, `trailTip`.
 - `DrawSword`: attach `weaponR` to his hand at 0.50 s. `SheatheSword`: attach it to `sheathSocket` at 0.82 s.
 
