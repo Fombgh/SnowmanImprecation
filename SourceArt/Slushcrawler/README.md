@@ -16,5 +16,5 @@ Everything is modelled at the player model's own size and exported with a 1.8 ro
 Root, Body, Tail, Head, EyeCenter (no deform), Stump_L, UpperArm_R, ForeArm_R, Hand_R, SeveredArm, SeveredHand.
 
 Clips (30 fps): Idle 2.4 s loop, Crawl 1 s loop (move the object at 0.83 m/s in game), Attack 1.4 s (slam lands at 0.57 s), Death 2 s, Rise 2.5 s.
-Infection cutscene: KillPlayer 3.2 s (hook, drag down, three bites) then PlayerTurns 5 s (twitch, melt, left arm falls off, sinks, a new Slushcrawler named Newborn rises). Use Runtime/Monsters/SlushcrawlerInfection.cs to play them in order.
+Infection cutscene: KillPlayer 3.2 s (hook, drag down, three bites) then PlayerTurns 6.3 s (twitch, rips its own left arm off with its right mitten and drops it, melts, sinks, a new Slushcrawler named Newborn rises). Use Runtime/Monsters/SlushcrawlerInfection.cs to play them in order.
 The arm in every clip is solved with IK and baked to plain keys, so no constraints are needed in Unity.

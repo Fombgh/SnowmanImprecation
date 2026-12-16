@@ -22,7 +22,7 @@ light("Key", (-1.6, -2.2, 2.2), 130, 1.5, (1, 0.95, 0.9)); light("Rim", (1.4, 1.
 light("Fill", (2.0, -1.8, 0.8), 30, 1.5, (0.7, 0.8, 1))
 cam = bpy.data.objects.new("Cam", bpy.data.cameras.new("Cam")); sc.collection.objects.link(cam); sc.camera = cam
 cam.data.lens = float(os.environ.get("LENS", "35"))
-loc = Vector(tuple(float(x) for x in os.environ.get("CAM", "-2.4,-1.9,1.3").split(","))); tgt = Vector((0, -0.75, 0.2))
+loc = Vector(tuple(float(x) for x in os.environ.get("CAM", "-2.4,-1.9,1.3").split(","))); tgt = Vector(tuple(float(x) for x in os.environ.get("TGT", "0,-0.75,0.2").split(",")))
 cam.location = loc; cam.rotation_euler = (tgt - loc).to_track_quat("-Z", "Y").to_euler()
 objs = {"Slushcrawler": "", "Victim": "_victim", "Newborn": "_newborn"}
 for clip, frames in [(c.split(":")[0], [int(v) for v in c.split(":")[1].split("/")]) for c in os.environ["CLIPS"].split(",")]:
