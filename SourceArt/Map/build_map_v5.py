@@ -436,9 +436,9 @@ tunnel_piece("x", 160.0, ex - CH, ey, F0, ef)
 box((140.0, -58.0, F0 - 14), (262.0, 58.0, F0 - 0.7), g("Mines_Bedrock", CLF), top=g("Mines_Bedrock", "M_SnowGrass"))
 # the entrance: a rock portal cut into the cliff wall, big timber frame, lanterns
 PR = g("Mines_Entrance", CLF); PT = g("Mines_Entrance", "M_Wood")
-box((MOUTH_X + 4, -14.0, F0 - 4), (158.0, -TW - WT, F0 + 34), PR)
-box((MOUTH_X + 4, TW + WT, F0 - 4), (158.0, 14.0, F0 + 34), PR)
-box((MOUTH_X + 4, -TW - WT, F0 + TH + WT), (158.0, TW + WT, F0 + 34), PR)
+box((MOUTH_X + 4, -34.0, F0 - 6), (172.0, -TW - WT, F0 + 40), PR)
+box((MOUTH_X + 4, TW + WT, F0 - 6), (172.0, 34.0, F0 + 40), PR)
+box((MOUTH_X + 4, -TW - WT, F0 + TH + WT), (160.0, TW + WT, F0 + 40), PR)
 for _ in range(10): boulder(PR, MOUTH_X + random.uniform(2, 8), random.choice([-1, 1]) * random.uniform(5, 13), F0 + random.uniform(-1, 20), random.uniform(1.5, 4))
 X_ = MOUTH_X - 0.2
 for yy in (-TW - WT - 0.6, TW + WT - 0.2):

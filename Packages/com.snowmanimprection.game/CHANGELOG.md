@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.5.1 - 2026-12-16
+- Snowman Map v5: closed the gap in the cliff wall next to the mines entrance (the rock around the entrance is now wider, deeper and taller, so it overlaps the cliff blocks on both sides). Same file names, so re-import the Snowman Map sample (or run Build Game Scene again) to get it.
+
 ## 0.5.0 - 2026-12-16
 - **Tools > Snowman Imprection > Build Game Scene**: one click makes a playable scene with the map, night lighting,
   the VR player (camera + controllers, arm locomotion, snowman with mittens), multiplayer + voice, the lobby computer
