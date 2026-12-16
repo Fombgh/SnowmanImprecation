@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.13.3 - 2026-12-16
+- Lobby computer: the keys sit on the keyboard again. The FBX was exported with Blender's "Apply Transform"
+  (bake space transform), which mangles objects under a rotated parent: the keys came out standing up and off the
+  tray. Re-exported without it (checked in Blender: every key and the screen match the .blend exactly).
+  Build Game Scene imports the new Lobby Computer sample automatically.
+
 ## 0.13.2 - 2026-12-16
 - **Movement is now Another Axiom's Gorilla Locomotion** (the Gorilla Tag movement, MIT licence, in
   Runtime/Locomotion/GorillaLocomotion with its licence). Build Game Scene puts it on the Player with Another
