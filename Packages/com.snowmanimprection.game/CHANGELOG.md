@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.8.0 - 2026-12-16
+- New monster sample **Slushcrawler** (`Samples~/Slushcrawler`): the snowman player model melted into a crawling zombie. Its left arm is torn off (splintered stick stump in a torn, icy socket) and its right mitten holds the severed left arm by the broken end, so the left mitten at the far end reaches about 1 m in front of its body.
+- `Slushcrawler_PCVR.glb` (about 20k triangles) and `Slushcrawler_Quest.glb` (about 6.4k triangles): one skinned mesh, 11 bones, clips Idle (2.4 s loop), Crawl (1 s loop, move it at 0.46 m/s), Attack (1.4 s, the slam lands at 0.57 s) and Death (2 s, ends still). Imports through glTFast like ShardBorn.
+- Source: `SourceArt/Slushcrawler` (build script, .blend, preview renders).
+
 ## 0.5.2 - 2026-12-16
 - Snowman Map v5: the four crystal pictures on the crystal-cave pedestal no longer float. Each one is now set into a stone backing plate that rests on the pedestal top, with a stone strut behind it. Re-import the Snowman Map sample (or run Build Game Scene again) to get it.
 
