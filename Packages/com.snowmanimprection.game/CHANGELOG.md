@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.18.1 - 2026-12-17
+- Snowman body tips with your head: look down and the body swings back behind you, so you don't see it below you
+  (Anthony's sketch). Looking up swings it a little forward. Only the model moves; the head and body colliders,
+  hitboxes and locomotion are unchanged. Tune with **Body Follows Look Down / Up** on SnowmanAvatar.
+
 ## 0.18.0 - 2026-12-17
 - **Shop**: a new SHOP tab on the lobby computer (above Credits) and an industrial **shop box** standing on the floor to the left of the computer desk: steel plates with rivets, hazard stripes, side vents, a pipe, a warning beacon and a green ready light (1.6 x 1.5 x 2.2 m, a bit taller than the snowman). Buy something and the box shakes, the beacon flashes and the steel shutter door slides UP: the lower panel picks up the upper one and both stop inside the housing above the opening, below the roof. The item is standing inside. Take it out and the door slides back down a few seconds later.
 - One item for now: a **pickaxe**, free. Squeeze the grip with a mitten on it to pick it up, let go to drop or throw it (`Grabbable`). Each player gets their own pickaxe (not synced over the network yet).
