@@ -3,6 +3,7 @@
 // (KeyPresser) to press it. SnowmanOS adds this to every key when the game starts.
 
 using UnityEngine;
+using SnowmanImprection.Audio;
 
 namespace SnowmanImprection.Lobby
 {
@@ -18,6 +19,7 @@ namespace SnowmanImprection.Lobby
         public float cooldown = 0.25f;
         [Tooltip("How far the key sinks when pressed, in metres.")]
         public float pressDepth = 0.04f;
+        [Range(0, 1)] public float clickVolume = 0.8f;
 
         float nextPress, pressedUntil;
         Vector3 restLocal, pressLocalOffset;
@@ -81,6 +83,9 @@ namespace SnowmanImprection.Lobby
             nextPress = Time.time + cooldown;
             pressedUntil = Time.time + 0.15f;
             if (hand) hand.Buzz();
+            // plastic click; the big keys (Enter, Backspace, options) sound a little deeper
+            float pitch = (kind == Kind.Character || kind == Kind.Up || kind == Kind.Down ? 1.05f : 0.88f) * Random.Range(0.95f, 1.05f);
+            GameSounds.PlayAt(GameSounds.Pick("Key_Click"), transform.position, clickVolume, 0.5f, 10f, pitch);
             if (os) os.OnKey(this);
         }
 

@@ -69,6 +69,9 @@ namespace SnowmanImprection.Lobby
             SetLamp(0f);
             SetReady(true);
             audioSrc = GetComponent<AudioSource>();
+            // built-in sounds unless others are assigned: machine whirring while it makes the item, then a ding + shutter
+            if (!shakeSound) shakeSound = SnowmanImprection.Audio.GameSounds.Get("Shop_Generate");
+            if (!openSound) openSound = SnowmanImprection.Audio.GameSounds.Get("Shop_DoorOpen");
         }
 
         void OnDestroy() { if (Instance == this) Instance = null; }
@@ -185,7 +188,7 @@ namespace SnowmanImprection.Lobby
         void Play(AudioClip c)
         {
             if (!c) return;
-            if (!audioSrc) { audioSrc = gameObject.AddComponent<AudioSource>(); audioSrc.spatialBlend = 1f; }
+            if (!audioSrc) audioSrc = SnowmanImprection.Audio.GameSounds.AddSource(gameObject, 1.5f, 20f);
             audioSrc.PlayOneShot(c);
         }
     }

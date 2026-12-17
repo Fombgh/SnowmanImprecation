@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.20.4 - 2026-12-17
+## 0.22.1 - 2026-12-17
 - **The pickaxe no longer goes through the floor while you hold it.** Held items used to be teleported to your mitten
   with their colliders turned into triggers. Now they are pulled to the mitten by physics with solid colliders, so they
   stop at the floor and walls (if your hand gets more than 1.2 m away it jumps back into your hand). While held they are
@@ -10,6 +10,40 @@
 - **Text no longer shows through walls and objects.** Unity's font material ignores depth; every TextMesh (Snowman OS
   screen, name tags, pedestal labels) now uses a depth-tested text shader (Resources/SnowmanImprection/DepthText.shader).
 - Run Build Game Scene again after updating so the pickaxe prefab gets its new colliders.
+## 0.22.0 - 2026-12-17
+- **The pickaxe is a weapon: 10 damage per hit.** Swing the shop's pickaxe into a monster and the prong that touches
+  it hurts it (`Runtime/Combat/PickaxeWeapon`). It has to be a real swing (prong moving 1.2 m/s or faster), and each
+  monster can be hit once every 0.35 s. The controller buzzes on a hit. The headset holding the pickaxe finds the spot
+  on the monster's skin, and the damage goes to whichever headset runs the monster, so it works in multiplayer.
+  A Slushcrawler (20 health) dies in 2 hits.
+- **Broodpincer spider: 150 health and a death.** 15 pickaxe hits kill it. The model has no Death clip, so
+  `BroodpincerDeath` makes one: it drops off the wall or ceiling, flips onto its back on the floor, and curls its
+  legs and pincers in with a few last twitches. The corpse stays 30 s. Its AI and pincers stop when it dies.
+- **Hit reactions for the zombie and the spider** (`MonsterHitReaction`, on every headset): the part you hit snaps
+  away from the blow and wobbles back, the body jolts and is shoved along the swing, and the whole rig shudders for a
+  moment. It plays on top of whatever they're doing (crawling, skittering, attacking) and is aimed: hit it from the
+  left and it recoils to the right.
+- **Wound holes where the pickaxe hits:** small bloody holes with drips running down on the spider, dark slushy
+  holes with cracks on the zombie. They stick to the body part that was hit and move with it (up to 30 per monster).
+  Drawn in code with a new lit decal shader (`Resources/SnowmanImprection/Wound.shader`), so blood isn't glowing in
+  the dark mines. Everyone in the room sees the same holes.
+- Run Build Game Scene again after updating (it adds these to the pickaxe and the monsters).
+
+## 0.21.0 - 2026-12-17
+- **Sounds.** All made from noise and oscillators by SourceArt/Sounds/make_sounds.py (no recordings, free to ship),
+  in Runtime/Resources/SnowmanImprection/Sounds. Everything is 3D and fades to silence at its range.
+  - **Slushcrawler zombie:** wet breathing + gurgling while it wanders, random moans, a screech when it starts
+    chasing you, a snarling loop while it chases and slushy drags as it crawls (paced by how fast it really moves).
+  - **Broodpincer spider:** quiet chittering when idle, clicking leg taps when it walks (fast clatter when it runs),
+    a hiss when it spots you and a mandible-clatter loop while it chases.
+  - Monsters add MonsterSounds by themselves. Every headset plays them from the synced mode and position, so
+    everyone hears the same monster. Dead monsters go quiet.
+  - **Lobby computer keys** click (big keys a bit deeper). **Shop box** whirs and rattles while it makes the item,
+    then dings and the shutter rolls up.
+  - **Hands hitting the ground:** snow crunch, rock knock or wood thud (guessed from what you touch), louder the
+    harder you hit. Other players' hand taps are heard too: the pose flags byte now carries which hands touch
+    (bits 1-2; older builds ignore them). NetPlayer adds HandTapSounds by itself.
+  - No need to rebuild the scene.
 
 ## 0.20.3 - 2026-12-17
 - **The deepest mine level (3) is more dangerous:** a second Broodpincer and 5 Slushcrawlers. Build Game Scene puts

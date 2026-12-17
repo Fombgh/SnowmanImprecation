@@ -35,6 +35,15 @@ namespace SnowmanImprection.Net
         public float interpolationDelay = 0.1f;
 
         public uint PeerId { get; private set; }
+        /// Remote: which hands are touching a surface (bit 0 left, bit 1 right), for HandTapSounds.
+        public byte RemoteHandBits { get; private set; }
+        SnowmanImprection.Player.HandTapSounds handTaps;
+
+        void Awake()
+        {
+            handTaps = GetComponent<SnowmanImprection.Player.HandTapSounds>();
+            if (!handTaps) handTaps = gameObject.AddComponent<SnowmanImprection.Player.HandTapSounds>();
+        }
         public bool IsLocal => mode == Mode.Local;
 
         struct Snap { public float t; public Vector3 bp, hp, lp, rp; public Quaternion br, hr, lr, rr; public bool hasMittens; public float lf, lt, rf, rt; public bool hasFlags; public byte flags; }
@@ -80,8 +89,10 @@ namespace SnowmanImprection.Net
             {   // 4 bytes on the end; older builds just ignore them
                 w.U8(Q(avatar.LeftFingers)); w.U8(Q(avatar.LeftThumb));
                 w.U8(Q(avatar.RightFingers)); w.U8(Q(avatar.RightThumb));
-                // 1 more byte of flags after the mittens; bit 0 = flashlight on
-                w.U8((byte)(flashlight && flashlight.On ? 1 : 0));
+                // 1 more byte of flags after the mittens; bit 0 = flashlight on, bits 1/2 = left/right hand touching
+                int flags = flashlight && flashlight.On ? 1 : 0;
+                if (handTaps) flags |= handTaps.TouchBits << 1;
+                w.U8((byte)flags);
             }
             net.SendToAll(w, false);
         }
@@ -137,6 +148,7 @@ namespace SnowmanImprection.Net
             if (avatar && b.hasMittens)
                 avatar.SetMittens(Mathf.Lerp(a.lf, b.lf, k), Mathf.Lerp(a.lt, b.lt, k), Mathf.Lerp(a.rf, b.rf, k), Mathf.Lerp(a.rt, b.rt, k));
             if (flashlight && b.hasFlags) flashlight.On = (b.flags & 1) != 0;
+            if (b.hasFlags) RemoteHandBits = (byte)((b.flags >> 1) & 3);
             if (nameTag && head) nameTag.transform.position = head.position + Vector3.up * 0.35f;
         }
 
