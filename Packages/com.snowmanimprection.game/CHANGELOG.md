@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.15.2 - 2026-12-17
+- Map v6: three spider spawn markers, `SpiderSpawn_Deep1`, `SpiderSpawn_Deep2` and `SpiderSpawn_Deep3`, one on each deep mine level and none on the upper mines. `MonsterSpawn_Mines_B_Deep2_Spider` is gone.
+- Build Game Scene places a Broodpincer at every `SpiderSpawn_` marker (3 spiders). If an older map has none, it falls back to one spider at `MonsterSpawn_Forest_2`.
+
 ## 0.15.0 - 2026-12-17
 - **Head flashlight.** Press B on Quest (right controller) or Y on Steam Frame (right controller, needs Valve's Steam
   Frame Controller profile; without it the Frame acts like Touch and B works) to switch a spot light on your head on

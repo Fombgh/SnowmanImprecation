@@ -612,9 +612,11 @@ for k in (0, 1, 2):
     for dx, dy in ((-DCH + 1.0, DCH - 1.0), (DCH - 1.0, -DCH + 1.0)):
         box((x + dx - 0.3, y + dy - 0.3, f_low + DHC - 2.8), (x + dx + 0.3, y + dy + 0.3, f_low + DHC - 2.2), g("MinesDeep_DropShafts", "M_LampGlow"))
     light(f"Light_Deep{k + 1}_Landing", (x + 3, y, f_low + 6), (1.0, 0.7, 0.4), 1500, 18)
-# monster spawns (names sort after nothing else in the mines, so the scene builder puts Hoarclaw on A and the spider on B)
+# monster spawns (names sort after nothing else in the mines, so the scene builder puts Hoarclaw on A)
 empty("MonsterSpawn_Mines_A_Deep1", (DSX(2), DSY(1), DN[(1, 2, 1)][2] + 1), "ARROWS", 3)
-empty("MonsterSpawn_Mines_B_Deep2_Spider", (DSX(2), DSY(2), DN[(2, 2, 2)][2] + 1), "ARROWS", 3)
+# Broodpincer spider: one spawn on each deep level, none on the upper mines
+for k_, (i_, j_) in {1: (2, 3), 2: (2, 2), 3: (3, 0)}.items():
+    empty(f"SpiderSpawn_Deep{k_}", (DSX(i_), DSY(j_), DN[(k_, i_, j_)][2] + 0.5), "ARROWS", 3)
 empty("DeepSpawn_L3", (DSX(3), DSY(0), DN[(3, 3, 0)][2] + 1), "ARROWS", 3)
 
 # rock under the whole network (it sits outside the playable snowfield)
