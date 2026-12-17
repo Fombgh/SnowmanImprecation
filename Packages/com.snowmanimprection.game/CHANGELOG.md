@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.20.4 - 2026-12-17
+- **The pickaxe no longer goes through the floor while you hold it.** Held items used to be teleported to your mitten
+  with their colliders turned into triggers. Now they are pulled to the mitten by physics with solid colliders, so they
+  stop at the floor and walls (if your hand gets more than 1.2 m away it jumps back into your hand). While held they are
+  on the Ignore Raycast layer, so arm locomotion can't climb on them, and they don't bump your own body.
+- The pickaxe has a capsule collider along the handle and a box round the head instead of one convex hull.
+- Fix: the pickaxe was inside out (some faces pointed inwards). Pickaxe.fbx is re-exported with every face outwards.
+- **Text no longer shows through walls and objects.** Unity's font material ignores depth; every TextMesh (Snowman OS
+  screen, name tags, pedestal labels) now uses a depth-tested text shader (Resources/SnowmanImprection/DepthText.shader).
+- Run Build Game Scene again after updating so the pickaxe prefab gets its new colliders.
+
 ## 0.20.3 - 2026-12-17
 - **The deepest mine level (3) is more dangerous:** a second Broodpincer and 5 Slushcrawlers. Build Game Scene puts
   them in level 3's rooms (Patrol_Deep3_* markers): the spider in the room furthest from the landing and the first
