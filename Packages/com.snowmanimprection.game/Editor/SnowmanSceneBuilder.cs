@@ -228,6 +228,26 @@ namespace SnowmanImprection.EditorTools
             // Broodpincer: one spider on each of the 3 deep mine levels (SpiderSpawn_Deep1..3), none on the upper mines
             foreach (var spot in SpiderSpawns(map))
                 AddBroodpincer(PlaceMonster(monsters, Find("Broodpincer_Quest", null), spot), spot);
+            // A second spider on the deepest level (3), in the room furthest from the landing and the first spider.
+            // Its marker is a Patrol_Deep3_* room, so it gets level 3 and never leaves that level.
+            var deep3Spider = DeepZombieSpots(map, 3, 1);
+            foreach (var spot in deep3Spider)
+            {
+                var sp = PlaceMonster(monsters, Find("Broodpincer_Quest", null), spot);
+                AddBroodpincer(sp, spot);
+                if (sp) sp.name = "Broodpincer (Deep 3) 2";
+            }
+            // 5 Slushcrawlers on the deepest level too, spread out away from the landing and both spiders
+            int deep3Zombie = 0;
+            foreach (var spot in DeepZombieSpots(map, 3, 5, deep3Spider))
+            {
+                var z = PlaceMonster(monsters, Find("Slushcrawler_Quest", null), spot);
+                if (!z) continue;
+                AddSlushcrawler(z, respawn);
+                z.name = "Slushcrawler (Deep 3) " + (++deep3Zombie);
+                var zs = z.GetComponent<SnowmanImprection.Monsters.SlushcrawlerSpread>();
+                if (zs) zs.zombieTemplate = slushTemplate;
+            }
             SetLayer(monsters.gameObject, monsterLayer);
 
             // ---- the NavMesh monsters crawl around on (baked now from the map's colliders)
@@ -656,7 +676,7 @@ namespace SnowmanImprection.EditorTools
         /// The map's spider spawn markers, deep level 1 first. Maps older than 0.15.2 have none: then one spider in the forest.
         /// Spots for zombies on one deep mine level: that level's room markers (Patrol_Deep2_*), picked as far
         /// from where players land (Light_Deep2_Landing / SpiderSpawn_Deep2) and from each other as possible.
-        static List<Transform> DeepZombieSpots(Transform map, int level, int count)
+        static List<Transform> DeepZombieSpots(Transform map, int level, int count, IEnumerable<Transform> alsoAvoid = null)
         {
             var result = new List<Transform>();
             if (!map) return result;
@@ -670,6 +690,9 @@ namespace SnowmanImprection.EditorTools
             var avoid = new List<Vector3>();
             var landing = FindDeep(map, "Light_" + tag + "_Landing") ?? FindDeep(map, "SpiderSpawn_" + tag);
             if (landing) avoid.Add(landing.position);
+            var spider = FindDeep(map, "SpiderSpawn_" + tag);
+            if (spider && spider != landing) avoid.Add(spider.position);
+            if (alsoAvoid != null) foreach (var t in alsoAvoid) if (t) { avoid.Add(t.position); rooms.Remove(t); }
             float Flat(Vector3 a, Vector3 b) { a.y = 0; b.y = 0; return Vector3.Distance(a, b); }
             while (result.Count < count && rooms.Count > 0)
             {

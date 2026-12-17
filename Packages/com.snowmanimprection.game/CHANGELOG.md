@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.20.3 - 2026-12-17
+- **The deepest mine level (3) is more dangerous:** a second Broodpincer and 5 Slushcrawlers. Build Game Scene puts
+  them in level 3's rooms (Patrol_Deep3_* markers): the spider in the room furthest from the landing and the first
+  spider, then the zombies spread out away from the landing and both spiders. The new spider is a level 3 spider, so
+  it never leaves that level. Run Build Game Scene again after updating.
+
 ## 0.20.2 - 2026-12-17
 - **3 Slushcrawlers on deep mine level 2** (the second level below The Drop). Build Game Scene puts them in that
   level's rooms (Patrol_Deep2_* markers), as far from the landing spot and from each other as possible. Each has the
