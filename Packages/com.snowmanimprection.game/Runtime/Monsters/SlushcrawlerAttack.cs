@@ -51,6 +51,11 @@ namespace SnowmanImprection.Monsters
         [Min(0f)] public float crossFade = 0.12f;
 
         public bool IsAttacking { get; private set; }
+        /// Not attacking and the cooldown is over.
+        public bool CanAttack => !IsAttacking && Time.time >= nextAttack;
+        /// Set by SlushcrawlerAI: it decides when to attack (and tells every headset), so this script
+        /// doesn't start attacks by itself.
+        [HideInInspector] public bool drivenByAI;
         float nextAttack;
 
         void Reset() { FindParts(); }
@@ -79,28 +84,37 @@ namespace SnowmanImprection.Monsters
 
         void Update()
         {
-            if (IsAttacking || Time.time < nextAttack) return;
+            if (drivenByAI || IsAttacking || Time.time < nextAttack) return;
             var target = PlayerStats.Local;
             if (!target || target.IsDead) return;
-            Vector3 to = Vector3.ProjectOnPlane(target.transform.position - transform.position, Vector3.up);
+            Vector3 to = Vector3.ProjectOnPlane(SlushcrawlerAI.PointOf(target) - transform.position, Vector3.up);
             if (to.magnitude > attackRange) return;
             if (!turnToPlayer && Vector3.Angle(transform.forward, to) > attackAngle) return;
-            StartCoroutine(AttackRoutine(target));
+            StartCoroutine(AttackRoutine(target, true, target));
         }
 
         /// Attack right now (for AI scripts), whoever is in front.
-        public void AttackNow() { if (!IsAttacking) StartCoroutine(AttackRoutine(PlayerStats.Local)); }
+        public void AttackNow() { if (!IsAttacking) StartCoroutine(AttackRoutine(PlayerStats.Local, true, PlayerStats.Local)); }
 
-        IEnumerator AttackRoutine(PlayerStats target)
+        /// Attack started by SlushcrawlerAI on every headset. Only the headset running the AI turns the
+        /// monster (the others see the turn through the network); each headset checks its OWN player
+        /// against the slam, so a hit counts once and anyone standing there can be hit.
+        public void DrivenAttack(bool turn, PlayerStats target)
+        {
+            if (IsAttacking) return;
+            StartCoroutine(AttackRoutine(target, turn, PlayerStats.Local));
+        }
+
+        IEnumerator AttackRoutine(PlayerStats target, bool turn, PlayerStats victim)
         {
             IsAttacking = true;
             // swing round to face the player first
-            if (turnToPlayer && target)
+            if (turn && turnToPlayer && target)
             {
                 float t = 0f;
                 while (t < 0.6f && target)
                 {
-                    Vector3 to = Vector3.ProjectOnPlane(target.transform.position - transform.position, Vector3.up);
+                    Vector3 to = Vector3.ProjectOnPlane(SlushcrawlerAI.PointOf(target) - transform.position, Vector3.up);
                     if (to.sqrMagnitude < 0.0001f || Vector3.Angle(transform.forward, to) < 8f) break;
                     transform.rotation = Quaternion.RotateTowards(transform.rotation, Quaternion.LookRotation(to), turnSpeed * Time.deltaTime);
                     t += Time.deltaTime;
@@ -112,11 +126,11 @@ namespace SnowmanImprection.Monsters
             yield return new WaitForSeconds(slamTime);
 
             // the slam lands: hit the player if they are where the mitten came down
-            if (target && !target.IsDead)
+            if (victim && !victim.IsDead)
             {
                 Vector3 hitAt = slamPoint ? slamPoint.position : transform.position + transform.forward * attackRange * 0.8f;
-                Vector3 d = target.transform.position - hitAt; d.y = 0f;
-                if (d.magnitude <= hitRadius) dealer.HitPlayer(target, hitAt);
+                Vector3 d = SlushcrawlerAI.PointOf(victim) - hitAt; d.y = 0f;
+                if (d.magnitude <= hitRadius && SlushcrawlerAI.PointOf(victim).y - hitAt.y < 4.5f) dealer.HitPlayer(victim, hitAt);
             }
 
             yield return new WaitForSeconds(Mathf.Max(0f, length - slamTime));

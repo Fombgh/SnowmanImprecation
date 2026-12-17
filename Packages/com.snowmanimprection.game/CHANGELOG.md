@@ -1,10 +1,31 @@
 # Changelog
 
-## 0.14.0 - 2026-12-16
+## 0.15.0 - 2026-12-17
 - **Broodpincer jumpscare**, like the Slushcrawler's: when the spider kills you everything goes pure black and it lunges at your face with its new **Jumpscare** clip (1.4 s: fangs spread, pincers snapping, front legs raised), then you respawn. Component: `BroodpincerJumpscare`.
 - Build Game Scene now gives the Broodpincer a hitbox (50 damage, so two touches kill) and the jumpscare. It still has no AI or attacks.
 - Fixed the Slushcrawler jumpscare's aim at the 1.8x player size: its face stopped too high and almost on top of the camera. It now stops at Face Distance, level with your eyes.
 - New Inspector settings on both jumpscares: Face Light Range and Face Light Offset.
+
+## 0.14.0 - 2026-12-17
+- **The Slushcrawler now hunts you** (Runtime/Monsters/SlushcrawlerAI). It wanders around its forest spawn, notices
+  players it can see in front of it (20 m), anyone within 4 m, and anyone running fast within 10 m, then crawls after
+  the closest one along the NavMesh with its Crawl clip (sped up to match: 1.8 m/s chasing, 0.6 m/s wandering).
+  In reach it slams with SlushcrawlerAttack (50 damage). If it loses sight of you for 6 s it crawls to where it last
+  saw you, looks around for 5 s, then goes back to wandering. It gives up on players it can't reach for 15 s (up a
+  tree) and ignores anyone near the lobby spawn, so respawning is safe. Every number is on the component.
+- Multiplayer: one headset runs it (NetEntity + AuthorityBalancer) and sends its position, mode and animation. Its
+  attacks are sent to every headset; each one plays the slam and checks its own player, so a hit counts once and
+  anyone in the way can be hit or dodge. If that headset leaves, another one carries on the chase.
+- New MonsterNavMesh: Build Game Scene bakes the walkable area from the map's colliders into
+  Assets/SnowmanImprection/MonsterNavMesh.asset (re-bake: Tools > Snowman Imprection > Bake Monster NavMesh). Without
+  a bake it is built when you press Play.
+- SlushcrawlerAttack measures distance to the player's head (where you really are in VR) instead of the rig root.
+
+## 0.13.5 - 2026-12-17
+- The real reason the keyboard (and other model fixes) never showed up: Unity won't import a sample when an older
+  version's copy is already in Assets/Samples, so since 0.13.1 no update brought new models in. Build Game Scene
+  now replaces the old copy (same as Update on a sample in the Package Manager window), so the fixed Lobby
+  Computer, map and snowman come in. Old copies of each sample are deleted.
 
 ## 0.13.4 - 2026-12-16
 - Build Game Scene could keep using the previous version's samples after an update that changed no scripts
