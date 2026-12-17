@@ -211,6 +211,17 @@ namespace SnowmanImprection.EditorTools
                     if (sp && sp.GetComponent<SnowmanImprection.Monsters.SlushcrawlerSpread>() is var spread && spread)
                         spread.zombieTemplate = slushTemplate;
             }
+            // 3 more Slushcrawlers down on deep mine level 2 (below The Drop), spread over its rooms
+            int deepZombie = 0;
+            foreach (var spot in DeepZombieSpots(map, 2, 3))
+            {
+                var z = PlaceMonster(monsters, Find("Slushcrawler_Quest", null), spot);
+                if (!z) continue;
+                AddSlushcrawler(z, respawn);
+                z.name = "Slushcrawler (Deep 2) " + (++deepZombie);
+                var zs = z.GetComponent<SnowmanImprection.Monsters.SlushcrawlerSpread>();
+                if (zs) zs.zombieTemplate = slushTemplate;
+            }
             // Hoarclaw: model only (no AI or damage yet), in the Mines
             var mineSpawns = map ? map.GetComponentsInChildren<Transform>(true).Where(t => t.name.StartsWith("MonsterSpawn_Mines_")).OrderBy(t => t.name).ToList() : new List<Transform>();
             PlaceMonster(monsters, Find("Hoarclaw_Quest", null), mineSpawns.Count > 0 ? mineSpawns[0] : (map ? FindDeep(map, "MonsterSpawn_ShaftBottom") : null));
@@ -606,6 +617,31 @@ namespace SnowmanImprection.EditorTools
         }
 
         /// The map's spider spawn markers, deep level 1 first. Maps older than 0.15.2 have none: then one spider in the forest.
+        /// Spots for zombies on one deep mine level: that level's room markers (Patrol_Deep2_*), picked as far
+        /// from where players land (Light_Deep2_Landing / SpiderSpawn_Deep2) and from each other as possible.
+        static List<Transform> DeepZombieSpots(Transform map, int level, int count)
+        {
+            var result = new List<Transform>();
+            if (!map) return result;
+            string tag = "Deep" + level;
+            var rooms = map.GetComponentsInChildren<Transform>(true).Where(t => t.name.StartsWith("Patrol_" + tag + "_")).OrderBy(t => t.name).ToList();
+            if (rooms.Count == 0)
+            {
+                Debug.LogWarning($"[Snowman] No Patrol_{tag}_* markers in the map: the {count} deep zombies weren't placed.");
+                return result;
+            }
+            var avoid = new List<Vector3>();
+            var landing = FindDeep(map, "Light_" + tag + "_Landing") ?? FindDeep(map, "SpiderSpawn_" + tag);
+            if (landing) avoid.Add(landing.position);
+            float Flat(Vector3 a, Vector3 b) { a.y = 0; b.y = 0; return Vector3.Distance(a, b); }
+            while (result.Count < count && rooms.Count > 0)
+            {
+                var best = avoid.Count == 0 ? rooms[0] : rooms.OrderByDescending(r => avoid.Min(a => Flat(a, r.position))).First();
+                result.Add(best); rooms.Remove(best); avoid.Add(best.position);
+            }
+            return result;
+        }
+
         static List<Transform> SpiderSpawns(Transform map)
         {
             var spots = map ? map.GetComponentsInChildren<Transform>(true).Where(t => t.name.StartsWith("SpiderSpawn_")).OrderBy(t => t.name).ToList() : new List<Transform>();

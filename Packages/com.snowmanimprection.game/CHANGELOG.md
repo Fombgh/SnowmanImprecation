@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.20.1 - 2026-12-17
+- **3 Slushcrawlers on deep mine level 2** (the second level below The Drop). Build Game Scene puts them in that
+  level's rooms (Patrol_Deep2_* markers), as far from the landing spot and from each other as possible. Each has the
+  full chase AI, 20 health and infection, and they crawl on the monster NavMesh, which covers the deep levels.
+  Run Build Game Scene again after updating.
+
 ## 0.20.0 - 2026-12-17
 - Every jumpscare now plays Anthony's new hit sound (`Runtime/Resources/SnowmanImprection/JumpscareHit.wav`). PlayerDeath
   uses it for every monster (**Same Sound For Every Jumpscare**, on by default; turn it off to let a monster's own
