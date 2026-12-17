@@ -262,6 +262,13 @@ def prong(sign):
 prong(1); prong(-1)
 bpy.ops.object.select_all(action="DESELECT")
 pk_ob = pk.build("Pickaxe", None)
+# the parts were wound by hand and some faces pointed inwards (Anthony saw it inside out):
+# weld each part into one piece and let Blender turn every face outwards
+import bmesh
+bm = bmesh.new(); bm.from_mesh(pk_ob.data)
+bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5)
+bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+bm.to_mesh(pk_ob.data); bm.free(); pk_ob.data.update()
 grip = bpy.data.objects.new("Pickaxe_Grip", None); scn.collection.objects.link(grip)
 grip.parent = pk_ob; grip.location = (0, 0, 0); grip.empty_display_size = 0.1
 export(os.path.join(OUT, "Pickaxe.fbx"), [pk_ob, grip])
@@ -270,4 +277,23 @@ bpy.ops.wm.save_as_mainfile(filepath=os.path.join(OUT, "ShopBox.blend"))
 tris = sum(sum(len(p.vertices) - 2 for p in o.data.polygons) for o in scn.objects if o.type == "MESH" and o.name != "Pickaxe")
 ptris = sum(len(p.vertices) - 2 for p in pk_ob.data.polygons)
 print("SHOPBOX %.2f x %.2f x %.2f m, opening %.2f x %.2f, tris %d; PICKAXE tris %d" % (W, D, H, OW, OZ1 - OZ0, tris, ptris))
+# check: every pickaxe face should point away from the middle of its own part
+import collections
+me = pk_ob.data; adj = collections.defaultdict(set)
+for e in me.edges: a, b = e.vertices; adj[a].add(b); adj[b].add(a)
+comp = {}; 
+for v in range(len(me.vertices)):
+    if v in comp: continue
+    st = [v]; comp[v] = v
+    while st:
+        x = st.pop()
+        for y in adj[x]:
+            if y not in comp: comp[y] = v; st.append(y)
+cent = collections.defaultdict(lambda: [Vector(), 0])
+for v in me.vertices: c = cent[comp[v.index]]; c[0] += v.co; c[1] += 1
+bad = 0
+for poly in me.polygons:
+    c = cent[comp[poly.vertices[0]]]; mid = c[0] / c[1]
+    if poly.normal.dot(poly.center - mid) < 0: bad += 1
+print("PICKAXE parts %d, faces %d, inward %d" % (len(cent), len(me.polygons), bad))
 print("DONE")

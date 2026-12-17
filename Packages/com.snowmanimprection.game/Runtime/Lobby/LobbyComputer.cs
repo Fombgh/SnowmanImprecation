@@ -142,6 +142,7 @@ namespace SnowmanImprection.Lobby
             t.text = label; t.anchor = TextAnchor.MiddleCenter; t.alignment = TextAlignment.Center;
             t.fontSize = 64; t.characterSize = label.Length > 1 ? 0.045f : 0.07f; t.color = textColor;
             if (font) { t.font = font; t.GetComponent<MeshRenderer>().sharedMaterial = font.material; }
+            DepthText.Apply(t);
         }
 
         public static Font DefaultFont()
