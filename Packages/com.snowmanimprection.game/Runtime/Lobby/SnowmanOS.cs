@@ -229,6 +229,7 @@ namespace SnowmanImprection.Lobby
             t.text = s;
             var mr = go.GetComponent<MeshRenderer>();
             if (font) mr.sharedMaterial = font.material;
+            DepthText.Apply(t); // hide behind things in front of the screen
             mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             return t;
         }

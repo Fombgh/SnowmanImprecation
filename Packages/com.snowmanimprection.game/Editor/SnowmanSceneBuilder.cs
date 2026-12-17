@@ -523,10 +523,10 @@ namespace SnowmanImprection.EditorTools
             PrefabUtility.UnpackPrefabInstance(go, PrefabUnpackMode.Completely, InteractionMode.AutomatedAction);
             go.name = "Pickaxe";
             go.transform.SetPositionAndRotation(Vector3.zero, go.transform.localRotation);
-            // the import adds plain mesh colliders; a moving object needs a convex one
+            // the import adds plain mesh colliders; a held, moving pickaxe needs simple solid ones
             foreach (var c in go.GetComponentsInChildren<Collider>(true)) Object.DestroyImmediate(c);
             var mf = go.GetComponentInChildren<MeshFilter>();
-            if (mf) { var mc = mf.gameObject.AddComponent<MeshCollider>(); mc.sharedMesh = mf.sharedMesh; mc.convex = true; }
+            if (mf) AddPickaxeColliders(go.transform, mf);
             var rb = go.AddComponent<Rigidbody>();
             rb.mass = 1.5f; rb.interpolation = RigidbodyInterpolation.Interpolate;
             rb.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
@@ -535,6 +535,43 @@ namespace SnowmanImprection.EditorTools
             var prefab = PrefabUtility.SaveAsPrefabAsset(go, prefabPath);
             Object.DestroyImmediate(go);
             return prefab;
+        }
+
+        /// A capsule along the handle and a box round the head, measured from the mesh so they fit
+        /// whatever way and size the FBX came in. The handle is the axis the model sticks out of the
+        /// grip unevenly on (0.25 m below, 0.8 m above); the prongs stick out evenly both ways.
+        static void AddPickaxeColliders(Transform root, MeshFilter mf)
+        {
+            var verts = mf.sharedMesh.vertices;
+            Vector3 mn = Vector3.one * float.MaxValue, mx = -mn;
+            foreach (var v in verts)
+            {
+                var p = root.InverseTransformPoint(mf.transform.TransformPoint(v));
+                mn = Vector3.Min(mn, p); mx = Vector3.Max(mx, p);
+            }
+            int handle = 0; float skew = -1f;
+            for (int i = 0; i < 3; i++)
+            {
+                float k = Mathf.Abs(mx[i] + mn[i]);
+                if (k > skew) { skew = k; handle = i; }
+            }
+            bool up = mx[handle] + mn[handle] > 0;          // which end the head is on
+            float lo = up ? mn[handle] : -mx[handle], hi = up ? mx[handle] : -mn[handle];
+            float s = (hi - lo) / 1.04f;                     // model is 1.04 m long at scale 1
+            Vector3 axis = Vector3.zero; axis[handle] = up ? 1f : -1f;
+
+            var cap = root.gameObject.AddComponent<CapsuleCollider>();
+            cap.direction = handle;
+            cap.radius = 0.05f * s;
+            float c0 = lo, c1 = hi - 0.12f * s;              // handle up to the collar
+            cap.height = c1 - c0;
+            cap.center = axis * ((c0 + c1) * 0.5f);
+
+            var head = root.gameObject.AddComponent<BoxCollider>();
+            Vector3 size = mx - mn; size[handle] = 0.26f * s; // the head: collar + the drooping prongs
+            head.size = size;
+            Vector3 mid = (mx + mn) * 0.5f; mid[handle] = 0f;
+            head.center = mid + axis * (hi - 0.13f * s);
         }
 
         static void BuildPlaceholderComputer(Transform marker, Vector3 spawnPos)

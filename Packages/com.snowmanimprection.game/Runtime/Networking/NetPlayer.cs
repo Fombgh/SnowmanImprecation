@@ -50,7 +50,12 @@ namespace SnowmanImprection.Net
             if (voiceSource) VoiceChat.AttachRemoteSource(id, voiceSource);
         }
 
-        public void SetDisplayName(string n) { if (nameTag) nameTag.text = n; }
+        public void SetDisplayName(string n)
+        {
+            if (!nameTag) return;
+            nameTag.text = n;
+            SnowmanImprection.Lobby.DepthText.Apply(nameTag); // name tags hide behind walls
+        }
 
         /// Colours this player's snowman (see SnowmanAvatar.SetColor).
         public void SetColor(Color c) { if (avatar) avatar.SetColor(c); }
