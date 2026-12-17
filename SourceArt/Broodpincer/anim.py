@@ -14,6 +14,7 @@ def bone(n,p,h,t):B[n]=(p,f8(h),f8(t))
 def mir(v):return f8(v)*[-1,1,1]
 bone('Root',None,(0,0,0),(0,-.6,0));bone('Hips','Root',(0,.12,1.95),(0,-.28,2.2));bone('Spine','Hips',(0,-.28,2.30),(0,-.32,2.95));bone('Chest','Spine',(0,-.32,2.95),(0,-.42,3.95))
 bone('Head','Chest',up((0,-.46,3.92)),up((0,-.95,4.2)));bone('Abdomen','Hips',(0,.92,2.06),(0,2.9,2.45))
+bone('EyeCenter','Head',up((0,-1.12,4.12)),up((0,-1.30,4.12)))      # no skin: the jumpscare aims this point at the player's eyes
 LEGS=[]
 for s,k in((1,'L'),(-1,'R')):
     m=(lambda v:f8(v)) if s>0 else mir
@@ -132,5 +133,20 @@ def pounce(t):
 def spit(t):
     u=float(key(t,[(0,0),(.55,1),(.70,-1),(1.25,-.85),(2.0,0)]));P=Pose();P.t['Hips']=f8((0,.22*u,-.1*abs(u)));P.R['Hips']=Rx(-.07*u);P.R['Spine']=Rx(-.16*u);P.R['Chest']=Rx(-.15*u);P.R['Head']=Rx(-.30*u+.06*np.sin(t*50)*(.7<t<1.25));P.R['Abdomen']=Rx(.22*u+.1*np.sin(t*30)*(.55<t<1.25))
     w=max(u,0);v=max(-u,0);arms(P,(.25*w+.35*v,.4*w+.55*v,.35*w+.1*v),(.25*w+.35*v,.4*w+.5*v,.3*w+.1*v),.35+.5*abs(u),.35+.5*abs(u));face(P,t,2.,float(key(t,[(0,0),(.5,.25),(.68,1.15),(1.25,1.1),(1.7,0),(2,0)])));P.legs(feet());return P
+def scare(t):
+    """Jumpscare: the head stays where it starts (the game flies the whole model at the camera), everything round it explodes open"""
+    P=Pose();u=sm(.03,.20,t);sh=u*(1-.45*sm(1.0,1.4,t));f_=t*30;bite=max(0,np.sin(t*21))*sh
+    P.t['Hips']=f8((0,-.10,-.22));P.R['Hips']=Rx(.06);P.R['Spine']=Rx(.16);P.R['Chest']=Rx(.14)@Ry(.03*np.sin(f_*1.1)*sh)
+    P.R['Head']=Rx(-.06+.10*np.sin(f_*1.3)*sh)@Ry(.10*u+.24*np.sin(f_*2.1)*sh)@Rz(.13*np.sin(f_*1.7+1)*sh);P.R['Abdomen']=Rx(-.35*u)
+    for k,s_,q in(('L',1,0.),('R',-1,1.1)):
+        w=sh*np.array([np.sin(f_*.9+q),np.sin(f_*1.2+q),np.sin(f_*1.05+q)])*(.12,.10,.12)
+        hand=f8((.95,-1.25,3.35))*(1-u)+f8((1.06,-.80,3.78))*u+w
+        P.arm(k,hand,(3.2,.6,4.6),f8((-.25,-.95,.0))*(1-u)+f8((-.34,-.38,.86))*u,f8((0,0,1.))*(1-u)+f8((-1.,.1,-.2))*u,open_=.1+1.0*u*(.62+.38*np.sin(t*26+q*2)))
+        P.rot('Jaw_'+k,Rz(s_*(.04+.20*u))@Rx(-.10-.32*u+.25*bite));P.rot('Fang_'+k,Rx(-.10-.85*u+.95*bite))
+        P.rot('Palp1_'+k,Rx(-.35*u+.22*np.sin(f_*1.4+q)*sh)@Rz(s_*.75*u));P.rot('Palp2_'+k,Rx(-.5*u+.3*np.sin(f_*1.9+q)*sh))
+    L={}
+    for k,q in(('L',0.),('R',1.3)):
+        a=u;w1=.07*np.sin(t*24+q)*sh;L[(0,k)]=(a,.10,1.42+w1,1.22+w1*1.5,.95+w1*2);L[(1,k)]=(a*.95,.05,1.22+w1,.85+w1*1.5,.50+w1*2)
+    P.legs(feet(),{},L);return P
 def restp(t):return Pose()
-CLIPS=dict(Idle=(idle,4.),Walk=(walk,1.5),Skitter=(skitter,.6),PincerStrike=(strike,1.9),RearUp=(rear,3.1),Pounce=(pounce,2.1),WebSpit=(spit,2.0),RestPose=(restp,.1))
+CLIPS=dict(Idle=(idle,4.),Walk=(walk,1.5),Skitter=(skitter,.6),PincerStrike=(strike,1.9),RearUp=(rear,3.1),Pounce=(pounce,2.1),WebSpit=(spit,2.0),Jumpscare=(scare,1.4),RestPose=(restp,.1))

@@ -1,7 +1,8 @@
 // Gorilla Locomotion by Another Axiom (the movement from Gorilla Tag), MIT licence: see LICENSE.md
 // next to this file. Original: https://github.com/Another-Axiom/GorillaLocomotion
 // Changes for Snowman Imprection: physics casts ignore trigger colliders (monster hitboxes, key
-// presses, summon pads), and Awake waits until the references are set. Set up by Build Game Scene
+// presses, summon pads), Awake waits until the references are set, and InitializeValues also forgets the
+// averaged hand velocity and hand contacts (else a respawn kept your old run as a steady sideways pull). Set up by Build Game Scene
 // next to ArmLocomotion, which hands the rig to this script.
 namespace GorillaLocomotion
 {
@@ -73,6 +74,17 @@ namespace GorillaLocomotion
         {
             playerRigidBody = GetComponent<Rigidbody>();
             velocityHistory = new Vector3[velocityHistorySize];
+            // Snowman Imprection: the running average must restart with the history, or the old momentum stays
+            // in it for good and every hand touch pushes you that way (the drift after a respawn).
+            denormalizedVelocityAverage = Vector3.zero;
+            currentVelocity = Vector3.zero;
+            wasLeftHandTouching = false;
+            wasRightHandTouching = false;
+            if (playerRigidBody && !playerRigidBody.isKinematic)
+            {
+                playerRigidBody.velocity = Vector3.zero;
+                playerRigidBody.angularVelocity = Vector3.zero;
+            }
             lastLeftHandPosition = leftHandFollower.transform.position;
             lastRightHandPosition = rightHandFollower.transform.position;
             lastHeadPosition = headCollider.transform.position;

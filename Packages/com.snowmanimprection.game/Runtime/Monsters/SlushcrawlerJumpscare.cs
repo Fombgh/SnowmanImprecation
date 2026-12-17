@@ -29,6 +29,9 @@ namespace SnowmanImprection.Monsters
         [Tooltip("Cold light on its face so it stands out of the dark.")]
         public Color faceLight = new Color(0.75f, 0.85f, 1f);
         [Min(0f)] public float faceLightIntensity = 2.5f;
+        [Min(0.1f)] public float faceLightRange = 3f;
+        [Tooltip("Where the light sits, from your eyes.")]
+        public Vector3 faceLightOffset = new Vector3(0f, 0.15f, 0.1f);
         [Tooltip("Turn off PlayerDeath's red pulse during this jumpscare, so the background stays pure black.")]
         public bool noRedFlash = true;
 
@@ -100,9 +103,9 @@ namespace SnowmanImprection.Monsters
 
             var lightGo = new GameObject("JumpscareLight");
             lightGo.transform.SetParent(cam, false);
-            lightGo.transform.localPosition = new Vector3(0, 0.15f, 0.1f);
+            lightGo.transform.localPosition = faceLightOffset;
             var light = lightGo.AddComponent<Light>();
-            light.type = LightType.Point; light.range = 3f; light.color = faceLight; light.intensity = faceLightIntensity;
+            light.type = LightType.Point; light.range = faceLightRange; light.color = faceLight; light.intensity = faceLightIntensity;
             light.shadows = LightShadows.None;
             light.cullingMask = 1 << layer;
 
@@ -131,7 +134,8 @@ namespace SnowmanImprection.Monsters
                 k = 1f - (1f - k) * (1f - k);
                 float dist = Mathf.Lerp(startDistance, faceDistance, k);
                 Vector3 jitter = Random.insideUnitSphere * shake * (k >= 1f ? 1f : 0.3f);
-                root.localPosition = (new Vector3(0, 0, dist) - face + jitter) / Mathf.Max(0.0001f, cam.lossyScale.x);
+                // distances are in world metres, so divide by the player's size; 'face' is already in the camera's own units
+                root.localPosition = (new Vector3(0, 0, dist) + jitter) / Mathf.Max(0.0001f, cam.lossyScale.x) - face;
                 // fade it into the dark while PlayerDeath fades the screen out
                 float fadeStart = seconds - (death ? death.fadeOutSeconds : 0.35f);
                 light.intensity = faceLightIntensity * (1f - Mathf.Clamp01((t - fadeStart) / Mathf.Max(0.01f, seconds - fadeStart)));
