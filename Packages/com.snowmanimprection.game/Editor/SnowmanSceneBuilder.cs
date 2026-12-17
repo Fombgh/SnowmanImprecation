@@ -281,10 +281,12 @@ namespace SnowmanImprection.EditorTools
             AddHitbox(PlaceMonster(monsters, Find("Singularity_Quest", "Prefab"), map ? FindDeep(map, "BossSpawn_Arena") : null), 40f);
             AddHitbox(PlaceMonster(monsters, Find("ShardBorn_Quest", null), map ? FindFirstStartingWith(map, "MonsterSpawn_") : null), 34f);
             AddSlushcrawler(PlaceMonster(monsters, Find("Slushcrawler_Quest", null), map ? (FindDeep(map, "MonsterSpawn_Forest_1") ?? FindDeep(map, "MonsterSpawn_Forest_0")) : null), respawn);
-            // Hoarclaw and Broodpincer: models only (no AI or damage yet), in the Mines
+            // Hoarclaw: model only (no AI or damage yet), in the Mines
             var mineSpawns = map ? map.GetComponentsInChildren<Transform>(true).Where(t => t.name.StartsWith("MonsterSpawn_Mines_")).OrderBy(t => t.name).ToList() : new List<Transform>();
             PlaceMonster(monsters, Find("Hoarclaw_Quest", null), mineSpawns.Count > 0 ? mineSpawns[0] : (map ? FindDeep(map, "MonsterSpawn_ShaftBottom") : null));
-            PlaceMonster(monsters, Find("Broodpincer_Quest", null), mineSpawns.Count > 1 ? mineSpawns[1] : (map ? FindDeep(map, "MonsterSpawn_Forest_2") : null));
+            // Broodpincer: one spider on each of the 3 deep mine levels (SpiderSpawn_Deep1..3), none on the upper mines
+            foreach (var spot in SpiderSpawns(map))
+                PlaceMonster(monsters, Find("Broodpincer_Quest", null), spot);
             SetLayer(monsters.gameObject, monsterLayer);
 
             // ---- the NavMesh monsters crawl around on (baked now from the map's colliders)
@@ -496,6 +498,14 @@ namespace SnowmanImprection.EditorTools
                 if (w.sqrMagnitude > 1e-6f) return w.normalized;
             }
             return null;
+        }
+
+        /// The map's spider spawn markers, deep level 1 first. Maps older than 0.15.2 have none: then one spider in the forest.
+        static List<Transform> SpiderSpawns(Transform map)
+        {
+            var spots = map ? map.GetComponentsInChildren<Transform>(true).Where(t => t.name.StartsWith("SpiderSpawn_")).OrderBy(t => t.name).ToList() : new List<Transform>();
+            if (spots.Count == 0) spots.Add(map ? FindDeep(map, "MonsterSpawn_Forest_2") : null);
+            return spots;
         }
 
         static GameObject PlaceMonster(Transform parent, string assetPath, Transform at)
