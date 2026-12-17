@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.20.0 - 2026-12-17
+- Every jumpscare now plays Anthony's new hit sound (`Runtime/Resources/SnowmanImprection/JumpscareHit.wav`). PlayerDeath
+  uses it for every monster (**Same Sound For Every Jumpscare**, on by default; turn it off to let a monster's own
+  DamageDealer sound win). Scenes built before this also get it: an empty **Default Scream** loads it from Resources.
+  The old built-in synth scream is only a fallback now.
+- The Broodpincer spider's jumpscare works like the Slushcrawler zombie's: the view goes pure black, the camera draws
+  only the jumpscare, and the spider lunges out of the dark at your face playing its new `Jumpscare` clip (fangs
+  spread, pincers snapping, front legs raised), lit from below and aimed at its new `EyeCenter` bone. Before, it used
+  the generic in-world jumpscare, shrunk to 1.1 m in the dark mines, so you heard it but barely saw it. Brought over
+  from PR 21 (new `BroodpincerJumpscare`, new Broodpincer .glb files with the clip); PR 27's 100-damage pincer AI is
+  kept, PR 21's 50-damage touch hitbox is not.
+- Jumpscare aim fixed at 1.8x player size (the face offset was divided by the player size twice), for both monsters.
+- Respawn drift fixed: if you were moving when you died, you kept getting pulled that way after respawning. Gorilla
+  Locomotion's averaged hand speed was never cleared on teleport, so the old run stayed in it for good and every hand
+  touch pushed you in that direction. Teleport and the end of the death freeze now clear the speed, the averaged
+  velocity, the hand contacts and the hand/head position history (`ArmLocomotion.ResetMomentum`).
+
 ## 0.19.0 - 2026-12-17
 - New game mode: **Be the Monster**. A BE THE MONSTER pedestal stands in the lobby (open floor south of the computer
   corner, facing the spawn) with a small ShardBorn floating and turning above it. Poke JOIN with a mitten to go to

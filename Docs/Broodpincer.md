@@ -7,7 +7,7 @@ Files (in the Broodpincer sample): `Broodpincer_PCVR.glb` (17,308 triangles) and
 Unity imports .glb through glTFast (installed with the package).
 
 - Size: about 5.2 m tall, 6.4 m leg span. Leave import scale at 1. The original snowman is 1.75 m tall.
-- 54 bones, 3 skinned meshes (`Body`, `Bristles`, `Eyes`), one material each.
+- 55 bones, 3 skinned meshes (`Body`, `Bristles`, `Eyes`), one material each.
 - Animations play in place, so move him from script.
 
 | Clip | Length | Use |
@@ -19,10 +19,16 @@ Unity imports .glb through glTFast (installed with the package).
 | `RearUp` | 3.1 s | Threat pose; front legs slam down at 2.42 s |
 | `Pounce` | 2.1 s | Leaves the ground at 0.62 s, lands at 1.24 s. The height is in the clip, add only the forward move |
 | `WebSpit` | 2 s | Web leaves the mouth from 0.68 s to 1.25 s |
+| `Jumpscare` | 1.4 s | Plays in your face when he kills you. The head stays put; `BroodpincerJumpscare` flies the model at the camera |
 | `RestPose` | still | Bind pose |
 
 Handy bones: `Pincer_L` / `Pincer_R` and `PincerThumb_L` / `PincerThumb_R` for hits and grabs, `Jaw_L` / `Jaw_R`
 (web comes from between them), `Head` for looking at the player, `Tarsus1_L` to `Tarsus4_R` for footsteps.
 
 The web strands, dust and venom drips on the preview page are not in the files; they need to be made in Unity.
-Build Game Scene imports this sample but does not place him yet.
+## In the game
+
+Build Game Scene places one at each `SpiderSpawn_Deep<n>` marker with `BroodpincerAI`, `BroodpincerAttack`
+(100 damage per pincer strike) and `BroodpincerJumpscare`. When he kills you the view goes pure black, he lunges out of
+the dark at your face playing `Jumpscare` (aimed at the `EyeCenter` bone, lit from below) and the jumpscare sound plays,
+then you respawn. Face distance, start distance, shake and light are editable on the component.

@@ -106,11 +106,20 @@ namespace SnowmanImprection.Locomotion
 
         void Start()
         {
+            started = true;
             if (leftController) left.pos = leftController.position;
             if (rightController) right.pos = rightController.position;
         }
 
-        void OnEnable() { if (gorilla) gorilla.enabled = true; }
+        void OnEnable()
+        {
+            if (!gorilla) return;
+            // Coming back from being frozen (death/respawn): your real hands and head moved while it was off,
+            // so start from where they are now with no leftover speed instead of catching up in one jump.
+            if (started) ResetMomentum();
+            gorilla.enabled = true;
+        }
+        bool started;
         void OnDisable() { if (gorilla) gorilla.enabled = false; }
 
         void Update()
@@ -248,9 +257,17 @@ namespace SnowmanImprection.Locomotion
             transform.SetPositionAndRotation(rootPosition, rootRotation);
             body.position = rootPosition;
             body.rotation = rootRotation;
-            SetVelocity(Vector3.zero);
-            body.angularVelocity = Vector3.zero;
             Physics.SyncTransforms();
+            ResetMomentum();
+        }
+
+        /// Forgets all speed, hand contacts and the hand-movement history the launch is averaged from, and puts
+        /// the hands back on the controllers. Without this, a respawn while running kept the old run in Gorilla
+        /// Locomotion's averaged velocity and every hand touch afterwards pulled you that way.
+        public void ResetMomentum()
+        {
+            if (!body) body = GetComponent<Rigidbody>();
+            if (!body.isKinematic) { SetVelocity(Vector3.zero); body.angularVelocity = Vector3.zero; }
             left.touching = right.touching = false;
             if (leftController) left.pos = leftController.position;
             if (rightController) right.pos = rightController.position;
@@ -260,7 +277,9 @@ namespace SnowmanImprection.Locomotion
             {
                 if (leftHandVisual && leftController) leftHandVisual.position = leftController.position;
                 if (rightHandVisual && rightController) rightHandVisual.position = rightController.position;
-                gorilla.InitializeValues(); // forget the old hand and head positions
+                gorillaLeftWas = gorillaRightWas = false;
+                if (gorilla.headCollider && gorilla.bodyCollider && gorilla.leftHandFollower && gorilla.rightHandFollower)
+                    gorilla.InitializeValues(); // forget the old hand/head positions and the averaged speed
             }
         }
 

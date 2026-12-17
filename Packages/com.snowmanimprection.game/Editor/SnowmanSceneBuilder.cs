@@ -350,6 +350,8 @@ namespace SnowmanImprection.EditorTools
             player.AddComponent<PlayerStats>();
             var death = player.AddComponent<PlayerDeath>();
             death.spawnPoint = respawn;
+            death.defaultScream = AssetDatabase.LoadAssetAtPath<AudioClip>("Packages/com.snowmanimprection.game/Runtime/Resources/SnowmanImprection/JumpscareHit.wav");
+            death.sameSoundForEveryJumpscare = true; // every monster's jumpscare plays this sound
             death.disableWhileDead = new Behaviour[] { loco, player.GetComponent<DesktopTestControls>() };
 
             // ---- multiplayer
@@ -690,9 +692,10 @@ namespace SnowmanImprection.EditorTools
             atk.damage = 100f;
             atk.dealer = dd;
 
-            // The black-background spider jumpscare, if this package version has it (BroodpincerJumpscare).
-            var jsType = typeof(SnowmanImprection.Monsters.SlushcrawlerJumpscare).Assembly.GetType("SnowmanImprection.Monsters.BroodpincerJumpscare");
-            if (jsType != null && monster.AddComponent(jsType) is SnowmanImprection.Monsters.SlushcrawlerJumpscare js) js.scareModel = modelAsset;
+            // The black-background spider jumpscare, the same as the Slushcrawler's: the view goes black and it
+            // lunges at your face playing its Jumpscare clip (through the MonsterClipPlayer added below).
+            var js = monster.AddComponent<SnowmanImprection.Monsters.BroodpincerJumpscare>();
+            js.scareModel = modelAsset;
 
             // glTFast saves no Animator Controller: MonsterClipPlayer plays Idle, Walk, Skitter, PincerStrike, Pounce.
             var modelPath = AssetDatabase.GetAssetPath(PrefabUtility.GetCorrespondingObjectFromSource(monster));

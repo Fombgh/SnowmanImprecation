@@ -1,6 +1,6 @@
 # Broodpincer source
 
-`Broodpincer.blend` is the PC VR model with its rig, textures (packed) and all 8 animations. See `Docs/Broodpincer.md` for using him in the game.
+`Broodpincer.blend` is the PC VR model with its rig, textures (packed) and all 9 animations. See `Docs/Broodpincer.md` for using him in the game.
 
 To rebuild from scratch (made with Blender 5.3.1 as a Python module):
 

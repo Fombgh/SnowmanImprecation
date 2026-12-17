@@ -1,7 +1,8 @@
 // Snowman Imprection - player death: jumpscare, then back to spawn
 // Put on your Player rig next to PlayerStats (Build Game Scene does this). When your health hits 0:
 //   1. the monster that killed you lunges at your face (a copy of it, or "Default Jumpscare Model"),
-//      a scream plays, the screen flashes red and the controllers buzz
+//      the jumpscare sound plays (JumpscareHit.wav, the same for every monster), the screen flashes red
+//      and the controllers buzz
 //   2. the screen fades to black
 //   3. you are teleported to the spawn point, facing the way it faces
 //   4. health is reset to full, with a couple of seconds of spawn protection, and the screen fades in
@@ -27,8 +28,10 @@ namespace SnowmanImprection.Combat
         [Tooltip("Used when what killed you has no model (or set 'Always Use Default').")]
         public GameObject defaultJumpscareModel;
         public bool alwaysUseDefault = false;
-        [Tooltip("Scream. Empty = a built-in harsh noise.")]
+        [Tooltip("Jumpscare sound. Empty = the package's JumpscareHit sound (Resources/SnowmanImprection/JumpscareHit).")]
         public AudioClip defaultScream;
+        [Tooltip("On: every jumpscare plays the sound above, whatever killed you. Off: a monster's own DamageDealer sound wins.")]
+        public bool sameSoundForEveryJumpscare = true;
         [Range(0f, 1f)] public float screamVolume = 1f;
         [Tooltip("Seconds the monster stays in your face.")]
         [Min(0.1f)] public float jumpscareSeconds = 1.4f;
@@ -122,7 +125,7 @@ namespace SnowmanImprection.Combat
             var hit = stats.LastHit;
             GameObject source = alwaysUseDefault ? null : hit.dealer ? (hit.dealer.jumpscareModel ? hit.dealer.jumpscareModel : hit.dealer.MonsterRoot) : null;
             if (!source) source = defaultJumpscareModel;
-            var clip = hit.dealer && hit.dealer.jumpscareSound ? hit.dealer.jumpscareSound : defaultScream ? defaultScream : BuiltInScream();
+            var clip = !sameSoundForEveryJumpscare && hit.dealer && hit.dealer.jumpscareSound ? hit.dealer.jumpscareSound : JumpscareSound(defaultScream);
             audioSrc.PlayOneShot(clip, screamVolume);
             Buzz(deathBuzz, Mathf.Min(1f, jumpscareSeconds));
 
@@ -165,19 +168,22 @@ namespace SnowmanImprection.Combat
 
         void Freeze(bool on)
         {
-            foreach (var b in disableWhileDead) if (b) b.enabled = !on;
+            if (on) foreach (var b in disableWhileDead) if (b) b.enabled = false;
             if (body)
             {
-                if (on && !body.isKinematic)
-                {
+                if (!on) body.isKinematic = false;
+                // no speed going in or coming out: you start the new life standing still
 #if UNITY_6000_0_OR_NEWER
-                    body.linearVelocity = Vector3.zero;
+                if (!body.isKinematic) body.linearVelocity = Vector3.zero;
 #else
-                    body.velocity = Vector3.zero;
+                if (!body.isKinematic) body.velocity = Vector3.zero;
 #endif
-                }
-                body.isKinematic = on;
+                if (!body.isKinematic) body.angularVelocity = Vector3.zero;
+                if (on) body.isKinematic = true;
             }
+            // turned back on after the body is dynamic again, so ArmLocomotion's reset (OnEnable) can clear its speed
+            if (!on) foreach (var b in disableWhileDead) if (b) b.enabled = true;
+            if (!on && loco) loco.ResetMomentum();
         }
 
         /// Puts your HEAD over the spawn point (you may be standing anywhere in your play space) facing its forward.
@@ -321,6 +327,17 @@ namespace SnowmanImprection.Combat
                 var d = InputDevices.GetDeviceAtXRNode(node);
                 if (d.isValid) d.SendHapticImpulse(0, amp, seconds);
             }
+        }
+
+        static AudioClip packageSound;
+        static bool packageSoundLoaded;
+
+        /// The sound every jumpscare plays: the clip given, else the package's JumpscareHit.wav, else a built-in scream.
+        public static AudioClip JumpscareSound(AudioClip preferred = null)
+        {
+            if (preferred) return preferred;
+            if (!packageSoundLoaded) { packageSound = Resources.Load<AudioClip>("SnowmanImprection/JumpscareHit"); packageSoundLoaded = true; }
+            return packageSound ? packageSound : BuiltInScream();
         }
 
         /// A 1.2 s harsh scream made from noise and a falling buzz, so there's always a sound.
