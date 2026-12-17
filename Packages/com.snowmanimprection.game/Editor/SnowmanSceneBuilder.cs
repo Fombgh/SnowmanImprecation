@@ -89,6 +89,7 @@ namespace SnowmanImprection.EditorTools
                 if (s.displayName == "Snowman Player" && SnowmanPlayerSetup.FindModelQuiet()) continue;
                 if (s.displayName == "ShardBorn" && Find("ShardBorn_Quest", null) != null) continue;
                 if (s.displayName == "Singularity" && Find("Singularity_Quest", null) != null) continue;
+                if (s.displayName == "Slushcrawler" && Find("Slushcrawler_Quest", null) != null) continue;
                 if (s.displayName == "Lobby Computer" && Find("LobbyComputer", "Model") != null) continue;
                 Debug.Log("[Snowman] Importing sample: " + s.displayName);
                 if (s.Import()) any = true;
@@ -269,6 +270,7 @@ namespace SnowmanImprection.EditorTools
             var monsters = new GameObject("Monsters (no AI yet)").transform;
             AddHitbox(PlaceMonster(monsters, Find("Singularity_Quest", "Prefab"), map ? FindDeep(map, "BossSpawn_Arena") : null), 40f);
             AddHitbox(PlaceMonster(monsters, Find("ShardBorn_Quest", null), map ? FindFirstStartingWith(map, "MonsterSpawn_") : null), 34f);
+            AddSlushcrawler(PlaceMonster(monsters, Find("Slushcrawler_Quest", null), map ? (FindDeep(map, "MonsterSpawn_Forest_1") ?? FindDeep(map, "MonsterSpawn_Forest_0")) : null));
             SetLayer(monsters.gameObject, monsterLayer);
 
             // ---- boss summon pads on the giant crystals (stub)
@@ -466,6 +468,23 @@ namespace SnowmanImprection.EditorTools
             if (at) go.transform.SetPositionAndRotation(at.position, Quaternion.Euler(0, at.eulerAngles.y, 0));
             else go.transform.position = new Vector3(parent.childCount * 6f, 0, 20f);
             return go;
+        }
+
+        /// Slushcrawler: attacks with its Attack clip when you're in reach (50 damage when the slam lands),
+        /// and kills you with a black-background jumpscare. Edit the numbers on SlushcrawlerAttack.
+        static void AddSlushcrawler(GameObject monster)
+        {
+            if (!monster) return;
+            var dd = monster.AddComponent<DamageDealer>();
+            dd.damagePerHit = 50f;
+            dd.sourceName = "Slushcrawler";
+            var atk = monster.AddComponent<SnowmanImprection.Monsters.SlushcrawlerAttack>();
+            atk.damage = 50f;
+            atk.dealer = dd;
+            var js = monster.AddComponent<SnowmanImprection.Monsters.SlushcrawlerJumpscare>();
+            js.scareModel = AssetDatabase.LoadAssetAtPath<GameObject>(AssetDatabase.GetAssetPath(PrefabUtility.GetCorrespondingObjectFromSource(monster)));
+            var anim = monster.GetComponentInChildren<Animation>();
+            if (anim && anim.GetClip("Idle")) { anim.clip = anim.GetClip("Idle"); anim.playAutomatically = true; }
         }
 
         /// A trigger box around the monster's body + a DamageDealer, so touching it hurts (edit the numbers on it).

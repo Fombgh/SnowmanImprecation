@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.12.0 - 2026-12-16
+- New monster sample **Slushcrawler** (`Samples~/Slushcrawler`): the snowman player (new look, scarf and hat band) melted into a crawling zombie with a wide, jagged icicle-fanged grin. Its left arm is torn off (splintered stick stump in a torn, icy socket) and its right mitten holds the severed left arm by the broken end, so the left mitten at the far end reaches far in front of it.
+- Exported at in-game size to match the 1.8x player (about 0.8 m high, 2.6 m long including the stolen arm; the glTF root carries the 1.8 scale).
+- `Slushcrawler_PCVR.glb` (about 21k triangles) and `Slushcrawler_Quest.glb` (about 6.8k): one skinned mesh, 11 bones, clips Idle (2.4 s loop), Crawl (1 s loop, move it at 0.83 m/s), Attack (1.4 s, the slam lands at 0.57 s), Death (2 s) and Rise (3.5 s, a new zombie forms out of a puddle and rips off its own left arm).
+- `Slushcrawler_Infection_PCVR.glb` / `_Quest.glb`: the infection cutscene with the zombie, a player snowman and the new zombie. Clip KillPlayer (3.2 s): hooked with the severed arm, dragged down and bitten. Clip PlayerTurns (6 s): the dead player melts and sinks into the puddle, a new Slushcrawler rises from it with its left arm still on, grabs that arm, wrenches it, rips it out of the socket and swings it round to hold it by the broken end. The Rise clip on the main model does the same rise and rip (3.5 s).
+- `SlushcrawlerInfection` component (Runtime/Monsters): plays KillPlayer then PlayerTurns, fires onPlayerKilled / onZombieRisen and can spawn a real Slushcrawler prefab where the new one rose.
+- **Slushcrawler fights** (needs the health system from 0.11.0):
+  - `SlushcrawlerAttack`: when you're in reach it turns to you and plays its **Attack** clip. Damage only lands when the arm slams down (0.57 s in), and only if you're near where the mitten hits, so you can dodge. **50 damage** per slam (two slams kill), dealt through DamageDealer, so knockback, death and respawn work like the other monsters. Touching its body doesn't hurt.
+  - `SlushcrawlerJumpscare`: when a Slushcrawler kills you, the camera shows only the Slushcrawler on a **solid black background** as it lunges at your face playing its new **Jumpscare** clip (rears up, arm raised over its head, head thrashing), lit by a cold light. PlayerDeath still plays the scream, fades out and respawns you; its red pulse is turned off during this one so the background stays black.
+  - New clip **Jumpscare** (1.4 s) on the Slushcrawler models.
+  - Build Game Scene places a Slushcrawler at the forest monster spawn with both components (50 damage).
+- Source: `SourceArt/Slushcrawler` (build script, .blend, preview renders).
+
 ## 0.11.0 - 2026-12-16
 - **Player health and death** (`Runtime/Combat`):
   - `PlayerStats`: one per player. Health (100 by default), max health, alive/dead, deaths, what hit you last, time
