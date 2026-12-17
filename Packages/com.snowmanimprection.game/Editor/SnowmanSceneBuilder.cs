@@ -552,6 +552,8 @@ namespace SnowmanImprection.EditorTools
             rb.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
             var g = go.AddComponent<Grabbable>();
             g.grip = FindDeep(go.transform, "Pickaxe_Grip");
+            // a weapon: 10 damage per swing that lands on a monster (PickaxeWeapon finds the prong tips itself)
+            go.AddComponent<PickaxeWeapon>().damage = 10f;
             var prefab = PrefabUtility.SaveAsPrefabAsset(go, prefabPath);
             Object.DestroyImmediate(go);
             return prefab;
@@ -723,6 +725,10 @@ namespace SnowmanImprection.EditorTools
 
             // 20 health (weapons call MonsterHealth.Damage), and killing a player makes a new zombie.
             monster.AddComponent<SnowmanImprection.Monsters.MonsterHealth>().maxHealth = 20f;
+            // pickaxe hits: it flinches away from the blow and gets a small dark hole where it was struck
+            var react = monster.AddComponent<SnowmanImprection.Monsters.MonsterHitReaction>();
+            react.wounds = SnowmanImprection.Monsters.MonsterHitReaction.WoundStyle.DarkHole;
+            react.woundSize = 0.06f;
             var spreadC = monster.AddComponent<SnowmanImprection.Monsters.SlushcrawlerSpread>();
             var infectPath = Find("Slushcrawler_Infection_Quest", null);
             if (infectPath != null)
@@ -772,6 +778,18 @@ namespace SnowmanImprection.EditorTools
             monster.AddComponent<NetEntity>();
             var ai = monster.AddComponent<SnowmanImprection.Monsters.BroodpincerAI>();
             ai.level = SpiderLevel(spawn);
+
+            // 150 health (the pickaxe does 10). No Death clip in the model, so BroodpincerDeath drops it onto its
+            // back and curls its legs in. Pickaxe hits make it flinch and leave small bloody holes.
+            var hp = monster.AddComponent<SnowmanImprection.Monsters.MonsterHealth>();
+            hp.maxHealth = 150f;
+            hp.removeAfter = 30f;
+            monster.AddComponent<SnowmanImprection.Monsters.BroodpincerDeath>();
+            var react = monster.AddComponent<SnowmanImprection.Monsters.MonsterHitReaction>();
+            react.wounds = SnowmanImprection.Monsters.MonsterHitReaction.WoundStyle.BloodyHole;
+            react.woundSize = 0.07f;
+            react.flinchAngle = 18f;
+            react.bodyAngle = 6f;
         }
 
         /// SpiderSpawn_Deep2 -> 2. 0 (= work it out from the nearest room) for any other name.
