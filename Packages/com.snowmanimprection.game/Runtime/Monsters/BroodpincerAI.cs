@@ -359,14 +359,24 @@ namespace SnowmanImprection.Monsters
                 }
             }
 
-            // on the ceiling right above them: drop onto them
-            if (surface == SpiderSurfaceGraph.Surface.Ceiling && visible && Flat(head - transform.position).magnitude <= dropRange && TryStartDrop()) return;
+            // on the ceiling near them: crawl across the ceiling until it is right above them, then jump down onto
+            // the floor. If it can't get any closer across the ceiling (a hole, a ledge), it jumps down anyway.
+            if (surface == SpiderSurfaceGraph.Surface.Ceiling && visible)
+            {
+                float across = Flat(head - transform.position).magnitude;
+                if (across <= dropRange && TryStartDrop()) return;
+                if (across <= directRange)
+                {
+                    if (DirectStep(new Vector3(head.x, transform.position.y, head.z), chaseSpeed, dropRange * 0.5f)) { path = null; return; }
+                    if (TryStartDrop()) return;
+                }
+            }
 
             // close and on the floor: run straight at them
             if (surface == SpiderSurfaceGraph.Surface.Floor && visible && Time.time >= directBlockedUntil
                 && Vector3.Distance(head, transform.position) <= directRange)
             {
-                if (DirectStep(head, chaseSpeed)) { path = null; return; }
+                if (DirectStep(head, chaseSpeed, attack ? attack.attackRange * 0.8f : 2f)) { path = null; return; }
                 directBlockedUntil = Time.time + 1f;
             }
 
@@ -378,6 +388,7 @@ namespace SnowmanImprection.Monsters
                 PlanTo(visible ? head : lastKnown, SpiderSurfaceGraph.Costs.Even, null);
             }
             FollowPath(chaseSpeed);
+            if (speedNow <= 0f && visible) Turn(head - transform.position); // nowhere left to go: stare at them, don't spin
         }
 
         void StartAttack()
@@ -537,6 +548,8 @@ namespace SnowmanImprection.Monsters
             if (best < 0) return;
             path = graph.PathTo(best);
             pathIndex = 0; segS = 0f;
+            // skip points it is already standing on (replanning every moment would otherwise make it twitch round)
+            while (path != null && pathIndex < path.Count - 1 && Vector3.Distance(graph.nodes[path[pathIndex]].pos, transform.position) < 0.6f) pathIndex++;
             segFrom = transform.position; segFromN = transform.up;
         }
 
@@ -598,6 +611,7 @@ namespace SnowmanImprection.Monsters
                 pos = Vector3.Lerp(segFrom, n.pos, t);
                 up = Vector3.Slerp(segFromN, n.normal, t).normalized;
                 dir = n.pos - segFrom;
+                if (dir.sqrMagnitude < 0.25f) dir = transform.forward; // a tiny hop to a point it's already on: don't spin round
             }
             else { pos = segFrom; up = segFromN; dir = transform.forward; }
             transform.position = pos;
@@ -607,19 +621,22 @@ namespace SnowmanImprection.Monsters
 
         /// Runs straight across the floor at a point. Returns false if it can't (a wall, an edge, a hole,
         /// or the edge of its level is in the way).
-        bool DirectStep(Vector3 point, float speed)
+        /// Works on the floor and upside down on the ceiling: it moves across whatever surface it is on.
+        bool DirectStep(Vector3 point, float speed) => DirectStep(point, speed, attack ? attack.attackRange * 0.8f : 2f);
+
+        bool DirectStep(Vector3 point, float speed, float stopAt)
         {
             var pos = transform.position;
-            var to = Flat(point - pos);
+            var up = transform.up.y >= 0f ? Vector3.up : Vector3.down; // floor or ceiling
+            var to = Vector3.ProjectOnPlane(point - pos, up);
             float dist = to.magnitude;
-            float stopAt = attack ? attack.attackRange * 0.8f : 2f;
             if (dist <= stopAt) { speedNow = 0f; Turn(to); return true; }
             var dir = to / dist;
             float step = Mathf.Min(speed * Time.deltaTime, dist - stopAt);
-            if (Physics.SphereCast(pos + Vector3.up * 2f, 1.2f, dir, out _, step + 2f, surfaceLayers, QueryTriggerInteraction.Ignore)) return false;
+            if (Physics.SphereCast(pos + up * 2f, 1.2f, dir, out _, step + 2f, surfaceLayers, QueryTriggerInteraction.Ignore)) return false;
             var next = pos + dir * step;
-            if (!Physics.Raycast(next + Vector3.up * 2f, Vector3.down, out var g, 3.5f, surfaceLayers, QueryTriggerInteraction.Ignore) || g.normal.y < 0.6f) return false;
-            if (!OnMyLevel(g.point + Vector3.up * 0.5f)) return false;
+            if (!Physics.Raycast(next + up * 2f, -up, out var g, 3.5f, surfaceLayers, QueryTriggerInteraction.Ignore) || Vector3.Dot(g.normal, up) < 0.6f) return false;
+            if (!OnMyLevel(g.point + up * 0.5f)) return false;
             transform.position = g.point;
             Pose(g.normal, dir);
             speedNow = step / Mathf.Max(0.0001f, Time.deltaTime);
