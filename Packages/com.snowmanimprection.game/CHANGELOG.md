@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.17.0 - 2026-12-17
+- **Broodpincer AI.** Each spider lives on its own deep mine level and crawls over the floor, up the walls and across
+  the ceiling of that level's rooms and tunnels. It never leaves its level: it only moves over its own level's
+  "surface map", never steps over a drop-shaft hole, and ignores players who aren't on its level.
+  - Hunting (it hasn't seen you): it knows roughly where you are and creeps towards you at walking pace. If you're
+    3 or more rooms away it takes the longest way round (the route through the most rooms, no room twice), then
+    comes the short way. Hearing someone run nearby makes it stop taking the long way.
+  - Chasing (it has seen you): it runs at its Skitter speed (6.3 m/s), straight across the floor when you're close,
+    and drops off the ceiling onto you when you walk underneath. It gives up after 5 s without seeing you.
+  - Pincer strike: 100 damage when a pincer snaps shut near you (players start with 100 health).
+- New scripts in Runtime/Monsters: BroodpincerAI, BroodpincerAttack, SpiderSurfaceGraph. Every number is editable in the
+  Inspector. Select a spider in Play mode to see its crawl points (green floor, blue ceiling, yellow walls) and its path.
+- Build Game Scene sets the spiders up (level from the `SpiderSpawn_Deep<n>` marker name), so run it again after updating.
 ## 0.16.0 - 2026-12-17
 - **Zombies spread.** When a Slushcrawler kills a player, every headset plays the infection cutscene where the zombie
   is (it drags the player down and bites, the player melts, a new zombie rises and rips off its own arm), then a new
