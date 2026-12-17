@@ -98,6 +98,7 @@ namespace SnowmanImprection.Monsters
         NavMeshAgent agent;
         Animation legacyAnimation;
         Animator animator;
+        MonsterClipPlayer clipPlayer;
 
         PlayerStats target;
         uint targetPeer;
@@ -119,6 +120,7 @@ namespace SnowmanImprection.Monsters
             if (attack) attack.drivenByAI = true; // it attacks when the AI says so, on every headset
             legacyAnimation = GetComponentInChildren<Animation>();
             animator = GetComponentInChildren<Animator>();
+            clipPlayer = GetComponent<MonsterClipPlayer>();
             agent = GetComponent<NavMeshAgent>();
             if (!agent) agent = gameObject.AddComponent<NavMeshAgent>();
             agent.enabled = false;
@@ -449,7 +451,13 @@ namespace SnowmanImprection.Monsters
 
         void Play(string clip, bool speedOnly)
         {
-            if (legacyAnimation && legacyAnimation[clip] != null)
+            float speed = clip == crawlClip ? animSpeed : 1f;
+            if (clipPlayer && clipPlayer.Has(clip))
+            {
+                if (speedOnly) clipPlayer.SetSpeed(speed);
+                else clipPlayer.Play(clip, crossFade, true, false, speed);
+            }
+            else if (legacyAnimation && legacyAnimation[clip] != null)
             {
                 var st = legacyAnimation[clip];
                 st.wrapMode = WrapMode.Loop;

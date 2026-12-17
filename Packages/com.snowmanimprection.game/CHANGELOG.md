@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.15.1 - 2026-12-17
+- Fix: the Slushcrawler slid around in one pose instead of playing Crawl. glTFast imports .glb clips for Mecanim but
+  never saves an Animator Controller, so asking the Animator to play "Crawl" did nothing. New MonsterClipPlayer plays
+  the model's clips directly (smooth cross-fades, no controller needed); the AI, the Attack slam and the jumpscare use
+  it. Build Game Scene adds it with the clips from the model, so run Build Game Scene again after updating.
+
 ## 0.15.0 - 2026-12-17
 - **Head flashlight.** Press B on Quest (right controller) or Y on Steam Frame (right controller, needs Valve's Steam
   Frame Controller profile; without it the Frame acts like Touch and B works) to switch a spot light on your head on
