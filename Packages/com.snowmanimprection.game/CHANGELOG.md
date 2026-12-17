@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.15.3 - 2026-12-17
+- Fix: the Slushcrawler slid around in one pose instead of playing Crawl. glTFast imports .glb clips for Mecanim but
+  never saves an Animator Controller, so asking the Animator to play "Crawl" did nothing. New MonsterClipPlayer plays
+  the model's clips directly (smooth cross-fades, no controller needed); the AI, the Attack slam and the jumpscare use
+  it. Build Game Scene adds it with the clips from the model, so run Build Game Scene again after updating.
+
 ## 0.15.2 - 2026-12-17
 - Map v6: three spider spawn markers, `SpiderSpawn_Deep1`, `SpiderSpawn_Deep2` and `SpiderSpawn_Deep3`, one on each deep mine level and none on the upper mines. `MonsterSpawn_Mines_B_Deep2_Spider` is gone.
 - Build Game Scene places a Broodpincer at every `SpiderSpawn_` marker (3 spiders). If an older map has none, it falls back to one spider at `MonsterSpawn_Forest_2`.

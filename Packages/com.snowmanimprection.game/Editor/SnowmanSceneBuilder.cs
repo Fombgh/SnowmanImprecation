@@ -535,6 +535,19 @@ namespace SnowmanImprection.EditorTools
             var anim = monster.GetComponentInChildren<Animation>();
             if (anim && anim.GetClip("Idle")) { anim.clip = anim.GetClip("Idle"); anim.playAutomatically = true; }
 
+            // glTFast imports the clips for Mecanim but doesn't save an Animator Controller, so nothing plays
+            // through the Animator. MonsterClipPlayer plays the clips directly (Idle, Crawl, Attack, Jumpscare).
+            var modelPath = AssetDatabase.GetAssetPath(PrefabUtility.GetCorrespondingObjectFromSource(monster));
+            var clips = AssetDatabase.LoadAllAssetsAtPath(modelPath).OfType<AnimationClip>()
+                .Where(c => !c.name.StartsWith("__preview__")).ToArray();
+            if (clips.Length > 0 && !(anim && anim.GetClip("Crawl")))
+            {
+                var player = monster.AddComponent<SnowmanImprection.Monsters.MonsterClipPlayer>();
+                player.clips = clips;
+                atk.clipPlayer = player;
+            }
+            else if (clips.Length == 0) Debug.LogWarning("[Snowman] No animation clips found in " + modelPath + ": the Slushcrawler won't animate.");
+
             // Chase AI: one headset runs it (NetEntity picks which) and everyone sees the same zombie.
             monster.AddComponent<NetEntity>();
             var agent = monster.AddComponent<UnityEngine.AI.NavMeshAgent>();

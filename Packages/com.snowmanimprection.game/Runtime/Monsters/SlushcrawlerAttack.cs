@@ -45,6 +45,8 @@ namespace SnowmanImprection.Monsters
         [Header("Animation")]
         public Animation legacyAnimation;
         public Animator animator;
+        [Tooltip("Plays the model's clips without an Animator Controller (Build Game Scene adds it).")]
+        public MonsterClipPlayer clipPlayer;
         public string attackClip = "Attack";
         [Tooltip("Clip to go back to after attacking (Idle or Crawl).")]
         public string afterAttackClip = "Idle";
@@ -79,6 +81,7 @@ namespace SnowmanImprection.Monsters
         {
             if (!legacyAnimation) legacyAnimation = GetComponentInChildren<Animation>();
             if (!animator) animator = GetComponentInChildren<Animator>();
+            if (!clipPlayer) clipPlayer = GetComponent<MonsterClipPlayer>();
             if (!slamPoint) slamPoint = FindDeep(transform, "SeveredHand");
         }
 
@@ -142,6 +145,8 @@ namespace SnowmanImprection.Monsters
         float Play(string clip)
         {
             if (string.IsNullOrEmpty(clip)) return 0f;
+            if (clipPlayer && clipPlayer.Has(clip))
+                return clipPlayer.Play(clip, crossFade, loop: clip != attackClip, restart: clip == attackClip);
             if (legacyAnimation && legacyAnimation[clip] != null)
             {
                 var st = legacyAnimation[clip];

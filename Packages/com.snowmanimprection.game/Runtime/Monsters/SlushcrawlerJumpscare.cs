@@ -108,7 +108,15 @@ namespace SnowmanImprection.Monsters
 
             var anim = copy.GetComponentInChildren<Animation>();
             var animator = copy.GetComponentInChildren<Animator>();
-            if (anim && anim[jumpscareClip] != null) { anim[jumpscareClip].wrapMode = WrapMode.ClampForever; anim.Play(jumpscareClip); anim.Sample(); }
+            var myClips = GetComponent<MonsterClipPlayer>();
+            if ((!anim || anim[jumpscareClip] == null) && myClips && myClips.Has(jumpscareClip))
+            {   // the model's clips are Mecanim clips with no controller: play them straight on the copy
+                var cp = copy.GetComponent<MonsterClipPlayer>();
+                if (!cp) cp = copy.AddComponent<MonsterClipPlayer>();
+                cp.clips = myClips.clips; cp.startClip = "";
+                cp.Play(jumpscareClip, 0f, loop: false, restart: true);
+            }
+            else if (anim && anim[jumpscareClip] != null) { anim[jumpscareClip].wrapMode = WrapMode.ClampForever; anim.Play(jumpscareClip); anim.Sample(); }
             else if (animator) { animator.cullingMode = AnimatorCullingMode.AlwaysAnimate; animator.Play(jumpscareClip, 0, 0f); animator.Update(0f); }
 
             // aim its face (EyeCenter bone, else the top of the model) at the camera
