@@ -15,18 +15,14 @@ namespace SnowmanImprection.EditorTools
     {
         public const string GitUrl = "https://github.com/Fombgh/SnowmanImprecation.git?path=/Packages/com.snowmanimprection.game";
 
-        static string version;
-        /// This package's version, e.g. "0.13.1".
+        /// This package's version, e.g. "0.13.4". Read fresh every time: an update that changes no scripts
+        /// doesn't reload the editor, so a cached value would still name the old version.
         public static string Version
         {
             get
             {
-                if (version == null)
-                {
-                    var info = UnityEditor.PackageManager.PackageInfo.FindForAssembly(typeof(SnowmanSamples).Assembly);
-                    version = info != null ? info.version : "";
-                }
-                return version;
+                var info = UnityEditor.PackageManager.PackageInfo.FindForAssembly(typeof(SnowmanSamples).Assembly);
+                return info != null ? info.version : "";
             }
         }
 
@@ -34,7 +30,8 @@ namespace SnowmanImprection.EditorTools
         public static int Rank(string assetPath)
         {
             var p = (assetPath ?? "").Replace('\\', '/');
-            if (Version.Length > 0 && p.Contains("/Snowman Imprection/" + Version + "/")) return 2;
+            string v = Version;
+            if (v.Length > 0 && p.Contains("/Snowman Imprection/" + v + "/")) return 2;
             if (p.Contains("/Samples/")) return 1;
             return 0;
         }

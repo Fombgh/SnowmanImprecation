@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.13.4 - 2026-12-16
+- Build Game Scene could keep using the previous version's samples after an update that changed no scripts
+  (Unity doesn't reload then, and the version was remembered from before). It now reads the version every time,
+  so it picks the newest Lobby Computer, map and snowman. About (version) shows the right number too.
+
 ## 0.13.3 - 2026-12-16
 - Lobby computer: the keys sit on the keyboard again. The FBX was exported with Blender's "Apply Transform"
   (bake space transform), which mangles objects under a rotated parent: the keys came out standing up and off the
