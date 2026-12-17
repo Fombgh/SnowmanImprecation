@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.20.1 - 2026-12-17
+- Fix: a Broodpincer on the ceiling above you spun round on the spot instead of coming for you. It kept re-planning
+  a path to the ceiling point it was already standing on and turned towards each tiny hop. Now it ignores points it is
+  already on and stares at you when it has nowhere to go.
+- When it sees you below it, it crawls across the ceiling until it is right above you and jumps down onto the floor.
+  If it can't get closer across the ceiling (a hole or a ledge), it jumps down anyway. It still never lands outside
+  its own level.
+
 ## 0.20.0 - 2026-12-17
 - Every jumpscare now plays Anthony's new hit sound (`Runtime/Resources/SnowmanImprection/JumpscareHit.wav`). PlayerDeath
   uses it for every monster (**Same Sound For Every Jumpscare**, on by default; turn it off to let a monster's own
