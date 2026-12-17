@@ -432,6 +432,69 @@ namespace SnowmanImprection.EditorTools
             var mat = AssetDatabase.LoadAssetAtPath<Material>(matPath);
             if (!mat) { Directory.CreateDirectory(OutDir + "/Materials"); mat = SnowmanOS.UnlitMaterial(); AssetDatabase.CreateAsset(mat, matPath); }
             os.uiMaterial = mat; // keeps the unlit shader in builds
+
+            BuildShopBox(facing, screenTarget, deskTop, os);
+        }
+
+        /// The shop box (Lobby Computer sample), standing on the floor to the LEFT of the computer desk
+        /// (as seen by a player facing the screen), door towards the player. The SHOP tab sells from it.
+        static void BuildShopBox(Vector3 facing, Vector3 screenPos, float deskTop, SnowmanOS os)
+        {
+            var path = Find("ShopBox", "Model");
+            var asset = path != null ? AssetDatabase.LoadAssetAtPath<GameObject>(path) : null;
+            if (!asset) { Debug.LogWarning("[Snowman] ShopBox.fbx not found (Lobby Computer sample). No shop box."); return; }
+
+            var go = (GameObject)PrefabUtility.InstantiatePrefab(asset);
+            go.name = "Shop Box";
+            var root = go.transform;
+            var importRot = root.localRotation;
+            root.SetPositionAndRotation(Vector3.zero, importRot);
+            var body = FindDeep(root, "ShopBox_Body")?.GetComponent<Renderer>();
+            var door = FindDeep(root, "ShopBox_Door")?.GetComponent<Renderer>();
+            if (!body || !door) { Debug.LogWarning("[Snowman] ShopBox model is missing ShopBox_Body or ShopBox_Door."); Object.DestroyImmediate(go); return; }
+
+            // door side towards the player
+            Vector3 modelFacing = Vector3.ProjectOnPlane(door.bounds.center - body.bounds.center, Vector3.up).normalized;
+            var rot = Quaternion.LookRotation(facing, Vector3.up) * Quaternion.Inverse(Quaternion.LookRotation(modelFacing, Vector3.up));
+            // The map desk is 10 m wide with the computer in its middle. Stand the box just past the
+            // desk's left end, its front in line with the front of the desk. Floor = desk top - 1.25 m.
+            Vector3 playerLeft = Vector3.Cross(Vector3.up, facing).normalized; // facing points at the player, so this is the player's left
+            Vector3 centre = rot * body.bounds.center;
+            Vector3 target = screenPos + playerLeft * 6.3f + facing * 0.9f;
+            root.SetPositionAndRotation(new Vector3(target.x - centre.x, deskTop - 1.25f, target.z - centre.z), rot * importRot);
+
+            // the door moves, so it can't be part of the static (baked) world
+            foreach (var t in go.GetComponentsInChildren<Transform>(true)) GameObjectUtility.SetStaticEditorFlags(t.gameObject, (StaticEditorFlags)0);
+
+            var shop = go.AddComponent<ShopBox>();
+            shop.items = new[] { new ShopBox.Item { name = "PICKAXE", price = 0, description = "BREAKS ICE AND ROCK", prefab = PickaxePrefab() } };
+            os.shopBox = shop;
+        }
+
+        /// Assets/SnowmanImprection/Pickaxe.prefab: the pickaxe model with a Rigidbody and Grabbable.
+        static GameObject PickaxePrefab()
+        {
+            const string prefabPath = OutDir + "/Pickaxe.prefab";
+            var path = Find("Pickaxe", "Model");
+            var model = path != null ? AssetDatabase.LoadAssetAtPath<GameObject>(path) : null;
+            if (!model) return AssetDatabase.LoadAssetAtPath<GameObject>(prefabPath);
+
+            var go = (GameObject)PrefabUtility.InstantiatePrefab(model);
+            PrefabUtility.UnpackPrefabInstance(go, PrefabUnpackMode.Completely, InteractionMode.AutomatedAction);
+            go.name = "Pickaxe";
+            go.transform.SetPositionAndRotation(Vector3.zero, go.transform.localRotation);
+            // the import adds plain mesh colliders; a moving object needs a convex one
+            foreach (var c in go.GetComponentsInChildren<Collider>(true)) Object.DestroyImmediate(c);
+            var mf = go.GetComponentInChildren<MeshFilter>();
+            if (mf) { var mc = mf.gameObject.AddComponent<MeshCollider>(); mc.sharedMesh = mf.sharedMesh; mc.convex = true; }
+            var rb = go.AddComponent<Rigidbody>();
+            rb.mass = 1.5f; rb.interpolation = RigidbodyInterpolation.Interpolate;
+            rb.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
+            var g = go.AddComponent<Grabbable>();
+            g.grip = FindDeep(go.transform, "Pickaxe_Grip");
+            var prefab = PrefabUtility.SaveAsPrefabAsset(go, prefabPath);
+            Object.DestroyImmediate(go);
+            return prefab;
         }
 
         static void BuildPlaceholderComputer(Transform marker, Vector3 spawnPos)

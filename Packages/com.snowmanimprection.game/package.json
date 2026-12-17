@@ -1,6 +1,6 @@
 {
   "name": "com.snowmanimprection.game",
-  "version": "0.17.0",
+  "version": "0.18.0",
   "displayName": "Snowman Imprection",
   "description": "VR horror game for Quest 2, 3, 3S and Steam Frame: snowman player with mitten hands, gorilla-style arm locomotion, headset-shared multiplayer with proximity voice, the Snowman map and the ShardBorn, Singularity, Slushcrawler, Hoarclaw and Broodpincer monsters.",
   "unity": "2022.3",
@@ -41,7 +41,7 @@
     },
     {
       "displayName": "Lobby Computer",
-      "description": "Wooden lobby computer with mitten-sized keys and the Snowman OS screen (FBX, textures, font). Build Game Scene puts it on the lobby desk.",
+      "description": "Wooden lobby computer with mitten-sized keys and the Snowman OS screen, plus the shop box and pickaxe (FBX, textures, font). Build Game Scene puts them in the lobby.",
       "path": "Samples~/LobbyComputer"
     },
     {

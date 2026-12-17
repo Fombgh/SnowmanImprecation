@@ -10,6 +10,8 @@
 //   MICROPHONE  OPTION 1 mic on/off, OPTION 2 mic volume, OPTION 3 voice volume (other players)
 //   PLAYERS     who is in your room. 1-9 pick a player, 0 next page. OPTION 1 mute, OPTION 2 block,
 //               OPTION 3 report (press again to change the reason, ENTER sends it)
+//   SHOP        what the shop box next to the computer sells (a free pickaxe for now). 1-9 pick, ENTER buys:
+//               the box shakes, opens its door and the item is inside
 //   CREDITS
 // BACKSPACE deletes the last letter on the Room and Name tabs.
 //
@@ -24,7 +26,7 @@ namespace SnowmanImprection.Lobby
 {
     public class SnowmanOS : MonoBehaviour
     {
-        public enum Tab { Room, Name, Color, Microphone, Players, Credits }
+        public enum Tab { Room, Name, Color, Microphone, Players, Shop, Credits }
         public enum StartMode { DoNothing, QuickJoin, JoinCode }
 
         [Tooltip("What to do when the game starts, before anyone touches the computer.")]
@@ -60,7 +62,7 @@ namespace SnowmanImprection.Lobby
         public const int NameMax = 12;
         static readonly float[] MicSteps = { 0.25f, 0.5f, 0.75f, 1f, 1.5f, 2f, 3f };
         static readonly float[] VoiceSteps = { 0f, 0.25f, 0.5f, 0.75f, 1f, 1.5f, 2f };
-        static readonly string[] TabNames = { "ROOM", "NAME", "COLOR", "MICROPHONE", "PLAYERS", "CREDITS" };
+        static readonly string[] TabNames = { "ROOM", "NAME", "COLOR", "MICROPHONE", "PLAYERS", "SHOP", "CREDITS" };
 
         // ------------------------------------------------------------------ state
         public Tab CurrentTab { get; private set; } = Tab.Room;
@@ -136,11 +138,11 @@ namespace SnowmanImprection.Lobby
             }
 
             if (ui) Destroy(ui.gameObject);
-            pages.Clear(); tabBg.Clear(); tabLabels.Clear(); codeChars.Clear(); codeLines.Clear(); nameChars.Clear(); nameLines.Clear(); playerRows.Clear();
+            pages.Clear(); tabBg.Clear(); tabLabels.Clear(); codeChars.Clear(); codeLines.Clear(); nameChars.Clear(); nameLines.Clear(); playerRows.Clear(); shopRows.Clear();
             if (!screen) { Debug.LogWarning("[SnowmanOS] No object called Screen under " + name); return; }
             PlaceCanvas();
             DrawFrame();
-            DrawRoom(); DrawName(); DrawColor(); DrawMic(); DrawPlayers(); DrawCredits();
+            DrawRoom(); DrawName(); DrawColor(); DrawMic(); DrawPlayers(); DrawShop(); DrawCredits();
             built = true;
             ShowTab(CurrentTab);
             Refresh();
@@ -252,10 +254,10 @@ namespace SnowmanImprection.Lobby
             for (int i = 0; i < TabNames.Length; i++)
             {
                 Rect(ui, 0, y - 6, 380, 6, line, 2f, "TabLine");
-                var bg = Rect(ui, 0, y, 380, 94, panel, 1.5f, "Tab_" + TabNames[i]);
+                var bg = Rect(ui, 0, y, 380, 84, panel, 1.5f, "Tab_" + TabNames[i]);
                 tabBg.Add((bg, panel));
-                tabLabels.Add(Label(ui, TabNames[i], 190, y + 47, TabNames[i].Length > 8 ? 40 : 46, text));
-                y += 100f;
+                tabLabels.Add(Label(ui, TabNames[i], 190, y + 42, TabNames[i].Length > 8 ? 40 : 46, text));
+                y += 90f;
             }
             Rect(ui, 0, y - 6, 380, 6, line, 2f, "TabLine");
             Label(ui, "▲ ▼  CHANGE TAB", 190, 860, 26, dim);
@@ -373,6 +375,111 @@ namespace SnowmanImprection.Lobby
             playersPage = Label(p, "", 994, 790, 26, dim);
         }
 
+        // ------------------------------------------------------------------ shop
+        [Header("Shop")]
+        [Tooltip("The shop box next to the computer. Found in the scene when empty.")]
+        public ShopBox shopBox;
+        int shopSelected;
+        TextMesh shopName, shopPrice, shopDesc, shopStatus, shopHint;
+        readonly List<(Renderer bg, TextMesh name, TextMesh price)> shopRows = new();
+        readonly List<Renderer> shopIcon = new();
+
+        // the pickaxe as 14 x 14 pixel art: . empty, H head (iron), h head shade, W handle, w handle shade, G grip
+        static readonly string[] PickaxeArt =
+        {
+            "....hHHHHh....",
+            "..hHHHHHHHHh..",
+            ".hHHh.WW.hHHh.",
+            "hHh...WW...hHh",
+            "Hh....Ww....hH",
+            "H.....Ww.....H",
+            "......Ww......",
+            "......Ww......",
+            "......Ww......",
+            "......GG......",
+            "......GG......",
+            "......GG......",
+            "......Ww......",
+            "......hh......",
+        };
+
+        void DrawShop()
+        {
+            var p = NewPage(Tab.Shop);
+            Label(p, "SHOP:", 994, 140, 84, text);
+            // item list on the left
+            for (int i = 0; i < 4; i++)
+            {
+                float y = 230 + i * 80;
+                var bg = Rect(p, 420, y, 520, 70, panel, 1f, "ShopRow");
+                var nm = Label(p, "", 445, y + 35, 34, text, TextAnchor.MiddleLeft);
+                var pr = Label(p, "", 920, y + 35, 30, accent, TextAnchor.MiddleRight);
+                shopRows.Add((bg, nm, pr));
+            }
+            // item card on the right
+            Rect(p, 980, 230, 590, 470, panel, 1f, "ShopCard");
+            float px = 12f, ox = 1275 - 7 * px * 1.6f, oy = 255;
+            shopIcon.Clear();
+            for (int r = 0; r < PickaxeArt.Length; r++)
+                for (int c = 0; c < PickaxeArt[r].Length; c++)
+                {
+                    char ch = PickaxeArt[r][c];
+                    if (ch == '.') continue;
+                    Color col = ch switch
+                    {
+                        'H' => new Color32(170, 178, 190, 255), 'h' => new Color32(105, 112, 124, 255),
+                        'W' => new Color32(176, 120, 70, 255), 'w' => new Color32(122, 78, 40, 255),
+                        _ => new Color32(150, 25, 25, 255),
+                    };
+                    shopIcon.Add(Rect(p, ox + c * px * 1.6f, oy + r * px * 1.6f, px * 1.6f, px * 1.6f, col, 2f, "Pixel"));
+                }
+            shopName = Label(p, "", 1275, 560, 50, text);
+            shopPrice = Label(p, "", 1275, 612, 40, accent);
+            shopDesc = Label(p, "", 1275, 662, 26, dim);
+            shopHint = Label(p, "PRESS ENTER TO BUY", 994, 735, 34, accent);
+            shopStatus = Label(p, "", 994, 735, 34, amber);
+        }
+
+        ShopBox Shop => shopBox ? shopBox : (shopBox = ShopBox.Instance ? ShopBox.Instance : FindObjectOfType<ShopBox>());
+
+        void BuySelected()
+        {
+            var box = Shop;
+            if (!box || box.items == null || box.items.Length == 0) { Toast("THE SHOP BOX IS MISSING", true); return; }
+            shopSelected = Mathf.Clamp(shopSelected, 0, box.items.Length - 1);
+            var item = box.items[shopSelected];
+            if (box.Current != ShopBox.State.Idle) { Toast(box.Current == ShopBox.State.Waiting ? "TAKE YOUR LAST ITEM FIRST" : "THE BOX IS BUSY", true); return; }
+            if (item.price > 0) { Toast("YOU CAN'T AFFORD THAT YET", true); return; } // no money in the game yet
+            if (box.Buy(shopSelected)) Toast(item.name + " IS COMING! LOOK IN THE BOX");
+        }
+
+        void RefreshShop()
+        {
+            var box = Shop;
+            var items = box ? box.items : null;
+            int n = items?.Length ?? 0;
+            shopSelected = n == 0 ? 0 : Mathf.Clamp(shopSelected, 0, n - 1);
+            for (int i = 0; i < shopRows.Count; i++)
+            {
+                var row = shopRows[i];
+                bool show = i < n;
+                row.bg.gameObject.SetActive(show); row.name.gameObject.SetActive(show); row.price.gameObject.SetActive(show);
+                if (!show) continue;
+                bool sel = i == shopSelected;
+                SetColor(row.bg, sel ? accent * 0.45f + panel * 0.55f : panel);
+                row.name.text = $"{i + 1}  {items[i].name}";
+                row.price.text = items[i].price <= 0 ? "FREE" : items[i].price + " COINS";
+            }
+            bool any = n > 0;
+            foreach (var r in shopIcon) r.gameObject.SetActive(any && items[shopSelected].name.Contains("PICKAXE"));
+            shopName.text = any ? items[shopSelected].name : "NOTHING FOR SALE";
+            shopPrice.text = any ? (items[shopSelected].price <= 0 ? "FREE" : items[shopSelected].price + " COINS") : "";
+            shopDesc.text = any ? items[shopSelected].description : (box ? "" : "NO SHOP BOX IN THIS SCENE");
+            string st = box ? box.StatusText : "";
+            shopStatus.text = st;
+            shopHint.gameObject.SetActive(any && st.Length == 0);
+        }
+
         void DrawCredits()
         {
             var p = NewPage(Tab.Credits);
@@ -436,6 +543,11 @@ namespace SnowmanImprection.Lobby
                     if (k.kind == OSKey.Kind.Option1) { GameComputerAPI.ToggleMic(); Toast(GameComputerAPI.MicOn ? "MIC ON" : "MIC OFF"); }
                     else if (k.kind == OSKey.Kind.Option2) GameComputerAPI.MicVolume = NextStep(MicSteps, GameComputerAPI.MicVolume);
                     else if (k.kind == OSKey.Kind.Option3) GameComputerAPI.VoiceVolume = NextStep(VoiceSteps, GameComputerAPI.VoiceVolume);
+                    break;
+
+                case Tab.Shop:
+                    if (k.kind == OSKey.Kind.Character && k.character >= '1' && k.character <= '9') shopSelected = k.character - '1';
+                    else if (k.kind == OSKey.Kind.Enter || k.kind == OSKey.Kind.Option1) BuySelected();
                     break;
 
                 case Tab.Players:
@@ -516,6 +628,7 @@ namespace SnowmanImprection.Lobby
                 Tab.Name => "TYPE YOUR NAME     BACKSPACE  DELETE     ENTER  SAVE",
                 Tab.Color => "OPTION 1 / 2 / 3  RED / GREEN / BLUE     0-9  AMOUNT     ENTER  SAVE",
                 Tab.Microphone => "OPTION 1  MIC ON/OFF     OPTION 2  MIC VOLUME     OPTION 3  VOICE VOLUME",
+                Tab.Shop => "1-9  PICK ITEM     ENTER / OPTION 1  BUY",
                 Tab.Players => "1-9 PICK   0 PAGE   OPTION 1 MUTE   OPTION 2 BLOCK   OPTION 3 REPORT",
                 _ => "▲ ▼  CHANGE TAB",
             };
@@ -613,6 +726,10 @@ namespace SnowmanImprection.Lobby
                     for (int i = 0; i < micMeter.Length; i++)
                         SetColor(micMeter[i], i < lit ? (i < 12 ? accent : i < 16 ? amber : warn) : panel);
                     micWarn.text = !GameComputerAPI.HasMicPermission && mic ? "NO MICROPHONE PERMISSION: ALLOW IT IN THE HEADSET SETTINGS" : "";
+                    break;
+
+                case Tab.Shop:
+                    RefreshShop();
                     break;
 
                 case Tab.Players:

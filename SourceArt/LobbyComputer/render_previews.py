@@ -29,7 +29,7 @@ cube("Rug", (-6, -6, 0), (6, 3, 0.04), solid("M_Rug", (0.35, 0.06, 0.05)))
 
 # snowman at 1.8x, eye about 2.45 m up (a typical Gorilla Tag crouch: 1.36 m real)
 bpy.ops.wm.append(directory="/mnt/project-files/snowman-player/SnowmanPlayer.blend/Object/", files=[{"name": n} for n in
-    ("SnowmanPlayer", "Arm_L", "Arm_R", "Mitten_L", "Mitten_R", "Snowman_Body", "Snowman_Head")])
+    ("SnowmanPlayer", "Mesh_Arm_L", "Mesh_Arm_R", "Mesh_Mitten_L", "Mesh_Mitten_R", "Mesh_Snowman_Body", "Mesh_Snowman_Head")])
 arm = bpy.data.objects["SnowmanPlayer"]
 S = 1.8
 arm.scale = (S, S, S); arm.rotation_euler = (0, 0, math.radians(180))  # face +Y
@@ -100,7 +100,7 @@ shots = {
     "keys_close": ((2.6, -2.6, 3.0), (0.9, -0.7, 1.45), 32),
 }
 only = sys.argv[sys.argv.index("--only") + 1].split(",") if "--only" in sys.argv else list(shots)
-head = bpy.data.objects["Snowman_Head"]; body = bpy.data.objects["Snowman_Body"]
+head = bpy.data.objects["Mesh_Snowman_Head"]; body = bpy.data.objects["Mesh_Snowman_Body"]
 for n in only:
     loc, tgt, lens = shots[n]
     scn.camera = cam(n, loc, tgt, lens)

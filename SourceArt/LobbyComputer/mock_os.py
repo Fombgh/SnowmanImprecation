@@ -6,13 +6,14 @@ import os; os.makedirs(OUT, exist_ok=True)
 FONT = "/usr/share/fonts/truetype/dejavu/DejaVuSansMono-Bold.ttf"
 BG = (6, 8, 14); PANEL = (14, 19, 30); LINE = (225, 235, 250); TEXT = (238, 244, 255); DIM = (120, 135, 160)
 ACC = (139, 195, 74); WARN = (235, 90, 80); AMBER = (240, 190, 70)
-TABS = ["ROOM", "NAME", "COLOR", "MICROPHONE", "PLAYERS", "CREDITS"]
+TABS = ["ROOM", "NAME", "COLOR", "MICROPHONE", "PLAYERS", "SHOP", "CREDITS"]
 FOOT = {
     "ROOM": "ENTER  JOIN CODE     OPTION 1  QUICK JOIN     OPTION 2  LEAVE     OPTION 3  RANDOM CODE",
     "NAME": "TYPE YOUR NAME     BACKSPACE  DELETE     ENTER  SAVE",
     "COLOR": "OPTION 1 / 2 / 3  RED / GREEN / BLUE     0-9  AMOUNT     ENTER  SAVE",
     "MICROPHONE": "OPTION 1  MIC ON/OFF     OPTION 2  MIC VOLUME     OPTION 3  VOICE VOLUME",
     "PLAYERS": "1-9  PICK PLAYER     OPTION 1  MUTE / UNMUTE     OPTION 2 / 3  PAGE",
+    "SHOP": "1-9  PICK ITEM     ENTER / OPTION 1  BUY",
     "CREDITS": "▲ ▼  CHANGE TAB",
 }
 fonts = {}
@@ -36,9 +37,9 @@ def frame(tab, net="ONLINE", room="ROOM SNOW7   4/20", mic=True):
     for i, n in enumerate(TABS):
         s.rect(0, y - 6, 380, 6, LINE)
         on = n == tab
-        s.rect(0, y, 380, 94, ACC if on else PANEL)
-        s.text(n, 190, y + 47, 40 if len(n) > 8 else 46, (255, 255, 255) if on else TEXT)
-        y += 100
+        s.rect(0, y, 380, 84, ACC if on else PANEL)
+        s.text(n, 190, y + 42, 40 if len(n) > 8 else 46, (255, 255, 255) if on else TEXT)
+        y += 90
     s.rect(0, y - 6, 380, 6, LINE)
     s.text("▲ ▼  CHANGE TAB", 190, 860, 26, DIM)
     s.rect(388, 0, 1212, 76, PANEL)
@@ -123,6 +124,27 @@ for i, (n, info, c, me, talk) in enumerate(rows):
     s.text(info, 1500, y + 29, 26, WARN if "MUTED" in info else DIM, "rm")
     if talk: s.rect(1520, y + 19, 20, 20, ACC)
 s.im.save(OUT + "os_players.png")
+# SHOP
+ART = ["....hHHHHh....", "..hHHHHHHHHh..", ".hHHh.WW.hHHh.", "hHh...WW...hHh", "Hh....Ww....hH", "H.....Ww.....H", "......Ww......",
+       "......Ww......", "......Ww......", "......GG......", "......GG......", "......GG......", "......Ww......", "......hh......"]
+PAL = {"H": (170, 178, 190), "h": (105, 112, 124), "W": (176, 120, 70), "w": (122, 78, 40), "G": (150, 25, 25)}
+def shop(status=None):
+    s = frame("SHOP")
+    s.text("SHOP:", 994, 140, 84, TEXT)
+    y = 230
+    s.rect(420, y, 520, 70, tuple(int(a * 0.45 + b * 0.55) for a, b in zip(ACC, PANEL)))
+    s.text("1  PICKAXE", 445, y + 35, 34, TEXT, "lm"); s.text("FREE", 920, y + 35, 30, ACC, "rm")
+    s.rect(980, 230, 590, 470, PANEL)
+    px = 19.2; ox = 1275 - 7 * px; oy = 255
+    for r, row in enumerate(ART):
+        for c, ch in enumerate(row):
+            if ch != ".": s.rect(ox + c * px, oy + r * px, px, px, PAL[ch])
+    s.text("PICKAXE", 1275, 560, 50, TEXT); s.text("FREE", 1275, 612, 40, ACC); s.text("BREAKS ICE AND ROCK", 1275, 662, 26, DIM)
+    if status: s.text(status, 994, 735, 34, AMBER); s.text("PICKAXE IS COMING! LOOK IN THE BOX", 994, 792, 36, ACC)
+    else: s.text("PRESS ENTER TO BUY", 994, 735, 34, ACC)
+    return s
+shop().im.save(OUT + "os_shop.png")
+shop("YOUR ITEM IS ON ITS WAY...").im.save(OUT + "os_shop_buying.png")
 # CREDITS
 s = frame("CREDITS")
 s.text("CREDITS", 994, 150, 84, TEXT)
@@ -132,8 +154,8 @@ for l in ["SNOWMAN IMPRECTION", "", "A GAME BY", "FOMBGH", "", "SNOWMAN OS V1.0"
     y += 30 if not l else 60
 s.im.save(OUT + "os_credits.png")
 # contact sheet
-ims = [Image.open(OUT + f"os_{n}.png").resize((800, 450)) for n in ["room", "name", "color", "mic", "players", "credits"]]
-sheet = Image.new("RGB", (1620, 1390), (40, 40, 40))
+ims = [Image.open(OUT + f"os_{n}.png").resize((800, 450)) for n in ["room", "name", "color", "mic", "players", "shop", "credits", "shop_buying"]]
+sheet = Image.new("RGB", (1620, 1850), (40, 40, 40))
 for i, im in enumerate(ims): sheet.paste(im, (10 + (i % 2) * 810 - 0, 10 + (i // 2) * 460))
 sheet.save(OUT + "os_all_tabs.png")
 print("ok")
