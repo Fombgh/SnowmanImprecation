@@ -1,9 +1,9 @@
 # Changelog
 
 ## 0.16.0 - 2026-12-17
-- **Shop**: a new SHOP tab on the lobby computer (above Credits) and a **shop box** standing on the floor to the left of the computer desk. It's a wooden box with a door, a SHOP sign and a lamp, a bit taller than the snowman (1.6 x 1.5 x 2.1 m). Buy something and the box shakes, its lamp flashes, the door swings open and the item is standing inside. Take it out and the door closes a few seconds later.
+- **Shop**: a new SHOP tab on the lobby computer (above Credits) and an industrial **shop box** standing on the floor to the left of the computer desk: steel plates with rivets, hazard stripes, side vents, a pipe, a warning beacon and a green ready light (1.6 x 1.5 x 2.2 m, a bit taller than the snowman). Buy something and the box shakes, the beacon flashes and the steel shutter door slides UP: the lower panel picks up the upper one and both stop inside the housing above the opening, below the roof. The item is standing inside. Take it out and the door slides back down a few seconds later.
 - One item for now: a **pickaxe**, free. Squeeze the grip with a mitten on it to pick it up, let go to drop or throw it (`Grabbable`). Each player gets their own pickaxe (not synced over the network yet).
-- New files in the Lobby Computer sample: `ShopBox.fbx`, `Pickaxe.fbx`, `Textures/T_ShopSign.png`. Run Build Game Scene again to get the box; it makes `Assets/SnowmanImprection/Pickaxe.prefab`.
+- New files in the Lobby Computer sample: `ShopBox.fbx`, `Pickaxe.fbx`, `Textures/T_ShopSign.png`, `T_ShopMetal.png`, `T_Hazard.png`. Run Build Game Scene again to get the box; it makes `Assets/SnowmanImprection/Pickaxe.prefab`.
 - `ShopBox.items` lists what the shop sells (name, price, description, prefab). Prices above 0 say "can't afford" until there's money in the game.
 
 ## 0.15.4 - 2026-12-17
