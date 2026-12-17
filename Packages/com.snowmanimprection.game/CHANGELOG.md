@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.24.0 - 2026-12-17
+- **Forest ambience.** A looping haunted-forest ambience plays outside in the snowy forest below the lobby tower and
+  fades out over 2.5 s when you go up into the lobby or into the mines (where the mines ambience takes over). Silent
+  in the lobby, the boss arena and the crystal cave. MinesAmbience is now Runtime/Audio/AreaAmbience, which runs both.
+  It plays Resources/SnowmanImprection/Sounds/ForestAmbience if there is one (drop your own ForestAmbience.ogg in
+  Assets/Resources/SnowmanImprection/Sounds/), else a built-in generated wind-in-the-pines loop.
+
 ## 0.23.0 - 2026-12-17
 - **Mines ambience.** A looping cave ambience plays everywhere in the mines (entrance hall, upper tunnels, The Drop
   and all 3 deep levels) and fades in and out over 2.5 s as you cross in or out. It's silent in the lobby, outside,
