@@ -281,10 +281,12 @@ namespace SnowmanImprection.EditorTools
             AddHitbox(PlaceMonster(monsters, Find("Singularity_Quest", "Prefab"), map ? FindDeep(map, "BossSpawn_Arena") : null), 40f);
             AddHitbox(PlaceMonster(monsters, Find("ShardBorn_Quest", null), map ? FindFirstStartingWith(map, "MonsterSpawn_") : null), 34f);
             AddSlushcrawler(PlaceMonster(monsters, Find("Slushcrawler_Quest", null), map ? (FindDeep(map, "MonsterSpawn_Forest_1") ?? FindDeep(map, "MonsterSpawn_Forest_0")) : null), respawn);
-            // Hoarclaw and Broodpincer: models only (no AI or damage yet), in the Mines
+            // Hoarclaw: model only (no AI or damage yet), in the Mines
             var mineSpawns = map ? map.GetComponentsInChildren<Transform>(true).Where(t => t.name.StartsWith("MonsterSpawn_Mines_")).OrderBy(t => t.name).ToList() : new List<Transform>();
             PlaceMonster(monsters, Find("Hoarclaw_Quest", null), mineSpawns.Count > 0 ? mineSpawns[0] : (map ? FindDeep(map, "MonsterSpawn_ShaftBottom") : null));
-            PlaceMonster(monsters, Find("Broodpincer_Quest", null), mineSpawns.Count > 1 ? mineSpawns[1] : (map ? FindDeep(map, "MonsterSpawn_Forest_2") : null));
+            // Broodpincer: one spider on each of the 3 deep mine levels (SpiderSpawn_Deep1..3), none on the upper mines
+            foreach (var spot in SpiderSpawns(map))
+                PlaceMonster(monsters, Find("Broodpincer_Quest", null), spot);
             SetLayer(monsters.gameObject, monsterLayer);
 
             // ---- the NavMesh monsters crawl around on (baked now from the map's colliders)
@@ -498,6 +500,14 @@ namespace SnowmanImprection.EditorTools
             return null;
         }
 
+        /// The map's spider spawn markers, deep level 1 first. Maps older than 0.15.2 have none: then one spider in the forest.
+        static List<Transform> SpiderSpawns(Transform map)
+        {
+            var spots = map ? map.GetComponentsInChildren<Transform>(true).Where(t => t.name.StartsWith("SpiderSpawn_")).OrderBy(t => t.name).ToList() : new List<Transform>();
+            if (spots.Count == 0) spots.Add(map ? FindDeep(map, "MonsterSpawn_Forest_2") : null);
+            return spots;
+        }
+
         static GameObject PlaceMonster(Transform parent, string assetPath, Transform at)
         {
             if (assetPath == null) return null;
@@ -524,6 +534,19 @@ namespace SnowmanImprection.EditorTools
             js.scareModel = AssetDatabase.LoadAssetAtPath<GameObject>(AssetDatabase.GetAssetPath(PrefabUtility.GetCorrespondingObjectFromSource(monster)));
             var anim = monster.GetComponentInChildren<Animation>();
             if (anim && anim.GetClip("Idle")) { anim.clip = anim.GetClip("Idle"); anim.playAutomatically = true; }
+
+            // glTFast imports the clips for Mecanim but doesn't save an Animator Controller, so nothing plays
+            // through the Animator. MonsterClipPlayer plays the clips directly (Idle, Crawl, Attack, Jumpscare).
+            var modelPath = AssetDatabase.GetAssetPath(PrefabUtility.GetCorrespondingObjectFromSource(monster));
+            var clips = AssetDatabase.LoadAllAssetsAtPath(modelPath).OfType<AnimationClip>()
+                .Where(c => !c.name.StartsWith("__preview__")).ToArray();
+            if (clips.Length > 0 && !(anim && anim.GetClip("Crawl")))
+            {
+                var player = monster.AddComponent<SnowmanImprection.Monsters.MonsterClipPlayer>();
+                player.clips = clips;
+                atk.clipPlayer = player;
+            }
+            else if (clips.Length == 0) Debug.LogWarning("[Snowman] No animation clips found in " + modelPath + ": the Slushcrawler won't animate.");
 
             // Chase AI: one headset runs it (NetEntity picks which) and everyone sees the same zombie.
             monster.AddComponent<NetEntity>();
