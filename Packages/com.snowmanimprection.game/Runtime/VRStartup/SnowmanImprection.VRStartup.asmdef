@@ -1,0 +1,16 @@
+{
+    "name": "SnowmanImprection.VRStartup",
+    "rootNamespace": "SnowmanImprection.XR",
+    "references": [
+        "Unity.XR.Management"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}
