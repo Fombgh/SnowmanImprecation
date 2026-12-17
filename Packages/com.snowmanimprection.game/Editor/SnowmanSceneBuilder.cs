@@ -271,10 +271,10 @@ namespace SnowmanImprection.EditorTools
             AddHitbox(PlaceMonster(monsters, Find("Singularity_Quest", "Prefab"), map ? FindDeep(map, "BossSpawn_Arena") : null), 40f);
             AddHitbox(PlaceMonster(monsters, Find("ShardBorn_Quest", null), map ? FindFirstStartingWith(map, "MonsterSpawn_") : null), 34f);
             AddSlushcrawler(PlaceMonster(monsters, Find("Slushcrawler_Quest", null), map ? (FindDeep(map, "MonsterSpawn_Forest_1") ?? FindDeep(map, "MonsterSpawn_Forest_0")) : null));
-            // Hoarclaw and Broodpincer: models only (no AI or damage yet), in the Mines
+            // Hoarclaw (model only) and Broodpincer (hurts to touch, own jumpscare), in the Mines
             var mineSpawns = map ? map.GetComponentsInChildren<Transform>(true).Where(t => t.name.StartsWith("MonsterSpawn_Mines_")).OrderBy(t => t.name).ToList() : new List<Transform>();
             PlaceMonster(monsters, Find("Hoarclaw_Quest", null), mineSpawns.Count > 0 ? mineSpawns[0] : (map ? FindDeep(map, "MonsterSpawn_ShaftBottom") : null));
-            PlaceMonster(monsters, Find("Broodpincer_Quest", null), mineSpawns.Count > 1 ? mineSpawns[1] : (map ? FindDeep(map, "MonsterSpawn_Forest_2") : null));
+            AddBroodpincer(PlaceMonster(monsters, Find("Broodpincer_Quest", null), mineSpawns.Count > 1 ? mineSpawns[1] : (map ? FindDeep(map, "MonsterSpawn_Forest_2") : null)));
             SetLayer(monsters.gameObject, monsterLayer);
 
             // ---- boss summon pads on the giant crystals (stub)
@@ -508,6 +508,19 @@ namespace SnowmanImprection.EditorTools
             atk.damage = 50f;
             atk.dealer = dd;
             var js = monster.AddComponent<SnowmanImprection.Monsters.SlushcrawlerJumpscare>();
+            js.scareModel = AssetDatabase.LoadAssetAtPath<GameObject>(AssetDatabase.GetAssetPath(PrefabUtility.GetCorrespondingObjectFromSource(monster)));
+            var anim = monster.GetComponentInChildren<Animation>();
+            if (anim && anim.GetClip("Idle")) { anim.clip = anim.GetClip("Idle"); anim.playAutomatically = true; }
+        }
+
+        /// Broodpincer: touching it does 50 damage, and it kills you with its own black-background jumpscare.
+        static void AddBroodpincer(GameObject monster)
+        {
+            if (!monster) return;
+            AddHitbox(monster, 50f);
+            var dd = monster.GetComponent<DamageDealer>();
+            if (dd) dd.sourceName = "Broodpincer";
+            var js = monster.AddComponent<SnowmanImprection.Monsters.BroodpincerJumpscare>();
             js.scareModel = AssetDatabase.LoadAssetAtPath<GameObject>(AssetDatabase.GetAssetPath(PrefabUtility.GetCorrespondingObjectFromSource(monster)));
             var anim = monster.GetComponentInChildren<Animation>();
             if (anim && anim.GetClip("Idle")) { anim.clip = anim.GetClip("Idle"); anim.playAutomatically = true; }

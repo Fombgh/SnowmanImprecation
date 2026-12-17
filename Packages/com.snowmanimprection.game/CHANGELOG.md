@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.14.0 - 2026-12-16
+- **Broodpincer jumpscare**, like the Slushcrawler's: when the spider kills you everything goes pure black and it lunges at your face with its new **Jumpscare** clip (1.4 s: fangs spread, pincers snapping, front legs raised), then you respawn. Component: `BroodpincerJumpscare`.
+- Build Game Scene now gives the Broodpincer a hitbox (50 damage, so two touches kill) and the jumpscare. It still has no AI or attacks.
+- Fixed the Slushcrawler jumpscare's aim at the 1.8x player size: its face stopped too high and almost on top of the camera. It now stops at Face Distance, level with your eyes.
+- New Inspector settings on both jumpscares: Face Light Range and Face Light Offset.
+
 ## 0.13.4 - 2026-12-16
 - Build Game Scene could keep using the previous version's samples after an update that changed no scripts
   (Unity doesn't reload then, and the version was remembered from before). It now reads the version every time,
