@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.23.0 - 2026-12-17
+- **Mines ambience.** A looping cave ambience plays everywhere in the mines (entrance hall, upper tunnels, The Drop
+  and all 3 deep levels) and fades in and out over 2.5 s as you cross in or out. It's silent in the lobby, outside,
+  in the boss arena and in the crystal cave. Runtime/Audio/MinesAmbience works out where you are from the map floor
+  under your head (by piece name) and starts by itself, no scene rebuild needed.
+  It plays Resources/SnowmanImprection/Sounds/MinesAmbience if there is one (drop your own MinesAmbience.ogg in
+  Assets/Resources/SnowmanImprection/Sounds/), else a built-in generated cave rumble (Mines_AmbienceFallback).
+
 ## 0.22.2 - 2026-12-17
 - Built PC game starts in VR more reliably (Runtime/VRStartup). A build uses the PC's default OpenXR runtime,
   not the editor's Play Mode Headset choice, so on a PC whose default isn't SteamVR a Steam Frame started flat.
