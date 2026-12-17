@@ -119,6 +119,7 @@ namespace SnowmanImprection.Monsters
 
         void Awake()
         {
+            MonsterSounds.On(gameObject).UseSlushcrawler(this); // chase / ambient / footstep sounds
             net = GetComponent<NetEntity>();
             attack = GetComponent<SlushcrawlerAttack>();
             if (attack) attack.drivenByAI = true; // it attacks when the AI says so, on every headset

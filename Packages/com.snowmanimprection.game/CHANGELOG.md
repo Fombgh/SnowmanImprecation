@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.21.0 - 2026-12-17
+- **Sounds.** All made from noise and oscillators by SourceArt/Sounds/make_sounds.py (no recordings, free to ship),
+  in Runtime/Resources/SnowmanImprection/Sounds. Everything is 3D and fades to silence at its range.
+  - **Slushcrawler zombie:** wet breathing + gurgling while it wanders, random moans, a screech when it starts
+    chasing you, a snarling loop while it chases and slushy drags as it crawls (paced by how fast it really moves).
+  - **Broodpincer spider:** quiet chittering when idle, clicking leg taps when it walks (fast clatter when it runs),
+    a hiss when it spots you and a mandible-clatter loop while it chases.
+  - Monsters add MonsterSounds by themselves. Every headset plays them from the synced mode and position, so
+    everyone hears the same monster. Dead monsters go quiet.
+  - **Lobby computer keys** click (big keys a bit deeper). **Shop box** whirs and rattles while it makes the item,
+    then dings and the shutter rolls up.
+  - **Hands hitting the ground:** snow crunch, rock knock or wood thud (guessed from what you touch), louder the
+    harder you hit. Other players' hand taps are heard too: the pose flags byte now carries which hands touch
+    (bits 1-2; older builds ignore them). NetPlayer adds HandTapSounds by itself.
+  - No need to rebuild the scene.
+
 ## 0.20.3 - 2026-12-17
 - **The deepest mine level (3) is more dangerous:** a second Broodpincer and 5 Slushcrawlers. Build Game Scene puts
   them in level 3's rooms (Patrol_Deep3_* markers): the spider in the room furthest from the landing and the first
