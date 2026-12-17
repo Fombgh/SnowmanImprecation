@@ -320,5 +320,5 @@ for im in bpy.data.images: im.pack()
 bpy.ops.wm.save_as_mainfile(filepath=os.path.join(OUT, "LobbyComputer.blend"))
 bpy.ops.export_scene.fbx(filepath=os.path.join(OUT, "LobbyComputer.fbx"), use_selection=False, object_types={"MESH", "EMPTY"},
                          apply_unit_scale=True, apply_scale_options="FBX_SCALE_ALL", axis_forward="-Z", axis_up="Y",
-                         bake_space_transform=True, mesh_smooth_type="FACE", path_mode="STRIP", embed_textures=False)
+                         bake_space_transform=False, mesh_smooth_type="FACE", path_mode="STRIP", embed_textures=False)
 print("DONE")
