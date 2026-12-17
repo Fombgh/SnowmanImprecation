@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.14.1 - 2026-12-17
+- Snowman model: mittens were inside-out (faces pointing inward), so they looked see-through in Unity. All faces now point outward.
+- The snowman's body follows your head again and the stick arms reach your mittens. Unity's "Strip Bones" import option
+  was deleting the snowman's helper bones (eye point, wrists, closed-mitten poses), which switched SnowmanAvatar off.
+  The model now always imports with Strip Bones off. Mesh objects are renamed `Mesh_*` so they never share a name with a bone.
+- Run Build Game Scene again (it replaces the old sample copy).
+
 ## 0.14.0 - 2026-12-17
 - **The Slushcrawler now hunts you** (Runtime/Monsters/SlushcrawlerAI). It wanders around its forest spawn, notices
   players it can see in front of it (20 m), anyone within 4 m, and anyone running fast within 10 m, then crawls after

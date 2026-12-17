@@ -153,14 +153,22 @@ namespace SnowmanImprection.Player
 
             body = Find("Body"); head = Find("Head"); eye = Find("EyeCenter");
             var nose = Find("NoseTip");
-            if (!body || !head || !eye || !nose)
+            if (!body || !head)
             {
-                Debug.LogError("SnowmanAvatar: put this on the SnowmanPlayer model (bones Body, Head, EyeCenter, NoseTip not found).", this);
+                Debug.LogError("SnowmanAvatar: put this on the SnowmanPlayer model (bones Body and Head not found).", this);
                 enabled = false; return;
+            }
+            if (!eye || !nose)
+                Debug.LogWarning("SnowmanAvatar: helper bones missing. Select SnowmanPlayer.fbx, Rig tab, turn OFF Strip Bones, Apply.", this);
+            if (!eye)
+            {   // fallback: a point inside the front of the head
+                eye = new GameObject("EyeCenter (auto)").transform;
+                eye.SetParent(head, false);
+                eye.position = head.position + transform.forward * 0.1f * transform.lossyScale.x + Vector3.up * 0.1f * transform.lossyScale.x;
             }
 
             // Model's own frame from the rest pose: forward = towards the carrot nose, up = world up.
-            Vector3 fwd = Vector3.ProjectOnPlane(nose.position - head.position, Vector3.up);
+            Vector3 fwd = Vector3.ProjectOnPlane(nose ? nose.position - head.position : transform.forward, Vector3.up);
             Quaternion frame = Quaternion.LookRotation(fwd.sqrMagnitude > 1e-6f ? fwd : transform.forward, Vector3.up);
             Quaternion inv = Quaternion.Inverse(frame);
 
@@ -181,6 +189,7 @@ namespace SnowmanImprection.Player
         void SetupSide(Side s, string sfx, Quaternion inv)
         {
             s.hand = Find("Hand_" + sfx); s.wrist = Find("Wrist_" + sfx); s.arm = Find("Arm_" + sfx);
+            if (!s.wrist) s.wrist = s.hand; // stick reaches the mitten centre instead of the cuff
             if (s.hand) s.handRel = inv * s.hand.rotation;
             s.fingers = MakeCurl("Fingers_" + sfx);
             s.thumb = MakeCurl("Thumb_" + sfx);
@@ -277,7 +286,8 @@ namespace SnowmanImprection.Player
 
         static Transform FindDeep(Transform t, string n)
         {
-            if (t.name == n) return t;
+            // bones only: a mesh object with the same name (older exports) must not be picked
+            if (t.name == n && !t.GetComponent<Renderer>()) return t;
             for (int i = 0; i < t.childCount; i++)
             {
                 var r = FindDeep(t.GetChild(i), n);
