@@ -148,6 +148,7 @@ namespace SnowmanImprection.Monsters
 
         void Awake()
         {
+            MonsterSounds.On(gameObject).UseBroodpincer(this); // chase / ambient / footstep sounds
             net = GetComponent<NetEntity>();
             attack = GetComponent<BroodpincerAttack>();
             clipPlayer = GetComponent<MonsterClipPlayer>();
