@@ -17,7 +17,9 @@
 //   * summon pads on the 4 giant crystals (stub: logs + an event, no boss spawn yet)
 //   * no headset? desktop test controls take over (mouse + WASD), see DesktopTestControls
 //   * no lobby server? the game hosts one itself on 127.0.0.1 (LocalLobbyHost)
-// Saved to Assets/Scenes/SnowmanImprection.unity and added to Build Settings.
+//   * a BE THE MONSTER pedestal in the lobby, and the Be the Monster scene (see SnowmanSceneBuilder.Modes.cs)
+// Saved to Assets/Scenes/SnowmanImprection.unity and Assets/Scenes/SnowmanImprection_BeTheMonster.unity,
+// both added to Build Settings.
 
 using System.Collections.Generic;
 using System.IO;
@@ -37,7 +39,7 @@ using TrackedPoseDriver = UnityEngine.InputSystem.XR.TrackedPoseDriver;
 
 namespace SnowmanImprection.EditorTools
 {
-    public static class SnowmanSceneBuilder
+    public static partial class SnowmanSceneBuilder
     {
         const string ScenePath = "Assets/Scenes/SnowmanImprection.unity";
         const string OutDir = "Assets/SnowmanImprection";
@@ -110,8 +112,11 @@ namespace SnowmanImprection.EditorTools
         }
 
         // ------------------------------------------------------------------ the scene
+        static NetPlayer builtRemote;
+
         static void BuildNow()
         {
+            builtRemote = null;
             var snowman = SnowmanPlayerSetup.FindModel();
             if (!snowman) return;
 
@@ -178,6 +183,101 @@ namespace SnowmanImprection.EditorTools
                 floor.name = "Floor"; floor.transform.localScale = Vector3.one * 10;
             }
 
+            // ---- player rig, health, multiplayer
+            var (player, respawn, settings) = BuildPlayerAndNetwork(spawnPos, spawnYaw, playerLayer);
+            new GameObject("Game Mode").AddComponent<GameModeScene>().mode = GameMode.Survival;
+
+            // ---- lobby computer
+            BuildComputer(compMarker, spawnPos);
+
+            // ---- the BE THE MONSTER pedestal (takes you to the Be the Monster scene, same room code)
+            BuildLobbyPedestal(compMarker, spawnPos);
+
+            // ---- monsters (the Slushcrawler and the Broodpincers have AI; the others are models + hitboxes for now)
+            var monsters = new GameObject("Monsters").transform;
+            AddHitbox(PlaceMonster(monsters, Find("Singularity_Quest", "Prefab"), map ? FindDeep(map, "BossSpawn_Arena") : null), 40f);
+            AddHitbox(PlaceMonster(monsters, Find("ShardBorn_Quest", null), map ? FindFirstStartingWith(map, "MonsterSpawn_") : null), 34f);
+            var slushSpawn = map ? (FindDeep(map, "MonsterSpawn_Forest_1") ?? FindDeep(map, "MonsterSpawn_Forest_0")) : null;
+            var slush = PlaceMonster(monsters, Find("Slushcrawler_Quest", null), slushSpawn);
+            AddSlushcrawler(slush, respawn);
+            // An inactive copy that new zombies are cloned from when the Slushcrawler kills someone (infection).
+            var slushTemplate = PlaceMonster(monsters, Find("Slushcrawler_Quest", null), slushSpawn);
+            if (slushTemplate)
+            {
+                AddSlushcrawler(slushTemplate, respawn);
+                slushTemplate.name = "Slushcrawler (infection template, inactive)";
+                slushTemplate.SetActive(false);
+                foreach (var sp in new[] { slush, slushTemplate })
+                    if (sp && sp.GetComponent<SnowmanImprection.Monsters.SlushcrawlerSpread>() is var spread && spread)
+                        spread.zombieTemplate = slushTemplate;
+            }
+            // Hoarclaw: model only (no AI or damage yet), in the Mines
+            var mineSpawns = map ? map.GetComponentsInChildren<Transform>(true).Where(t => t.name.StartsWith("MonsterSpawn_Mines_")).OrderBy(t => t.name).ToList() : new List<Transform>();
+            PlaceMonster(monsters, Find("Hoarclaw_Quest", null), mineSpawns.Count > 0 ? mineSpawns[0] : (map ? FindDeep(map, "MonsterSpawn_ShaftBottom") : null));
+            // Broodpincer: one spider on each of the 3 deep mine levels (SpiderSpawn_Deep1..3), none on the upper mines
+            foreach (var spot in SpiderSpawns(map))
+                AddBroodpincer(PlaceMonster(monsters, Find("Broodpincer_Quest", null), spot), spot);
+            SetLayer(monsters.gameObject, monsterLayer);
+
+            // ---- the NavMesh monsters crawl around on (baked now from the map's colliders)
+            BakeMonsterNavMesh();
+
+            // ---- boss summon pads on the giant crystals (stub)
+            if (map)
+            {
+                var pads = new GameObject("Boss Summon Pads (stub)").transform;
+                foreach (var t in map.GetComponentsInChildren<Transform>(true))
+                {
+                    if (!t.name.StartsWith("BossSummon_")) continue;
+                    var pad = new GameObject("SummonPad_" + t.name.Substring("BossSummon_".Length));
+                    pad.layer = 2; // Ignore Raycast
+                    pad.transform.SetParent(pads, false);
+                    pad.transform.position = t.position;
+                    pad.AddComponent<SphereCollider>();
+                    pad.AddComponent<BossSummonPad>().crystal = t.name.Substring("BossSummon_".Length);
+                }
+            }
+
+            SaveGeneratedMaterials(scene);
+
+            // ---- save + build settings + Android internet
+            EditorSceneManager.SaveScene(scene, ScenePath);
+
+            // ---- the Be the Monster scene (its own game mode), then back to the main scene
+            BuildMonsterScene(playerLayer);
+            EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
+
+            // main scene first (the game starts there), then the other game modes
+            var list = EditorBuildSettings.scenes.Where(s => s.path != ScenePath && s.path != MonsterScenePath).ToList();
+            list.Insert(0, new EditorBuildSettingsScene(ScenePath, true));
+            list.Insert(1, new EditorBuildSettingsScene(MonsterScenePath, true));
+            EditorBuildSettings.scenes = list.ToArray();
+            PlayerSettings.Android.forceInternetPermission = true;
+
+            Selection.activeGameObject = GameObject.Find("Player");
+            if (SceneView.lastActiveSceneView) SceneView.lastActiveSceneView.FrameSelected();
+
+            string msg = "Scenes saved to " + ScenePath + " and " + MonsterScenePath + ". Press Play.\n\n" +
+                "With a headset: connect it first (Quest Link / Air Link, or SteamVR for Steam Frame).\n" +
+                "Without one: click the Game view, mouse looks, WASD walks, left/right mouse push the mittens.\n" +
+                "Multiplayer: with no server running the game hosts rooms on this PC. For other headsets run " +
+                "Server/lobby-server.js and put its address in " + AssetDatabase.GetAssetPath(settings) + ".";
+            if (setup.warnings.Count > 0) msg += "\n\nCheck:\n- " + string.Join("\n- ", setup.warnings);
+            if (setup.needsRestart)
+            {
+                if (EditorUtility.DisplayDialog("Snowman Imprection", msg +
+                        "\n\nUnity must restart once to turn on the Input System (the head and hands use it).", "Restart now", "Later"))
+                    SnowmanProjectSetup.RestartEditor();
+            }
+            else EditorUtility.DisplayDialog("Snowman Imprection", msg, "OK");
+        }
+
+        // ------------------------------------------------------------------ pieces
+
+        /// The VR player (head, mittens, Gorilla Tag movement, flashlight, health, death) at spawnPos,
+        /// and the Network object (multiplayer + voice). Shared by every game mode's scene.
+        static (GameObject player, Transform respawn, NetSettings settings) BuildPlayerAndNetwork(Vector3 spawnPos, Quaternion spawnYaw, int playerLayer)
+        {
             // ---- player rig
             var player = new GameObject("Player");
             player.layer = playerLayer;
@@ -254,7 +354,8 @@ namespace SnowmanImprection.EditorTools
 
             // ---- multiplayer
             var settings = LoadOrCreateNetSettings();
-            var remote = SnowmanPlayerSetup.CreateRemotePrefab(replace: true); // rebuilt so other players get the newest snowman
+            // rebuilt (once per Build Game Scene) so other players get the newest snowman
+            var remote = builtRemote ? builtRemote : SnowmanPlayerSetup.CreateRemotePrefab(replace: true);
             if (remote && !remote.GetComponent<PlayerStats>())
             {   // prefab from an older Build Game Scene: give it health so other players' hits and health show up
                 var path = AssetDatabase.GetAssetPath(remote);
@@ -264,6 +365,7 @@ namespace SnowmanImprection.EditorTools
                 PrefabUtility.UnloadPrefabContents(root);
                 remote = AssetDatabase.LoadAssetAtPath<NetPlayer>(path);
             }
+            builtRemote = remote;
             var netGo = new GameObject("Network");
             var net = netGo.AddComponent<SnowmanNetwork>();
             netGo.AddComponent<VoiceChat>();
@@ -272,83 +374,8 @@ namespace SnowmanImprection.EditorTools
             so.FindProperty("settings").objectReferenceValue = settings;
             so.FindProperty("remotePlayerPrefab").objectReferenceValue = remote;
             so.ApplyModifiedPropertiesWithoutUndo();
-
-            // ---- lobby computer
-            BuildComputer(compMarker, spawnPos);
-
-            // ---- monsters (the Slushcrawler and the Broodpincers have AI; the others are models + hitboxes for now)
-            var monsters = new GameObject("Monsters").transform;
-            AddHitbox(PlaceMonster(monsters, Find("Singularity_Quest", "Prefab"), map ? FindDeep(map, "BossSpawn_Arena") : null), 40f);
-            AddHitbox(PlaceMonster(monsters, Find("ShardBorn_Quest", null), map ? FindFirstStartingWith(map, "MonsterSpawn_") : null), 34f);
-            var slushSpawn = map ? (FindDeep(map, "MonsterSpawn_Forest_1") ?? FindDeep(map, "MonsterSpawn_Forest_0")) : null;
-            var slush = PlaceMonster(monsters, Find("Slushcrawler_Quest", null), slushSpawn);
-            AddSlushcrawler(slush, respawn);
-            // An inactive copy that new zombies are cloned from when the Slushcrawler kills someone (infection).
-            var slushTemplate = PlaceMonster(monsters, Find("Slushcrawler_Quest", null), slushSpawn);
-            if (slushTemplate)
-            {
-                AddSlushcrawler(slushTemplate, respawn);
-                slushTemplate.name = "Slushcrawler (infection template, inactive)";
-                slushTemplate.SetActive(false);
-                foreach (var sp in new[] { slush, slushTemplate })
-                    if (sp && sp.GetComponent<SnowmanImprection.Monsters.SlushcrawlerSpread>() is var spread && spread)
-                        spread.zombieTemplate = slushTemplate;
-            }
-            // Hoarclaw: model only (no AI or damage yet), in the Mines
-            var mineSpawns = map ? map.GetComponentsInChildren<Transform>(true).Where(t => t.name.StartsWith("MonsterSpawn_Mines_")).OrderBy(t => t.name).ToList() : new List<Transform>();
-            PlaceMonster(monsters, Find("Hoarclaw_Quest", null), mineSpawns.Count > 0 ? mineSpawns[0] : (map ? FindDeep(map, "MonsterSpawn_ShaftBottom") : null));
-            // Broodpincer: one spider on each of the 3 deep mine levels (SpiderSpawn_Deep1..3), none on the upper mines
-            foreach (var spot in SpiderSpawns(map))
-                AddBroodpincer(PlaceMonster(monsters, Find("Broodpincer_Quest", null), spot), spot);
-            SetLayer(monsters.gameObject, monsterLayer);
-
-            // ---- the NavMesh monsters crawl around on (baked now from the map's colliders)
-            BakeMonsterNavMesh();
-
-            // ---- boss summon pads on the giant crystals (stub)
-            if (map)
-            {
-                var pads = new GameObject("Boss Summon Pads (stub)").transform;
-                foreach (var t in map.GetComponentsInChildren<Transform>(true))
-                {
-                    if (!t.name.StartsWith("BossSummon_")) continue;
-                    var pad = new GameObject("SummonPad_" + t.name.Substring("BossSummon_".Length));
-                    pad.layer = 2; // Ignore Raycast
-                    pad.transform.SetParent(pads, false);
-                    pad.transform.position = t.position;
-                    pad.AddComponent<SphereCollider>();
-                    pad.AddComponent<BossSummonPad>().crystal = t.name.Substring("BossSummon_".Length);
-                }
-            }
-
-            SaveGeneratedMaterials(scene);
-
-            // ---- save + build settings + Android internet
-            EditorSceneManager.SaveScene(scene, ScenePath);
-            var list = EditorBuildSettings.scenes.Where(s => s.path != ScenePath).ToList();
-            list.Insert(0, new EditorBuildSettingsScene(ScenePath, true));
-            EditorBuildSettings.scenes = list.ToArray();
-            PlayerSettings.Android.forceInternetPermission = true;
-
-            Selection.activeGameObject = player;
-            if (SceneView.lastActiveSceneView) SceneView.lastActiveSceneView.FrameSelected();
-
-            string msg = "Scene saved to " + ScenePath + ". Press Play.\n\n" +
-                "With a headset: connect it first (Quest Link / Air Link, or SteamVR for Steam Frame).\n" +
-                "Without one: click the Game view, mouse looks, WASD walks, left/right mouse push the mittens.\n" +
-                "Multiplayer: with no server running the game hosts rooms on this PC. For other headsets run " +
-                "Server/lobby-server.js and put its address in " + AssetDatabase.GetAssetPath(settings) + ".";
-            if (setup.warnings.Count > 0) msg += "\n\nCheck:\n- " + string.Join("\n- ", setup.warnings);
-            if (setup.needsRestart)
-            {
-                if (EditorUtility.DisplayDialog("Snowman Imprection", msg +
-                        "\n\nUnity must restart once to turn on the Input System (the head and hands use it).", "Restart now", "Later"))
-                    SnowmanProjectSetup.RestartEditor();
-            }
-            else EditorUtility.DisplayDialog("Snowman Imprection", msg, "OK");
+            return (player, respawn, settings);
         }
-
-        // ------------------------------------------------------------------ pieces
         static Transform Child(Transform parent, string name, int layer)
         {
             var t = new GameObject(name).transform;

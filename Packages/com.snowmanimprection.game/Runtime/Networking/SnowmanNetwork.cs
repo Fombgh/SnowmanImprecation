@@ -24,6 +24,14 @@ namespace SnowmanImprection.Net
 
     public enum NetStatus { Offline, Connecting, Online, JoiningRoom, InRoom }
 
+    /// Game modes. Every mode has its own scene and its own rooms: the same room code in another
+    /// mode is another room, so you only meet players who are playing the same mode as you.
+    public enum GameMode : byte
+    {
+        Survival = 0,     // the main game: snowmen exploring, fighting and running from the monsters
+        BeTheMonster = 1, // the "Be the Monster" scene (pedestal in the lobby)
+    }
+
     public class RoomPeer
     {
         public uint Id; public string Name; public HeadsetType Headset; public ushort Weight;
@@ -51,6 +59,10 @@ namespace SnowmanImprection.Net
         public NetSettings Settings => settings;
         public NetStatus Status { get; private set; } = NetStatus.Offline;
         public string RoomCode { get; private set; } = "";
+        /// The game mode you're playing. Rooms are per mode (see GameMode). Set by the scene's GameModeScene.
+        public GameMode Mode { get; private set; } = GameMode.Survival;
+        /// The mode of the room you're in (Mode once joined).
+        public GameMode RoomMode { get; private set; } = GameMode.Survival;
         public bool RoomIsPrivate { get; private set; }
         public uint LocalId { get; private set; }
         public HeadsetType LocalHeadset { get; private set; }
@@ -86,14 +98,16 @@ namespace SnowmanImprection.Net
         public event Action<LobbyRoom[]> OnRoomList;
         /// A player's colour changed (your own id is LocalId).
         public event Action<uint, Color32> OnPlayerColor;
+        /// You switched game mode (you're moved to the same code's room in that mode).
+        public event Action<GameMode> OnModeChanged;
 
         readonly LobbyClient lobby = new();
         readonly Dictionary<uint, RoomPeer> peers = new();
         readonly Dictionary<byte, Action<uint, NetReader>> handlers = new();
         readonly NetWriter writer = new();
         (string code, bool priv, bool quick)? pendingJoin;
-        float lastWeightCheck, reconnectAt = -1f, reconnectDelay = 2f, pausedAt = -1f;
-        bool warnedOffline, everConnected;
+        float lastWeightCheck, retryJoinAt = -1f, reconnectAt = -1f, reconnectDelay = 2f, pausedAt = -1f;
+        bool warnedOffline, everConnected, warnedOldServer;
         (string code, bool priv)? wantRoom; // the room we're in (or joining), to get back into after a dropped connection
         string installId;
         readonly HashSet<string> blockedPids = new();
@@ -173,12 +187,25 @@ namespace SnowmanImprection.Net
         {
             code = RoomCodes.Clean(code);
             if (!RoomCodes.IsValid(code)) { OnError?.Invoke("bad_code", "Codes are 3-10 letters or numbers"); return; }
-            if (Status == NetStatus.InRoom && code == RoomCode) return;
+            if (Status == NetStatus.InRoom && code == RoomCode && RoomMode == Mode) return;
             if (Status == NetStatus.Offline || Status == NetStatus.Connecting) { pendingJoin = (code, isPrivate, false); Connect(); return; }
             LeaveRoomLocal();
             wantRoom = (code, isPrivate);
             SetStatus(NetStatus.JoiningRoom);
-            lobby.Join(code, isPrivate, true);
+            lobby.Join(code, isPrivate, true, (int)Mode);
+        }
+
+        /// Switch game mode, keeping your room code: you leave your room and join the room with the
+        /// same code (and the same public/private setting) in the new mode. Not in a room? Then the
+        /// next join or quick join just uses the new mode.
+        public void SetMode(GameMode mode)
+        {
+            if (Mode == mode) return;
+            Mode = mode;
+            Debug.Log("[Net] Game mode: " + mode);
+            OnModeChanged?.Invoke(mode);
+            if (wantRoom is { } wr && Status >= NetStatus.Online) JoinRoom(wr.code, wr.priv);
+            // offline or reconnecting: the reconnect rejoins wantRoom, now in the new mode
         }
 
         /// Join any public room with space, or start a new one.
@@ -188,7 +215,7 @@ namespace SnowmanImprection.Net
             LeaveRoomLocal();
             wantRoom = null;
             SetStatus(NetStatus.JoiningRoom);
-            lobby.QuickJoin();
+            lobby.QuickJoin((int)Mode);
         }
 
         public void LeaveRoom()
@@ -200,7 +227,7 @@ namespace SnowmanImprection.Net
             SetStatus(NetStatus.Online);
         }
 
-        public void RequestRoomList() => lobby.ListRooms();
+        public void RequestRoomList() => lobby.ListRooms((int)Mode);
 
         public void SetPlayerName(string n)
         {
@@ -294,6 +321,11 @@ namespace SnowmanImprection.Net
             lobby.Poll();
             Mesh.Poll();
             if (Status == NetStatus.Offline && reconnectAt > 0 && Time.unscaledTime > reconnectAt) { reconnectAt = -1f; Connect(); }
+            if (retryJoinAt > 0 && Time.unscaledTime > retryJoinAt)
+            {   // the server said "slow down" (e.g. switching mode right after joining): try that join again
+                retryJoinAt = -1f;
+                if (Status == NetStatus.Online && wantRoom is { } wr) JoinRoom(wr.code, wr.priv);
+            }
 
             if (Status >= NetStatus.Online && Time.unscaledTime - lastWeightCheck > 5f)
             {
@@ -334,6 +366,17 @@ namespace SnowmanImprection.Net
                     break;
                 case "joined":
                     RoomCode = m.code; RoomIsPrivate = m.isPrivate; wantRoom = (m.code, m.isPrivate);
+                    RoomMode = m.mode < 0 ? GameMode.Survival : (GameMode)m.mode;
+                    if (m.mode < 0)
+                    {   // lobby server from before game modes: it ignores the mode, so every mode shares the room
+                        RoomMode = Mode;
+                        if (Mode != GameMode.Survival && !warnedOldServer)
+                        {
+                            warnedOldServer = true;
+                            Debug.LogWarning("[Net] The lobby server is older than game modes, so Survival and Be the Monster players with the same code " +
+                                             "end up in the same room. Update the server (Server/lobby-server.js, or reinstall snowman-lobby on the Pi).");
+                        }
+                    }
                     if (m.peers != null) foreach (var p in m.peers) AddPeer(p);
                     RebuildBalancer();
                     SetStatus(NetStatus.InRoom);
@@ -371,6 +414,7 @@ namespace SnowmanImprection.Net
                     {
                         SetStatus(NetStatus.Online);
                         if (m.err != "rate") wantRoom = null; // e.g. our old room filled up while we were away
+                        else if (wantRoom != null) retryJoinAt = Time.unscaledTime + 1.2f;
                     }
                     OnError?.Invoke(m.err, m.msg);
                     break;
