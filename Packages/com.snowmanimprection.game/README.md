@@ -14,7 +14,7 @@ for how to install it and set up a scene.
 | `Runtime/Plugins/Concentus` | Opus voice codec (pure C#, BSD licence). |
 | `Editor` | **Build Game Scene**, **Set Up Project For VR** (OpenXR, Input System, layers, Android), snowman setup menus, and the map's Quest import settings. |
 | `Samples~/SnowmanPlayer` | Snowman player model with mittens (rigged FBX). |
-| `Samples~/SnowmanMap` | Map v5 FBX + textures. |
+| `Samples~/SnowmanMap` | Map v6 FBX + textures. |
 | `Samples~/ShardBorn` | ShardBorn, sword and summon effects (.glb). |
 | `Samples~/Hoarclaw` | Hoarclaw, the ice monster that moves on its arms (.glb). |
 | `Samples~/Singularity` | Singularity, ready-made with materials, Animator and prefabs. |

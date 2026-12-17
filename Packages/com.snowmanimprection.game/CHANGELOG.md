@@ -10,6 +10,11 @@
 - Multiplayer: on/off rides on the player pose as 1 extra byte after the mittens, so other players see your beam.
   Older builds ignore it.
 - Build Game Scene puts the flashlight on the head camera and on the remote snowman's head.
+## 0.14.1 - 2026-12-17
+- **Snowman Map v6** (replaces v5): the mines entrance hallway now leads into **The Drop**, a big cavern with a pit and a winch frame. Jump down the pit to reach **3 new deep levels** (22 m drop each; a ladder beside every drop climbs back up). Each deep level is a 4x4 grid of 20 x 20 x 14 m rooms joined by 12 m wide, 9 m tall tunnels with loops, sized for the Broodpincer spider. The east tunnel from The Drop still leads to the upper mines, the boss door and the crystal cave.
+- 237 `OreSpawn_L<level>_*` markers (dark rock bumps on the walls) for a future ore update, plus `OrePocket_*` dead-end rooms with extra ore spots. Other new markers: `TheDrop_Hub`, `DropShaft_*`, `Patrol_Deep*`, `Nest_Deep*`, `DeepSpawn_L3`.
+- New `MonsterSpawn_Mines_A_Deep1` and `MonsterSpawn_Mines_B_Deep2_Spider`: Build Game Scene now puts Hoarclaw on deep level 1 and the Broodpincer spider on deep level 2.
+- The monster NavMesh bake (Build Game Scene / Bake Monster NavMesh) covers every map collider, so it includes The Drop and the deep levels. Each deep level is its own NavMesh area, because the drops between them are pits.
 
 ## 0.14.0 - 2026-12-17
 - **The Slushcrawler now hunts you** (Runtime/Monsters/SlushcrawlerAI). It wanders around its forest spawn, notices
