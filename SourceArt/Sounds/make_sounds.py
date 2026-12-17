@@ -337,6 +337,27 @@ def mines_ambience():
     save("Mines_AmbienceFallback", loopify(x, 2.0), 0.6)
 
 
+# ------------------------------------------------------------------ forest ambience (fallback)
+def forest_ambience():
+    """cold wind through pines, creaking branches and a far-off owl; used only when ForestAmbience isn't there"""
+    sec = 26.0
+    tt = t_(sec)
+    gust = 0.25 + 0.75 * smooth_rand(sec, 0.2, 0, 1) ** 2
+    wind = bp(noise(sec), 300, 1800) * gust + 0.5 * bp(noise(sec), 2000, 6000) * gust ** 2
+    low = lp(noise(sec), 90, 4) * 0.5
+    creaks = np.zeros_like(tt)
+    for st in rng.uniform(1, sec - 3, 4):
+        c = formants(glottal(rng.uniform(20, 35), 1.2, 0.25, rough=1.2), [(700, 7, 1), (1500, 9, 0.4)])
+        c *= np.hanning(len(c)); i = int(st * SR); creaks[i:i + len(c)] += c
+    owl = np.zeros_like(tt)
+    for st in (6.0, 18.5):
+        for k, (d, f) in enumerate([(0.35, 380), (0.6, 360)]):
+            ht = t_(d); h = np.sin(2 * np.pi * f * ht * (1 - 0.08 * ht / d)) * np.sin(np.pi * ht / d) ** 2
+            i = int((st + k * 0.5) * SR); owl[i:i + len(h)] += h
+    x = norm(wind) + 0.4 * norm(low) + 0.2 * norm(lp(creaks, 2500)) + 0.12 * norm(owl)
+    save("Forest_AmbienceFallback", loopify(x, 2.0), 0.6)
+
+
 if __name__ == "__main__":
     slush_idle(); slush_chase(); slush_screech()
     for i in range(1, 4): slush_moan(i)
@@ -349,3 +370,4 @@ if __name__ == "__main__":
     for i in range(1, 5): tap_stone(i)
     for i in range(1, 4): tap_wood(i)
     mines_ambience()
+    forest_ambience()
