@@ -14,7 +14,7 @@
   - Each level has 16 rooms (20 x 20 m, 14 m tall) and 12 m wide, 9 m tall tunnels with loops, so the Broodpincer spider (5.2 m tall, 6.4 m leg span) fits everywhere and players can run circles round it.
   - Dead-end rooms are Ore Pockets, spider Nests (web strands), Collapsed rooms, Flooded rooms and an abandoned Camp with a fire.
   - **Ore spawns**: 237 `OreSpawn_L<level>_<room>_<n>` markers on the room walls, each on a dark rock bump. Deeper levels have more. Spawn ores at these in a future update.
-  - Spawns: `MonsterSpawn_Mines_A_Deep1` (Hoarclaw), `MonsterSpawn_Mines_B_Deep2_Spider` (Broodpincer), `DeepSpawn_L3`.
+  - Spawns: `SpiderSpawn_Deep1`, `SpiderSpawn_Deep2`, `SpiderSpawn_Deep3` (one Broodpincer per deep level, none on the upper mines), `MonsterSpawn_Mines_A_Deep1` (Hoarclaw), `DeepSpawn_L3`.
 - **The Mines** are a branching network of square rock tunnels, like your screenshot, starting at the entrance in the cliff wall.
   - There are 26 junction rooms and 30 tunnels on 2 layers. The tunnels ramp up and down between junctions (up to about 14°), and 2 ladder shafts connect the lower layer to the upper loop.
   - Every tunnel has mine-cart rails, sleepers and timber frames. The whole network sits on a slab of bedrock.
