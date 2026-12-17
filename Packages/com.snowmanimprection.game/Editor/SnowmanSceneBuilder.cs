@@ -276,7 +276,7 @@ namespace SnowmanImprection.EditorTools
             // ---- lobby computer
             BuildComputer(compMarker, spawnPos);
 
-            // ---- monsters (the Slushcrawler has chase AI; the others are models + hitboxes for now)
+            // ---- monsters (the Slushcrawler and the Broodpincers have AI; the others are models + hitboxes for now)
             var monsters = new GameObject("Monsters").transform;
             AddHitbox(PlaceMonster(monsters, Find("Singularity_Quest", "Prefab"), map ? FindDeep(map, "BossSpawn_Arena") : null), 40f);
             AddHitbox(PlaceMonster(monsters, Find("ShardBorn_Quest", null), map ? FindFirstStartingWith(map, "MonsterSpawn_") : null), 34f);
@@ -286,7 +286,7 @@ namespace SnowmanImprection.EditorTools
             PlaceMonster(monsters, Find("Hoarclaw_Quest", null), mineSpawns.Count > 0 ? mineSpawns[0] : (map ? FindDeep(map, "MonsterSpawn_ShaftBottom") : null));
             // Broodpincer: one spider on each of the 3 deep mine levels (SpiderSpawn_Deep1..3), none on the upper mines
             foreach (var spot in SpiderSpawns(map))
-                PlaceMonster(monsters, Find("Broodpincer_Quest", null), spot);
+                AddBroodpincer(PlaceMonster(monsters, Find("Broodpincer_Quest", null), spot), spot);
             SetLayer(monsters.gameObject, monsterLayer);
 
             // ---- the NavMesh monsters crawl around on (baked now from the map's colliders)
@@ -556,6 +556,53 @@ namespace SnowmanImprection.EditorTools
             agent.height = 1.2f;
             var ai = monster.AddComponent<SnowmanImprection.Monsters.SlushcrawlerAI>();
             ai.safeZone = lobbySpawn; // it won't chase you into the lobby, so respawning is safe
+        }
+
+        /// Broodpincer: its own AI (BroodpincerAI) crawls over the floor, walls and ceiling of the deep level
+        /// it spawned on and never leaves it; it strikes with its pincers for 100 damage (BroodpincerAttack).
+        /// The level comes from the spawn marker's name (SpiderSpawn_Deep2 = deep level 2).
+        static void AddBroodpincer(GameObject monster, Transform spawn)
+        {
+            if (!monster) return;
+            var modelAsset = AssetDatabase.LoadAssetAtPath<GameObject>(AssetDatabase.GetAssetPath(PrefabUtility.GetCorrespondingObjectFromSource(monster)));
+            var dd = monster.AddComponent<DamageDealer>();
+            dd.damagePerHit = 100f;
+            dd.sourceName = "Broodpincer";
+            dd.onlyWhenArmed = true; // touching its body doesn't hurt, only the pincers do
+            dd.armed = false;
+            dd.jumpscareModel = modelAsset;
+            var atk = monster.AddComponent<SnowmanImprection.Monsters.BroodpincerAttack>();
+            atk.damage = 100f;
+            atk.dealer = dd;
+
+            // The black-background spider jumpscare, if this package version has it (BroodpincerJumpscare).
+            var jsType = typeof(SnowmanImprection.Monsters.SlushcrawlerJumpscare).Assembly.GetType("SnowmanImprection.Monsters.BroodpincerJumpscare");
+            if (jsType != null && monster.AddComponent(jsType) is SnowmanImprection.Monsters.SlushcrawlerJumpscare js) js.scareModel = modelAsset;
+
+            // glTFast saves no Animator Controller: MonsterClipPlayer plays Idle, Walk, Skitter, PincerStrike, Pounce.
+            var modelPath = AssetDatabase.GetAssetPath(PrefabUtility.GetCorrespondingObjectFromSource(monster));
+            var clips = AssetDatabase.LoadAllAssetsAtPath(modelPath).OfType<AnimationClip>()
+                .Where(c => !c.name.StartsWith("__preview__")).ToArray();
+            var anim = monster.GetComponentInChildren<Animation>();
+            if (clips.Length > 0 && !(anim && anim.GetClip("Skitter")))
+            {
+                var player = monster.AddComponent<SnowmanImprection.Monsters.MonsterClipPlayer>();
+                player.clips = clips;
+                atk.clipPlayer = player;
+            }
+            else if (clips.Length == 0) Debug.LogWarning("[Snowman] No animation clips found in " + modelPath + ": the Broodpincer won't animate.");
+
+            monster.AddComponent<NetEntity>();
+            var ai = monster.AddComponent<SnowmanImprection.Monsters.BroodpincerAI>();
+            ai.level = SpiderLevel(spawn);
+        }
+
+        /// SpiderSpawn_Deep2 -> 2. 0 (= work it out from the nearest room) for any other name.
+        static int SpiderLevel(Transform spawn)
+        {
+            if (!spawn) return 0;
+            var m = System.Text.RegularExpressions.Regex.Match(spawn.name, @"Deep(\d+)");
+            return m.Success ? int.Parse(m.Groups[1].Value) : 0;
         }
 
         /// Bakes the monster NavMesh from the map's colliders and saves it next to the scene.
