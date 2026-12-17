@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.14.0 - 2026-12-17
+- **The Slushcrawler now hunts you** (Runtime/Monsters/SlushcrawlerAI). It wanders around its forest spawn, notices
+  players it can see in front of it (20 m), anyone within 4 m, and anyone running fast within 10 m, then crawls after
+  the closest one along the NavMesh with its Crawl clip (sped up to match: 1.8 m/s chasing, 0.6 m/s wandering).
+  In reach it slams with SlushcrawlerAttack (50 damage). If it loses sight of you for 6 s it crawls to where it last
+  saw you, looks around for 5 s, then goes back to wandering. It gives up on players it can't reach for 15 s (up a
+  tree) and ignores anyone near the lobby spawn, so respawning is safe. Every number is on the component.
+- Multiplayer: one headset runs it (NetEntity + AuthorityBalancer) and sends its position, mode and animation. Its
+  attacks are sent to every headset; each one plays the slam and checks its own player, so a hit counts once and
+  anyone in the way can be hit or dodge. If that headset leaves, another one carries on the chase.
+- New MonsterNavMesh: Build Game Scene bakes the walkable area from the map's colliders into
+  Assets/SnowmanImprection/MonsterNavMesh.asset (re-bake: Tools > Snowman Imprection > Bake Monster NavMesh). Without
+  a bake it is built when you press Play.
+- SlushcrawlerAttack measures distance to the player's head (where you really are in VR) instead of the rig root.
+
 ## 0.13.4 - 2026-12-16
 - Build Game Scene could keep using the previous version's samples after an update that changed no scripts
   (Unity doesn't reload then, and the version was remembered from before). It now reads the version every time,

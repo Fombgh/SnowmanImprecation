@@ -266,16 +266,19 @@ namespace SnowmanImprection.EditorTools
             // ---- lobby computer
             BuildComputer(compMarker, spawnPos);
 
-            // ---- monsters (models only, no AI yet)
-            var monsters = new GameObject("Monsters (no AI yet)").transform;
+            // ---- monsters (the Slushcrawler has chase AI; the others are models + hitboxes for now)
+            var monsters = new GameObject("Monsters").transform;
             AddHitbox(PlaceMonster(monsters, Find("Singularity_Quest", "Prefab"), map ? FindDeep(map, "BossSpawn_Arena") : null), 40f);
             AddHitbox(PlaceMonster(monsters, Find("ShardBorn_Quest", null), map ? FindFirstStartingWith(map, "MonsterSpawn_") : null), 34f);
-            AddSlushcrawler(PlaceMonster(monsters, Find("Slushcrawler_Quest", null), map ? (FindDeep(map, "MonsterSpawn_Forest_1") ?? FindDeep(map, "MonsterSpawn_Forest_0")) : null));
+            AddSlushcrawler(PlaceMonster(monsters, Find("Slushcrawler_Quest", null), map ? (FindDeep(map, "MonsterSpawn_Forest_1") ?? FindDeep(map, "MonsterSpawn_Forest_0")) : null), respawn);
             // Hoarclaw and Broodpincer: models only (no AI or damage yet), in the Mines
             var mineSpawns = map ? map.GetComponentsInChildren<Transform>(true).Where(t => t.name.StartsWith("MonsterSpawn_Mines_")).OrderBy(t => t.name).ToList() : new List<Transform>();
             PlaceMonster(monsters, Find("Hoarclaw_Quest", null), mineSpawns.Count > 0 ? mineSpawns[0] : (map ? FindDeep(map, "MonsterSpawn_ShaftBottom") : null));
             PlaceMonster(monsters, Find("Broodpincer_Quest", null), mineSpawns.Count > 1 ? mineSpawns[1] : (map ? FindDeep(map, "MonsterSpawn_Forest_2") : null));
             SetLayer(monsters.gameObject, monsterLayer);
+
+            // ---- the NavMesh monsters crawl around on (baked now from the map's colliders)
+            BakeMonsterNavMesh();
 
             // ---- boss summon pads on the giant crystals (stub)
             if (map)
@@ -498,7 +501,7 @@ namespace SnowmanImprection.EditorTools
 
         /// Slushcrawler: attacks with its Attack clip when you're in reach (50 damage when the slam lands),
         /// and kills you with a black-background jumpscare. Edit the numbers on SlushcrawlerAttack.
-        static void AddSlushcrawler(GameObject monster)
+        static void AddSlushcrawler(GameObject monster, Transform lobbySpawn)
         {
             if (!monster) return;
             var dd = monster.AddComponent<DamageDealer>();
@@ -511,6 +514,39 @@ namespace SnowmanImprection.EditorTools
             js.scareModel = AssetDatabase.LoadAssetAtPath<GameObject>(AssetDatabase.GetAssetPath(PrefabUtility.GetCorrespondingObjectFromSource(monster)));
             var anim = monster.GetComponentInChildren<Animation>();
             if (anim && anim.GetClip("Idle")) { anim.clip = anim.GetClip("Idle"); anim.playAutomatically = true; }
+
+            // Chase AI: one headset runs it (NetEntity picks which) and everyone sees the same zombie.
+            monster.AddComponent<NetEntity>();
+            var agent = monster.AddComponent<UnityEngine.AI.NavMeshAgent>();
+            agent.enabled = false; // the AI switches it on once it's standing on the NavMesh (owner headset only)
+            agent.radius = 0.5f;
+            agent.height = 1.2f;
+            var ai = monster.AddComponent<SnowmanImprection.Monsters.SlushcrawlerAI>();
+            ai.safeZone = lobbySpawn; // it won't chase you into the lobby, so respawning is safe
+        }
+
+        /// Bakes the monster NavMesh from the map's colliders and saves it next to the scene.
+        internal static void BakeMonsterNavMesh()
+        {
+            var nav = Object.FindObjectOfType<SnowmanImprection.Monsters.MonsterNavMesh>();
+            if (!nav) nav = new GameObject("Monster NavMesh").AddComponent<SnowmanImprection.Monsters.MonsterNavMesh>();
+            var data = nav.BuildNow();
+            if (!data) { Debug.LogWarning("[Snowman] Could not bake the monster NavMesh; it will be built when you press Play."); return; }
+            Directory.CreateDirectory(OutDir);
+            const string path = OutDir + "/MonsterNavMesh.asset";
+            if (AssetDatabase.LoadAssetAtPath<UnityEngine.AI.NavMeshData>(path)) AssetDatabase.DeleteAsset(path);
+            data.name = "MonsterNavMesh";
+            AssetDatabase.CreateAsset(data, path);
+            nav.data = data;
+            EditorUtility.SetDirty(nav);
+            Debug.Log($"[Snowman] Baked the monster NavMesh ({data.sourceBounds.size.x:0}x{data.sourceBounds.size.z:0} m) to {path}.");
+        }
+
+        [MenuItem("Tools/Snowman Imprection/Bake Monster NavMesh", priority = 2)]
+        static void BakeMonsterNavMeshMenu()
+        {
+            BakeMonsterNavMesh();
+            EditorSceneManager.MarkSceneDirty(SceneManager.GetActiveScene());
         }
 
         /// A trigger box around the monster's body + a DamageDealer, so touching it hurts (edit the numbers on it).
