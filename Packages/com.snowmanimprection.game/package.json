@@ -1,6 +1,6 @@
 {
   "name": "com.snowmanimprection.game",
-  "version": "0.14.0",
+  "version": "0.14.1",
   "displayName": "Snowman Imprection",
   "description": "VR horror game for Quest 2, 3, 3S and Steam Frame: snowman player with mitten hands, gorilla-style arm locomotion, headset-shared multiplayer with proximity voice, the Snowman map and the ShardBorn, Singularity, Slushcrawler, Hoarclaw and Broodpincer monsters.",
   "unity": "2022.3",
@@ -26,7 +26,7 @@
     },
     {
       "displayName": "Snowman Map",
-      "description": "Map v5: lobby, the Mines, boss arena and crystal cave (FBX + textures). Import settings are applied automatically.",
+      "description": "Map v6: lobby, the Mines, The Drop and 3 deep levels, boss arena and crystal cave (FBX + textures). Import settings are applied automatically.",
       "path": "Samples~/SnowmanMap"
     },
     {
