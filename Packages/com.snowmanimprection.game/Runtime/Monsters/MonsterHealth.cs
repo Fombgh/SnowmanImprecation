@@ -1,5 +1,5 @@
 // Snowman Imprection - monster health
-// Health for a networked monster (the Slushcrawler starts with 20). Weapons call Damage() on any
+// Health for a networked monster (the Slushcrawler starts with 20, the Broodpincer 150; the pickaxe does 10). Weapons call Damage() on any
 // headset; the hit is sent to the headset that runs the monster, which subtracts it and tells everyone.
 // At 0 every headset plays the Death clip, the AI and attack stop, and after a few seconds it disappears.
 //
@@ -87,6 +87,10 @@ namespace SnowmanImprection.Monsters
             if (ai) ai.enabled = false;
             var atk = GetComponent<SlushcrawlerAttack>();
             if (atk) { atk.StopAllCoroutines(); atk.enabled = false; }
+            var spider = GetComponent<BroodpincerAI>();
+            if (spider) { spider.StopAllCoroutines(); spider.enabled = false; }
+            var pincers = GetComponent<BroodpincerAttack>();
+            if (pincers) { pincers.StopAllCoroutines(); pincers.enabled = false; }
             var agent = GetComponent<UnityEngine.AI.NavMeshAgent>();
             if (agent) agent.enabled = false;
             foreach (var d in GetComponentsInChildren<Combat.DamageDealer>()) d.enabled = false;
