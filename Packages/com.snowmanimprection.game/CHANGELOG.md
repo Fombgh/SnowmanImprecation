@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.15.0 - 2026-12-17
+- **Head flashlight.** Press B on Quest (right controller) or Y on Steam Frame (right controller, needs Valve's Steam
+  Frame Controller profile; without it the Frame acts like Touch and B works) to switch a spot light on your head on
+  and off. It points wherever you look. F does the same with the desktop test controls.
+- HeadFlashlight (Runtime/Player): intensity 6 (capped at 20), 25 m range, 50 degree cone, warm white. Shadows are off
+  by default and always off on Quest. FlashlightInput (Runtime/Player/Input) holds the bindings; Steam Frame's X is
+  deliberately not bound.
+- Multiplayer: on/off rides on the player pose as 1 extra byte after the mittens, so other players see your beam.
+  Older builds ignore it.
+- Build Game Scene puts the flashlight on the head camera and on the remote snowman's head.
+
 ## 0.14.0 - 2026-12-17
 - **The Slushcrawler now hunts you** (Runtime/Monsters/SlushcrawlerAI). It wanders around its forest spawn, notices
   players it can see in front of it (20 m), anyone within 4 m, and anyone running fast within 10 m, then crawls after

@@ -124,6 +124,7 @@ namespace SnowmanImprection.EditorTools
             voice.spatialBlend = 1f; voice.playOnAwake = false; voice.rolloffMode = AudioRolloffMode.Linear;
             voice.minDistance = 1f; voice.maxDistance = 25f;
             np.voiceSource = voice;
+            np.flashlight = np.head.gameObject.AddComponent<HeadFlashlight>(); // their flashlight, switched by what they send
 
             var tag = Child("NameTag").gameObject.AddComponent<TextMesh>();
             tag.anchor = TextAnchor.MiddleCenter; tag.characterSize = 0.03f; tag.fontSize = 48;
