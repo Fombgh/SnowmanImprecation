@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.20.2 - 2026-12-17
+- **3 Slushcrawlers on deep mine level 2** (the second level below The Drop). Build Game Scene puts them in that
+  level's rooms (Patrol_Deep2_* markers), as far from the landing spot and from each other as possible. Each has the
+  full chase AI, 20 health and infection, and they crawl on the monster NavMesh, which covers the deep levels.
+  Run Build Game Scene again after updating.
+
 ## 0.20.1 - 2026-12-17
 - Fix: a Broodpincer on the ceiling above you spun round on the spot instead of coming for you. It kept re-planning
   a path to the ceiling point it was already standing on and turned towards each tiny hop. Now it ignores points it is
