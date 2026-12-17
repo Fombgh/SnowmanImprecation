@@ -12,3 +12,8 @@ Build Game Scene puts it on the map's computer desk and adds `SnowmanOS`, which 
 - `Fonts/DejaVuSansMono-Bold.ttf`: the screen font (Bitstream Vera license, see `DejaVu-LICENSE.txt`).
 
 Source: `SourceArt/LobbyComputer/build_lobby_computer.py` (Blender 5.0 / bpy) in the repository.
+
+## Shop box and pickaxe
+- `ShopBox.fbx`: the shop box (1.6 x 1.5 x 2.1 m, origin on the floor). `ShopBox_Door` pivots on its hinge, `ShopBox_ItemSpawn` is where the item appears, `ShopBox_Lamp` lights up while delivering. Script: `ShopBox`.
+- `Pickaxe.fbx`: 1.0 m handle, 0.94 m head, origin = where the mitten holds it (`Pickaxe_Grip`). Script: `Grabbable`.
+- Source: `SourceArt/LobbyComputer/build_shop_box.py`.
