@@ -350,11 +350,12 @@ def hexa(axis, s0, s1, c0, c1, zb0, zb1, zt0, zt1, mats, skip=()):
         if axis == "y": idx = list(reversed(idx))
         poly(g(mats["obj"], mats.get(k, mats["default"])), [C[i] for i in idx])
 
-TW, TH, WT = 3.0, 7.0, 0.6        # tunnel half-width, height, wall thickness
+TW, TH, WT = 3.0, 7.0, 0.6
+TW_DEF, TH_DEF = TW, TH        # tunnel half-width, height, wall thickness
 CH, HC = 5.0, 9.0                 # chamber half-size, chamber height
 MOUTH_X = 128.0
 F0 = ground(MOUTH_X, 0.0) + 0.1
-GX = lambda i: 174.0 + 22.0 * i
+GX = lambda i: 236.0 + 22.0 * i
 GY = lambda j: -44.0 + 22.0 * j
 HREL = {4: [2, 4, 6, 3], 3: [1, 3, 2, -1], 2: [0, -2, -4, -2], 1: [-1, -4, -7, -5], 0: [-2, -5, -8, -6]}
 NODES = {}
@@ -397,15 +398,16 @@ for a, b in EDGES:
     else: OPEN[a].add("+y" if by > ay else "-y"); OPEN[b].add("+y" if ay > by else "-y")
 OPEN[ENTRY].add("-x"); OPEN[BOSSN].add("+y"); OPEN[CAVEN].add("-y")
 
-def tunnel_piece(axis, sA, sB, c, fA, fB, name="Mines_Tunnels"):
+def tunnel_piece(axis, sA, sB, c, fA, fB, name="Mines_Tunnels", tw=None, th=None, rails=True):
     """Square tube from s=sA (floor fA) to s=sB (floor fB), centred on cross coord c."""
+    TW = tw or TW_DEF; TH = th or TH_DEF
     if sA > sB: sA, sB, fA, fB = sB, sA, fB, fA
     c0, c1 = c - TW, c + TW
     hexa(axis, sA, sB, c0 - WT, c1 + WT, fA - WT, fB - WT, fA, fB, {"obj": name, "default": CLF, "top": "M_Dirt"}, skip=("s-", "s+"))
     hexa(axis, sA, sB, c0 - WT, c1 + WT, fA + TH, fB + TH, fA + TH + WT, fB + TH + WT, {"obj": name, "default": CLF, "bottom": "M_MineCeiling"}, skip=("s-", "s+"))
     hexa(axis, sA, sB, c0 - WT, c0, fA, fB, fA + TH, fB + TH, {"obj": name, "default": CLF, "c+": "M_StoneWall"}, skip=("s-", "s+"))
     hexa(axis, sA, sB, c1, c1 + WT, fA, fB, fA + TH, fB + TH, {"obj": name, "default": CLF, "c-": "M_StoneWall"}, skip=("s-", "s+"))
-    for r in (-1.2, 1.2):  # mine-cart rails
+    for r in ((-1.2, 1.2) if rails else ()):  # mine-cart rails
         hexa(axis, sA, sB, c + r - 0.1, c + r + 0.1, fA, fB, fA + 0.18, fB + 0.18, {"obj": name, "default": "M_Iron"}, skip=("s-", "s+", "bottom"))
     L = sB - sA; n = int(L // 3)
     for k in range(1, n + 1):
@@ -430,15 +432,198 @@ for a, b in EDGES:
         sa, sb = (ay + CH, by - CH) if by > ay else (ay - CH, by + CH)
         tunnel_piece("y", sa, sb, ax, af, bf)
 ex, ey, ef = NODES[ENTRY]
-tunnel_piece("x", MOUTH_X, 160.0, ey, F0, F0)
-tunnel_piece("x", 160.0, ex - CH, ey, F0, ef)
+tunnel_piece("x", MOUTH_X, 161.0, ey, F0, F0)
+tunnel_piece("x", 210.0, ex - CH, ey, F0, ef)
+# ============================================================== THE DROP (hub cavern) + 3 DEEP LEVELS
+# Sized for the Broodpincer spider (5.2 m tall, 6.4 m leg span): tunnels 12 m wide x 9 m tall, rooms 20 x 20 x 14 m.
+drnd = random.Random(4242)
+HX0, HX1, HY0, HY1, HH = 161.0, 210.0, -28.0, 28.0, 22.0
+DTW, DTH, DCH, DHC = 6.0, 9.0, 10.0, 14.0
+DSX = lambda i: 172.0 + 36.0 * i
+DSY = lambda j: -48.0 + 32.0 * j
+LEVEL_F = {1: F0 - 22.0, 2: F0 - 44.0, 3: F0 - 66.0}
+DROPS = {0: (0, 1), 1: (3, 2), 2: (0, 3)}          # hole in level k's floor -> level k+1 node below (k=0 is the hub)
+HOLE = 4.0
+DN = {}
+for k in (1, 2, 3):
+    for i in range(4):
+        for j in range(4):
+            fixed = DROPS[k - 1] == (i, j) or DROPS.get(k) == (i, j)
+            DN[(k, i, j)] = (DSX(i), DSY(j), LEVEL_F[k] + (0.0 if fixed else drnd.uniform(-1.8, 1.8)))
+DE = []
+for k in (1, 2, 3):
+    cand = [((k, i, j), (k, i + di, j + dj)) for i in range(4) for j in range(4) for di, dj in ((1, 0), (0, 1)) if i + di < 4 and j + dj < 5 - 1 and j + dj < 4]
+    drnd.shuffle(cand)
+    par = {n: n for n in DN if n[0] == k}
+    def fnd(a):
+        while par[a] != a: par[a] = par[par[a]]; a = par[a]
+        return a
+    tree = []
+    for a, b in cand:
+        if fnd(a) != fnd(b): par[fnd(a)] = fnd(b); tree.append((a, b))
+    DE += tree + [e for e in cand if e not in tree][:4]      # 4 extra loops per level so you can circle round the spider
+DOPEN = {n: set() for n in DN}
+for a, b in DE:
+    (ax, ay, _), (bx, by, _) = DN[a], DN[b]
+    if abs(ax - bx) > 1: DOPEN[a].add("+x" if bx > ax else "-x"); DOPEN[b].add("+x" if ax > bx else "-x")
+    else: DOPEN[a].add("+y" if by > ay else "-y"); DOPEN[b].add("+y" if ay > by else "-y")
+ddeg = {n: len(DOPEN[n]) for n in DN}
+
+def slab_with_hole(gname, x0, x1, y0, y1, z0, z1, hole, top, bottom):
+    if hole is None:
+        box((x0, y0, z0), (x1, y1, z1), g(gname, CLF), top=g(gname, top), bottom=g(gname, bottom)); return
+    hx, hy = hole
+    for mn, mx in [((x0, y0), (x1, hy - HOLE)), ((x0, hy + HOLE), (x1, y1)), ((x0, hy - HOLE), (hx - HOLE, hy + HOLE)), ((hx + HOLE, hy - HOLE), (x1, hy + HOLE))]:
+        box((mn[0], mn[1], z0), (mx[0], mx[1], z1), g(gname, CLF), top=g(gname, top), bottom=g(gname, bottom))
+
+def room_walls(gname, x0, x1, y0, y1, f, h, gaps_by_side):
+    W = g(gname, CLF); V = g(gname, "M_StoneWall")
+    for side, gp in gaps_by_side.items():
+        if side == "+x": wall("y", x1, x1 + 0.05, y0, y1, f, f + h, gp, V); wall("y", x1 + 0.05, x1 + WT, y0 - WT, y1 + WT, f, f + h, gp, W)
+        if side == "-x": wall("y", x0 - 0.05, x0, y0, y1, f, f + h, gp, V); wall("y", x0 - WT, x0 - 0.05, y0 - WT, y1 + WT, f, f + h, gp, W)
+        if side == "+y": wall("x", y1, y1 + 0.05, x0, x1, f, f + h, gp, V); wall("x", y1 + 0.05, y1 + WT, x0, x1, f, f + h, gp, W)
+        if side == "-y": wall("x", y0 - 0.05, y0, x0, x1, f, f + h, gp, V); wall("x", y0 - WT, y0 - 0.05, x0, x1, f, f + h, gp, W)
+
+def drop_shaft(gname, x, y, z_low_ceiling_top, z_up_floor_bottom):
+    if z_up_floor_bottom - z_low_ceiling_top < 0.05: return
+    S = g(gname, CLF); V = g(gname, "M_StoneWall")
+    a, b = z_low_ceiling_top, z_up_floor_bottom
+    wall("x", y - HOLE - WT, y - HOLE, x - HOLE - WT, x + HOLE + WT, a, b, [], S, )
+    wall("x", y + HOLE, y + HOLE + WT, x - HOLE - WT, x + HOLE + WT, a, b, [], S)
+    wall("y", x - HOLE - WT, x - HOLE, y - HOLE, y + HOLE, a, b, [], S)
+    wall("y", x + HOLE, x + HOLE + WT, y - HOLE, y + HOLE, a, b, [], S)
+
+def climb_ladder(gname, x, y, z0, z1):
+    """Ladder on the -x edge of a drop hole: jump down beside it, climb back up it."""
+    LD = g(gname, "M_Wood")
+    lx = x - HOLE + 0.6
+    for yy in (y - 1.4, y + 1.4): box((lx - 0.2, yy - 0.2, z0), (lx + 0.2, yy + 0.2, z1 + 1.6), LD)
+    z = z0 + 1.0
+    while z < z1 + 1.2: box((lx - 0.15, y - 1.4, z), (lx + 0.15, y + 1.4, z + 0.28), LD); z += 1.3
+
+ORE_N = 0
+def ore_spot(L, x, y, z, normal, tag):
+    global ORE_N
+    empty(f"OreSpawn_L{L}_{tag}_{ORE_N:03d}", (x, y, z), "SPHERE", 0.6); ORE_N += 1
+    # a dark rock bump marks the spot; ores can replace or sit on it later
+    boulder(g(f"MinesDeep_L{L}_OreVeins", "M_MineCeiling"), x - normal.x * 0.3, y - normal.y * 0.3, z - 0.4 if normal.z == 0 else z - 0.5, drnd.uniform(0.5, 0.8))
+
+# ------------------------------------------------ the hub cavern ("The Drop")
+HG = "Mines_TheDrop"
+hx_, hy_ = DSX(DROPS[0][0]), DSY(DROPS[0][1])
+slab_with_hole(HG, HX0 - WT, HX1 + WT, HY0 - WT, HY1 + WT, HF - WT if False else F0 - WT, F0, (hx_, hy_), "M_Dirt", CLF)
+box((HX0 - WT, HY0 - WT, F0 + HH), (HX1 + WT, HY1 + WT, F0 + HH + 1.5), g(HG, CLF), bottom=g(HG, "M_MineCeiling"))
+room_walls(HG, HX0, HX1, HY0, HY1, F0, HH, {"-x": [(ey - TW, ey + TW, F0, F0 + TH)], "+x": [(ey - TW, ey + TW, F0, F0 + TH)], "-y": [], "+y": []})
+HT = g(HG, "M_Wood")
+# head-frame (winch gantry) over the pit, plank rim, a few rail posts, warning boards
+for dx in (-HOLE - 0.6, HOLE + 0.2):
+    box((hx_ + dx, hy_ - 0.2, F0), (hx_ + dx + 0.4, hy_ + 0.2, F0 + 9), HT)
+box((hx_ - HOLE - 0.8, hy_ - 0.3, F0 + 9), (hx_ + HOLE + 0.8, hy_ + 0.3, F0 + 9.6), HT)
+prism(g(HG, "M_Iron"), Vector((hx_ + 1.0, hy_, F0 + 8.2)), 0.6, 0.8, 8)
+box((hx_ + 0.95, hy_ - 0.03, F0 + 2.0), (hx_ + 1.05, hy_ + 0.03, F0 + 8.2), g(HG, "M_Iron"))
+box((hx_ + 0.3, hy_ - 0.7, F0 + 1.2), (hx_ + 1.7, hy_ + 0.7, F0 + 2.0), HT)   # hanging bucket
+for (ax, c, a, b) in [("x", hy_ + HOLE + 0.3, hx_ - HOLE, hx_ + HOLE), ("y", hx_ + HOLE + 0.3, hy_ - HOLE, hy_ + HOLE)]:
+    s = a
+    while s <= b + 0.01:
+        if ax == "x": box((s - 0.15, c - 0.15, F0), (s + 0.15, c + 0.15, F0 + 1.4), HT)
+        else: box((c - 0.15, s - 0.15, F0), (c + 0.15, s + 0.15, F0 + 1.4), HT)
+        s += 2.0
+    if ax == "x": box((a, c - 0.15, F0 + 1.2), (b, c + 0.15, F0 + 1.45), HT)
+    else: box((c - 0.15, a, F0 + 1.2), (c + 0.15, b, F0 + 1.45), HT)
+box((hx_ + HOLE + 1.2, hy_ + HOLE + 1.2, F0), (hx_ + HOLE + 1.5, hy_ + HOLE + 1.5, F0 + 3), HT)
+box((hx_ + HOLE + 0.4, hy_ + HOLE + 1.15, F0 + 2.0), (hx_ + HOLE + 2.6, hy_ + HOLE + 1.2, F0 + 3.0), g(HG, "M_CrystalRed"))  # red warning board
+for _ in range(6): obox(Vector((drnd.uniform(195, 207), drnd.uniform(14, 25), F0 + 0.9)), (1.8, 1.8, 1.8), drnd.uniform(0, 1.5), HT)
+for p in [(200, -22), (165, 22), (206, 8)]:
+    crystal_cluster(g(HG, "M_CrystalBlue"), Vector((p[0], p[1], F0)), drnd.uniform(1.0, 1.8))
+for p in [(HX0 + 0.4, -12), (HX1 - 0.4, 14)]:
+    box((p[0] - 0.3, p[1] - 0.3, F0 + 5), (p[0] + 0.3, p[1] + 0.3, F0 + 5.8), g(HG, "M_LampGlow"))
+light("Light_TheDrop", (185, 0, F0 + 14), (1.0, 0.7, 0.4), 6000, 40)
+empty("TheDrop_Hub", (185, 0, F0 + 1), "CUBE", 3)
+
+# ------------------------------------------------ deep chambers
+DEEP_KINDS = ["OrePocket", "Nest", "Collapsed", "Flooded", "Camp"]
+dk = 0
+for n, (x, y, f) in DN.items():
+    k, i, j = n; GN = f"MinesDeep_L{k}_Rooms"
+    floor_hole = (x, y) if DROPS.get(k) == (i, j) else None
+    ceil_hole = (x, y) if DROPS[k - 1] == (i, j) else None
+    slab_with_hole(GN, x - DCH - WT, x + DCH + WT, y - DCH - WT, y + DCH + WT, f - WT, f, floor_hole, "M_Dirt" if k < 3 else "M_Granite", CLF)
+    slab_with_hole(GN, x - DCH - WT, x + DCH + WT, y - DCH - WT, y + DCH + WT, f + DHC, f + DHC + WT, ceil_hole, CLF, "M_MineCeiling")
+    gp = {}
+    for side in ("+x", "-x", "+y", "-y"):
+        c = y if side[1] == "x" else x
+        gp[side] = [(c - DTW, c + DTW, f, f + DTH)] if side in DOPEN[n] else []
+    room_walls(GN, x - DCH, x + DCH, y - DCH, y + DCH, f, DHC, gp)
+    T = g(GN, "M_Wood")
+    for dx in (-DCH + 0.4, DCH - 0.4):
+        for dy in (-DCH + 0.4, DCH - 0.4):
+            box((x + dx - 0.4, y + dy - 0.4, f), (x + dx + 0.4, y + dy + 0.4, f + DHC), T, skip=("top", "bottom"))
+    empty(f"Patrol_Deep{k}_{i}{j}", (x, y, f + 1), "SPHERE", 0.5)
+    # ore spots on the wall corners (the middle of each wall may be a tunnel)
+    nore = 8 if ddeg[n] == 1 else 2 + k
+    for _ in range(nore):
+        side = drnd.choice(["+x", "-x", "+y", "-y"]); s = drnd.choice([-1, 1]) * drnd.uniform(DTW + 1.0, DCH - 1.2)
+        z = f + drnd.uniform(0.6, 4.5)
+        if side == "+x": ore_spot(k, x + DCH, y + s, z, Vector((-1, 0, 0)), f"{i}{j}")
+        if side == "-x": ore_spot(k, x - DCH, y + s, z, Vector((1, 0, 0)), f"{i}{j}")
+        if side == "+y": ore_spot(k, x + s, y + DCH, z, Vector((0, -1, 0)), f"{i}{j}")
+        if side == "-y": ore_spot(k, x + s, y - DCH, z, Vector((0, 1, 0)), f"{i}{j}")
+    kind = None
+    if ddeg[n] == 1 and not floor_hole and not ceil_hole: kind = DEEP_KINDS[dk % len(DEEP_KINDS)]; dk += 1
+    if kind == "Nest":
+        for _ in range(5): boulder(g(GN, "M_Dirt"), x + drnd.uniform(-6, 6), y + drnd.uniform(-6, 6), f, drnd.uniform(0.8, 1.6))
+        for _ in range(6):   # web strands corner to corner
+            a = Vector((x + drnd.choice([-1, 1]) * (DCH - 0.5), y + drnd.uniform(-DCH, DCH), f + drnd.uniform(6, DHC - 0.5)))
+            b = Vector((x + drnd.uniform(-DCH, DCH), y + drnd.choice([-1, 1]) * (DCH - 0.5), f + drnd.uniform(4, DHC - 0.5)))
+            d = b - a; obox((a + b) / 2, (0.08, d.length, 0.08), math.atan2(-d.x, d.y), g(GN, "M_Glass"), pitch=math.asin(max(-1, min(1, d.z / d.length))))
+        empty(f"Nest_Deep{k}_{i}{j}", (x, y, f + 1), "ARROWS", 3)
+    if kind == "Collapsed":
+        for _ in range(7): boulder(g(GN, CLF), x + drnd.uniform(-7, 7), y + drnd.uniform(-7, 7), f, drnd.uniform(1.0, 3.0))
+    if kind == "Flooded":
+        box((x - DCH + 1, y - DCH + 1, f + 0.01), (x + DCH - 1, y + DCH - 1, f + 0.4), g(GN, "M_Glass"))
+    if kind == "Camp":
+        for _ in range(4): obox(Vector((x + drnd.uniform(-6, 6), y + drnd.uniform(-6, 6), f + 0.9)), (1.8, 1.8, 1.8), drnd.uniform(0, 1.5), T)
+        box((x - 0.3, y - 0.3, f), (x + 0.3, y + 0.3, f + 0.5), g(GN, "M_Fire"))
+        light(f"Light_Deep{k}_Camp", (x, y, f + 2), (1.0, 0.5, 0.2), 900, 14)
+    if kind == "OrePocket":
+        empty(f"OrePocket_Deep{k}_{i}{j}", (x, y, f + 1), "CUBE", 4)
+    if drnd.random() < 0.45 or kind == "OrePocket":
+        col = drnd.choice(["M_CrystalBlue", "M_CrystalPurple", "M_CrystalGreen"] + (["M_CrystalRed"] if k == 3 else []))
+        for _ in range(2): crystal_cluster(g(f"MinesDeep_L{k}_Crystals", col), Vector((x + drnd.choice([-1, 1]) * (DCH - 1.5), y + drnd.choice([-1, 1]) * (DCH - 1.5), f)), drnd.uniform(0.8, 1.6))
+
+for a, b in DE:
+    (ax, ay, af), (bx, by, bf) = DN[a], DN[b]; k = a[0]
+    nm = f"MinesDeep_L{k}_Tunnels"
+    if abs(ax - bx) > 1:
+        sa, sb = (ax + DCH, bx - DCH) if bx > ax else (ax - DCH, bx + DCH)
+        tunnel_piece("x", sa, sb, ay, af, bf, name=nm, tw=DTW, th=DTH, rails=(k == 1))
+    else:
+        sa, sb = (ay + DCH, by - DCH) if by > ay else (ay - DCH, by + DCH)
+        tunnel_piece("y", sa, sb, ax, af, bf, name=nm, tw=DTW, th=DTH, rails=(k == 1))
+
+# drop shafts + climb-back ladders
+for k in (0, 1, 2):
+    i, j = DROPS[k]; x, y = DSX(i), DSY(j)
+    f_up = F0 if k == 0 else DN[(k, i, j)][2]
+    f_low = DN[(k + 1, i, j)][2]
+    drop_shaft(f"MinesDeep_DropShafts", x, y, f_low + DHC + WT, f_up - WT)
+    climb_ladder("MinesDeep_DropShafts", x, y, f_low, f_up)
+    empty(f"DropShaft_{k}_to_{k + 1}", (x, y, f_low + 1), "CUBE", HOLE)
+    for dx, dy in ((-DCH + 1.0, DCH - 1.0), (DCH - 1.0, -DCH + 1.0)):
+        box((x + dx - 0.3, y + dy - 0.3, f_low + DHC - 2.8), (x + dx + 0.3, y + dy + 0.3, f_low + DHC - 2.2), g("MinesDeep_DropShafts", "M_LampGlow"))
+    light(f"Light_Deep{k + 1}_Landing", (x + 3, y, f_low + 6), (1.0, 0.7, 0.4), 1500, 18)
+# monster spawns (names sort after nothing else in the mines, so the scene builder puts Hoarclaw on A and the spider on B)
+empty("MonsterSpawn_Mines_A_Deep1", (DSX(2), DSY(1), DN[(1, 2, 1)][2] + 1), "ARROWS", 3)
+empty("MonsterSpawn_Mines_B_Deep2_Spider", (DSX(2), DSY(2), DN[(2, 2, 2)][2] + 1), "ARROWS", 3)
+empty("DeepSpawn_L3", (DSX(3), DSY(0), DN[(3, 3, 0)][2] + 1), "ARROWS", 3)
+
 # rock under the whole network (it sits outside the playable snowfield)
-box((140.0, -58.0, F0 - 14), (262.0, 58.0, F0 - 0.7), g("Mines_Bedrock", CLF), top=g("Mines_Bedrock", "M_SnowGrass"))
+box((226.0, -58.0, F0 - 3), (312.0, 58.0, F0 - 0.7), g("Mines_Bedrock", CLF), top=g("Mines_Bedrock", "M_SnowGrass"))
 # the entrance: a rock portal cut into the cliff wall, big timber frame, lanterns
 PR = g("Mines_Entrance", CLF); PT = g("Mines_Entrance", "M_Wood")
-box((MOUTH_X + 4, -34.0, F0 - 6), (172.0, -TW - WT, F0 + 40), PR)
-box((MOUTH_X + 4, TW + WT, F0 - 6), (172.0, 34.0, F0 + 40), PR)
-box((MOUTH_X + 4, -TW - WT, F0 + TH + WT), (160.0, TW + WT, F0 + 40), PR)
+box((MOUTH_X + 4, -34.0, F0 - 6), (160.4, -TW - WT, F0 + 40), PR)
+box((MOUTH_X + 4, TW + WT, F0 - 6), (160.4, 34.0, F0 + 40), PR)
+box((MOUTH_X + 4, -TW - WT, F0 + TH + WT), (160.4, TW + WT, F0 + 40), PR)
 for _ in range(10): boulder(PR, MOUTH_X + random.uniform(2, 8), random.choice([-1, 1]) * random.uniform(5, 13), F0 + random.uniform(-1, 20), random.uniform(1.5, 4))
 X_ = MOUTH_X - 0.2
 for yy in (-TW - WT - 0.6, TW + WT - 0.2):
@@ -721,7 +906,7 @@ for k, (x, y) in enumerate([(30, 110), (95, 90), (60, -100)]):
 empty("MonsterSpawn_ShaftBottom", (-1, 1, ground(-1, 1) + 1), "ARROWS", 3)
 
 # ============================================================== build objects
-coll = bpy.data.collections.new("MapV5"); scene.collection.children.link(coll)
+coll = bpy.data.collections.new("MapV6"); scene.collection.children.link(coll)
 by_obj = {}
 for (oname, mname), gg in GEO.items():
     if gg.f: by_obj.setdefault(oname, []).append((mname, gg))
@@ -756,12 +941,18 @@ for name, loc, col, en, rad in LIGHTS:
 adj = {}
 for a_, b_ in EDGES + [(("L",) + s_, ("U",) + s_) for s_ in SHAFTS]:
     adj.setdefault(a_, []).append(b_); adj.setdefault(b_, []).append(a_)
-seen = {ENTRY}; st = [ENTRY]
+for a_, b_ in DE: adj.setdefault(a_, []).append(b_); adj.setdefault(b_, []).append(a_)
+for k_, (i_, j_) in DROPS.items():
+    up_ = "HUB" if k_ == 0 else (k_, i_, j_); lo_ = (k_ + 1, i_, j_)
+    adj.setdefault(up_, []).append(lo_); adj.setdefault(lo_, []).append(up_)
+adj.setdefault("HUB", []).append(ENTRY); adj.setdefault(ENTRY, []).append("HUB")
+seen = {"HUB"}; st = ["HUB"]
 while st:
     n_ = st.pop()
     for m_ in adj.get(n_, []):
         if m_ not in seen: seen.add(m_); st.append(m_)
-print(f"CONNECT chambers reachable from lobby: {len(seen)}/{len(NODES)}; tunnels={len(EDGES)}; boss={BOSSN in seen} cave={CAVEN in seen}")
+print(f"CONNECT deep rooms reachable from the drop: {sum(1 for n_ in DN if n_ in seen)}/{len(DN)}, ore spots={ORE_N}")
+print(f"CONNECT chambers reachable from lobby: {len([n_ for n_ in NODES if n_ in seen])}/{len(NODES)}; tunnels={len(EDGES)}; boss={BOSSN in seen} cave={CAVEN in seen}")
 print("HEIGHTS", {k: round(v[2], 1) for k, v in NODES.items() if k in (ENTRY, BOSSN, CAVEN)})
 tris = sum(sum(len(p.vertices) - 2 for p in o.data.polygons) for o in scene.objects if o.type == "MESH")
 print("STATS meshes=%d tris=%d empties=%d lights=%d" % (sum(o.type == "MESH" for o in scene.objects), tris, len(EMPTIES), len(LIGHTS)))
