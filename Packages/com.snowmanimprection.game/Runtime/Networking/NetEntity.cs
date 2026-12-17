@@ -43,8 +43,8 @@ namespace SnowmanImprection.Net
         static readonly Dictionary<uint, NetEntity> all = new();
         static bool handlersRegistered;
 
-        INetEntityState stateHandler;
-        INetEntityEvents eventHandler;
+        INetEntityState[] stateHandlers;
+        INetEntityEvents[] eventHandlers;
         float nextSend, lastRecvTime;
         Vector3 fromPos, toPos; Quaternion fromRot, toRot; float lerpStart, lerpLen = 0.1f;
         bool hasRemote;
@@ -52,8 +52,10 @@ namespace SnowmanImprection.Net
         void Awake()
         {
             if (entityId == 0) entityId = StableHash(gameObject.scene.name + "/" + PathOf(transform));
-            stateHandler = GetComponent<INetEntityState>();
-            eventHandler = GetComponent<INetEntityEvents>();
+            // Several scripts can share one entity (AI + health): each writes/reads its own part of the
+            // state in component order, which is the same on every headset.
+            stateHandlers = GetComponents<INetEntityState>();
+            eventHandlers = GetComponents<INetEntityEvents>();
             if (all.TryGetValue(entityId, out var other) && other != this)
                 Debug.LogError($"[NetEntity] duplicate id {entityId} on {name} and {other.name}", this);
             all[entityId] = this;
@@ -90,7 +92,7 @@ namespace SnowmanImprection.Net
             net.RegisterHandler(NetMsg.EntityEvent, (from, r) =>
             {
                 uint id = r.U32(); byte ev = r.U8();
-                if (all.TryGetValue(id, out var e) && e.eventHandler != null) e.eventHandler.OnNetEvent(from, ev, r);
+                if (all.TryGetValue(id, out var e)) e.Dispatch(from, ev, r);
             });
         }
 
@@ -123,7 +125,7 @@ namespace SnowmanImprection.Net
                 var w = net.Begin(NetMsg.EntityState);
                 w.U32(entityId);
                 w.Vec3(transform.position); w.Quat(transform.rotation);
-                stateHandler?.WriteState(w);
+                foreach (var h in stateHandlers) h.WriteState(w);
                 net.SendToAll(w, false);
             }
             else if (hasRemote)
@@ -145,7 +147,7 @@ namespace SnowmanImprection.Net
             float now = Time.unscaledTime;
             lerpLen = Mathf.Clamp(now - lastRecvTime, 0.02f, interpolationDelay * 2f);
             lerpStart = now; lastRecvTime = now;
-            stateHandler?.ReadState(r);
+            foreach (var h in stateHandlers) h.ReadState(r);
         }
 
         // ---------- events ----------
@@ -173,10 +175,24 @@ namespace SnowmanImprection.Net
 
         void RunLocal(byte eventId, Action<NetWriter> write)
         {
-            if (eventHandler == null) return;
+            if (eventHandlers == null || eventHandlers.Length == 0) return;
             var w = new NetWriter(); write?.Invoke(w);
-            eventHandler.OnNetEvent(SnowmanNetwork.Instance ? SnowmanNetwork.Instance.LocalId : 0, eventId, new NetReader().Set(w.Buffer, 0, w.Length));
+            Dispatch(SnowmanNetwork.Instance ? SnowmanNetwork.Instance.LocalId : 0, eventId, new NetReader().Set(w.Buffer, 0, w.Length));
         }
+
+        /// Every event handler on the object gets the event (each with its own reader); they pick
+        /// the event ids they own, so keep ids unique per object.
+        void Dispatch(uint from, byte eventId, NetReader r)
+        {
+            if (eventHandlers == null) return;
+            if (eventHandlers.Length == 1) { eventHandlers[0].OnNetEvent(from, eventId, r); return; }
+            int start = r.Position, count = r.Remaining;
+            foreach (var h in eventHandlers) h.OnNetEvent(from, eventId, new NetReader().Set(r.Buffer, start, count));
+        }
+
+        /// For objects spawned while playing (a new zombie): every headset spawns its own copy, so give
+        /// them all the same id. Call on an INACTIVE instance before activating it.
+        public void PresetId(uint id) { entityId = id; }
 
         // ---------- helpers ----------
         static string PathOf(Transform t) => t.parent == null ? t.name + "#" + t.GetSiblingIndex() : PathOf(t.parent) + "/" + t.name + "#" + t.GetSiblingIndex();

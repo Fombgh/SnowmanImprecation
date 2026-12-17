@@ -1,10 +1,33 @@
 # Changelog
 
-## 0.16.0 - 2026-12-17
+## 0.18.0 - 2026-12-17
 - **Shop**: a new SHOP tab on the lobby computer (above Credits) and an industrial **shop box** standing on the floor to the left of the computer desk: steel plates with rivets, hazard stripes, side vents, a pipe, a warning beacon and a green ready light (1.6 x 1.5 x 2.2 m, a bit taller than the snowman). Buy something and the box shakes, the beacon flashes and the steel shutter door slides UP: the lower panel picks up the upper one and both stop inside the housing above the opening, below the roof. The item is standing inside. Take it out and the door slides back down a few seconds later.
 - One item for now: a **pickaxe**, free. Squeeze the grip with a mitten on it to pick it up, let go to drop or throw it (`Grabbable`). Each player gets their own pickaxe (not synced over the network yet).
 - New files in the Lobby Computer sample: `ShopBox.fbx`, `Pickaxe.fbx`, `Textures/T_ShopSign.png`, `T_ShopMetal.png`, `T_Hazard.png`. Run Build Game Scene again to get the box; it makes `Assets/SnowmanImprection/Pickaxe.prefab`.
 - `ShopBox.items` lists what the shop sells (name, price, description, prefab). Prices above 0 say "can't afford" until there's money in the game.
+## 0.17.0 - 2026-12-17
+- **Broodpincer AI.** Each spider lives on its own deep mine level and crawls over the floor, up the walls and across
+  the ceiling of that level's rooms and tunnels. It never leaves its level: it only moves over its own level's
+  "surface map", never steps over a drop-shaft hole, and ignores players who aren't on its level.
+  - Hunting (it hasn't seen you): it knows roughly where you are and creeps towards you at walking pace. If you're
+    3 or more rooms away it takes the longest way round (the route through the most rooms, no room twice), then
+    comes the short way. Hearing someone run nearby makes it stop taking the long way.
+  - Chasing (it has seen you): it runs at its Skitter speed (6.3 m/s), straight across the floor when you're close,
+    and drops off the ceiling onto you when you walk underneath. It gives up after 5 s without seeing you.
+  - Pincer strike: 100 damage when a pincer snaps shut near you (players start with 100 health).
+- New scripts in Runtime/Monsters: BroodpincerAI, BroodpincerAttack, SpiderSurfaceGraph. Every number is editable in the
+  Inspector. Select a spider in Play mode to see its crawl points (green floor, blue ceiling, yellow walls) and its path.
+- Build Game Scene sets the spiders up (level from the `SpiderSpawn_Deep<n>` marker name), so run it again after updating.
+## 0.16.0 - 2026-12-17
+- **Zombies spread.** When a Slushcrawler kills a player, every headset plays the infection cutscene where the zombie
+  is (it drags the player down and bites, the player melts, a new zombie rises and rips off its own arm), then a new
+  Slushcrawler with the full chase AI crawls off from where it rose. No cap: kill them instead (SlushcrawlerSpread).
+- **Zombie health: 20.** New MonsterHealth (networked): weapons call `Damage(amount)` from any headset, the headset
+  running the zombie subtracts it and tells everyone; at 0 it plays its Death clip, stops, and disappears after 6 s.
+- NetEntity now lets several scripts on one object share its state and events (AI + health + spreading).
+- Build Game Scene adds health + spreading to the Slushcrawler and an inactive "infection template" copy that new
+  zombies are cloned from. Run Build Game Scene again after updating.
+- Known limit: players who join a room later don't see zombies that spawned before they joined.
 
 ## 0.15.4 - 2026-12-17
 - Snowman model: mittens were inside-out (faces pointing inward), so they looked see-through in Unity. All faces now point outward.
