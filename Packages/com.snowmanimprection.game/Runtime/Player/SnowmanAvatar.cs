@@ -31,6 +31,11 @@ namespace SnowmanImprection.Player
         public float bodyTurnSpeed = 220f;
         [Tooltip("Head can turn this far before the body is dragged along.")]
         public float maxNeckTwist = 60f;
+        [Tooltip("How much the body swings back behind the head when you look down (1 = fully, like a stiff snowman tipping " +
+                 "over, so you never see your own body). Only the model moves; colliders and hitboxes are not touched.")]
+        [Range(0f, 1f)] public float bodyFollowsLookDown = 1f;
+        [Tooltip("Same when you look up (the body swings forward under your chin).")]
+        [Range(0f, 1f)] public float bodyFollowsLookUp = 0.3f;
 
         [Header("Hand fit (right hand; the left is mirrored)")]
         [Tooltip("Mitten position relative to the controller grip pose, in metres.")]
@@ -240,7 +245,12 @@ namespace SnowmanImprection.Player
                     float twist = Quaternion.Angle(bodyYaw, target);
                     if (twist > maxNeckTwist) bodyYaw = Quaternion.RotateTowards(bodyYaw, target, twist - maxNeckTwist);
                 }
-                body.SetPositionAndRotation(headSource.position + bodyYaw * bodyFromEye, bodyYaw * bodyRel);
+                // tip the whole snowman around the eye point with the head's up/down tilt
+                // (look down -> body swings back behind you, like a stick figure pivoting at the head)
+                float pitch = -Mathf.Asin(Mathf.Clamp(headSource.forward.y, -1f, 1f)) * Mathf.Rad2Deg; // + = looking down
+                pitch *= pitch > 0 ? bodyFollowsLookDown : bodyFollowsLookUp;
+                Quaternion tip = bodyYaw * Quaternion.Euler(pitch, 0f, 0f);
+                body.SetPositionAndRotation(headSource.position + tip * bodyFromEye, tip * bodyRel);
             }
 
             PoseHand(left, leftHandSource, true);
