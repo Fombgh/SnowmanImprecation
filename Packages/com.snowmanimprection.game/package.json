@@ -1,6 +1,6 @@
 {
   "name": "com.snowmanimprection.game",
-  "version": "0.24.0",
+  "version": "0.25.0",
   "displayName": "Snowman Imprection",
   "description": "VR horror game for Quest 2, 3, 3S and Steam Frame: snowman player with mitten hands, gorilla-style arm locomotion, headset-shared multiplayer with proximity voice, the Snowman map and the ShardBorn, Singularity, Slushcrawler, Hoarclaw and Broodpincer monsters.",
   "unity": "2022.3",
@@ -58,6 +58,11 @@
       "displayName": "Broodpincer",
       "description": "Broodpincer: a giant spider monster with a muscular torso and long arms ending in pincers (PC VR and Quest glTF, rigged, 8 animations).",
       "path": "Samples~/Broodpincer"
+    },
+    {
+      "displayName": "Ores",
+      "description": "Carbon, silver and gold ore rocks, levels 1-3 (PC VR and Quest glTF), plus the dropped ore items. Build Game Scene puts them on the deep mine walls.",
+      "path": "Samples~/Ores"
     }
   ]
 }
