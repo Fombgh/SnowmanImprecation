@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.13.5 - 2026-12-17
+- The real reason the keyboard (and other model fixes) never showed up: Unity won't import a sample when an older
+  version's copy is already in Assets/Samples, so since 0.13.1 no update brought new models in. Build Game Scene
+  now replaces the old copy (same as Update on a sample in the Package Manager window), so the fixed Lobby
+  Computer, map and snowman come in. Old copies of each sample are deleted.
+
 ## 0.13.4 - 2026-12-16
 - Build Game Scene could keep using the previous version's samples after an update that changed no scripts
   (Unity doesn't reload then, and the version was remembered from before). It now reads the version every time,
