@@ -7,6 +7,7 @@
 //   Left / Right mouse    push the left / right mitten forward (press computer keys, grab walls)
 //   Mouse wheel           how far the mittens reach
 //   G                     close both mittens (fist)
+//   F                     head flashlight on/off (B on Quest, Y on Steam Frame; see FlashlightInput)
 // With a hand pressed against something, moving the mouse moves you, like arm locomotion in VR.
 // With a headset (Quest Link, Air Link, Steam Link or SteamVR) this does nothing.
 
