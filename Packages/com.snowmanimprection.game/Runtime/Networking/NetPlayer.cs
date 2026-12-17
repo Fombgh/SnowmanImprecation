@@ -22,6 +22,8 @@ namespace SnowmanImprection.Net
         public Transform rightHand;
         [Tooltip("Optional snowman model. Local: its mitten values are sent. Remote: received values are applied.")]
         public SnowmanImprection.Player.SnowmanAvatar avatar;
+        [Tooltip("Optional head flashlight. Local: its on/off is sent. Remote: turned on/off from what's received.")]
+        public SnowmanImprection.Player.HeadFlashlight flashlight;
 
         [Header("Remote only")]
         [Tooltip("Voice plays from here (usually the head).")]
@@ -35,7 +37,7 @@ namespace SnowmanImprection.Net
         public uint PeerId { get; private set; }
         public bool IsLocal => mode == Mode.Local;
 
-        struct Snap { public float t; public Vector3 bp, hp, lp, rp; public Quaternion br, hr, lr, rr; public bool hasMittens; public float lf, lt, rf, rt; }
+        struct Snap { public float t; public Vector3 bp, hp, lp, rp; public Quaternion br, hr, lr, rr; public bool hasMittens; public float lf, lt, rf, rt; public bool hasFlags; public byte flags; }
         readonly List<Snap> snaps = new();
         float clockOffset = float.MaxValue; // sender time -> our time
         float nextSend;
@@ -73,6 +75,8 @@ namespace SnowmanImprection.Net
             {   // 4 bytes on the end; older builds just ignore them
                 w.U8(Q(avatar.LeftFingers)); w.U8(Q(avatar.LeftThumb));
                 w.U8(Q(avatar.RightFingers)); w.U8(Q(avatar.RightThumb));
+                // 1 more byte of flags after the mittens; bit 0 = flashlight on
+                w.U8((byte)(flashlight && flashlight.On ? 1 : 0));
             }
             net.SendToAll(w, false);
         }
@@ -97,6 +101,7 @@ namespace SnowmanImprection.Net
             {
                 s.hasMittens = true;
                 s.lf = r.U8() / 255f; s.lt = r.U8() / 255f; s.rf = r.U8() / 255f; s.rt = r.U8() / 255f;
+                if (r.Remaining >= 1) { s.hasFlags = true; s.flags = r.U8(); }
             }
 
             // Track the smallest (fastest-arriving) offset between their clock and ours.
@@ -126,6 +131,7 @@ namespace SnowmanImprection.Net
             Apply(rightHand, a.rp, b.rp, a.rr, b.rr, k);
             if (avatar && b.hasMittens)
                 avatar.SetMittens(Mathf.Lerp(a.lf, b.lf, k), Mathf.Lerp(a.lt, b.lt, k), Mathf.Lerp(a.rf, b.rf, k), Mathf.Lerp(a.rt, b.rt, k));
+            if (flashlight && b.hasFlags) flashlight.On = (b.flags & 1) != 0;
             if (nameTag && head) nameTag.transform.position = head.position + Vector3.up * 0.35f;
         }
 

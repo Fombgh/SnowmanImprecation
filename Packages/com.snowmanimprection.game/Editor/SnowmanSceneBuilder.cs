@@ -11,6 +11,7 @@
 //     room codes, name, colour, microphone, players, credits)
 //   * ShardBorn and Singularity standing at their spawn markers (no AI yet). Touching one hurts
 //     (DamageDealer), so you can test health, the jumpscare and the respawn
+//   * a head flashlight (HeadFlashlight + FlashlightInput: B on Quest, Y on Steam Frame), synced
 //   * player health (PlayerStats) and death (PlayerDeath: jumpscare, back to the lobby spawn)
 //   * boss-pen bars and invisible walls on the BossOnly layer (block players, not monsters)
 //   * summon pads on the 4 giant crystals (stub: logs + an event, no boss spawn yet)
@@ -237,6 +238,11 @@ namespace SnowmanImprection.EditorTools
             localNet.leftHand = loco.leftHandVisual;
             localNet.rightHand = loco.rightHandVisual;
             localNet.avatar = avatar;
+
+            // ---- head flashlight: B on Quest, Y on Steam Frame, F with no headset
+            var flashlight = camGo.AddComponent<HeadFlashlight>();
+            player.AddComponent<FlashlightInput>().flashlight = flashlight;
+            localNet.flashlight = flashlight;
 
             // ---- health + death (jumpscare, then back here)
             var respawn = new GameObject("RespawnPoint").transform;
