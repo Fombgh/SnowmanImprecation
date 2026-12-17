@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.22.2 - 2026-12-17
+- Built PC game starts in VR more reliably (Runtime/VRStartup). A build uses the PC's default OpenXR runtime,
+  not the editor's Play Mode Headset choice, so on a PC whose default isn't SteamVR a Steam Frame started flat.
+  Now: if SteamVR is running the game uses SteamVR's runtime; if VR still fails it tries SteamVR, then keeps
+  retrying for 60 s (desktop controls switch off when the headset comes up). Launch options -steamvr / -defaultxr.
+
 ## 0.22.1 - 2026-12-17
 - **The pickaxe no longer goes through the floor while you hold it.** Held items used to be teleported to your mitten
   with their colliders turned into triggers. Now they are pulled to the mitten by physics with solid colliders, so they
