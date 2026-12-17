@@ -125,3 +125,30 @@ test('message flood is dropped, upload test works', async () => {
   assert.ok(pongs < 120, 'pongs ' + pongs);
   c.close();
 });
+
+test('game modes share codes but not rooms', async () => {
+  const a = client('SurvA'), b = client('MonB'), c2 = client('MonC'), d = client('SurvD');
+  await sleep(200);
+  a.send({ t: 'join', code: 'MODES', isPrivate: false });          // no mode = Survival (old builds)
+  b.send({ t: 'join', code: 'MODES', isPrivate: false, mode: 1 });  // Be the Monster
+  await sleep(150);
+  assert.strictEqual(a.last('joined').code, 'MODES');
+  assert.strictEqual(b.last('joined').code, 'MODES', 'the player still sees their plain code');
+  assert.strictEqual(b.last('joined').mode, 1);
+  assert.strictEqual(b.last('joined').peers.length, 0, 'Survival players are not in the monster room');
+  c2.send({ t: 'join', code: 'modes', mode: 1 }); await sleep(150);
+  assert.deepStrictEqual(c2.last('joined').peers.map(p => p.name), ['MonB']);
+  assert.ok(!a.msgs.some(m => m.t === 'peer_join' && m.peer.name === 'MonC'));
+  d.send({ t: 'list' }); d.send({ t: 'list', mode: 1 }); await sleep(150);
+  const lists = d.msgs.filter(m => m.t === 'rooms');
+  assert.ok(lists[0].rooms.some(r => r.code === 'MODES' && r.count === 1));
+  assert.ok(lists[1].rooms.some(r => r.code === 'MODES' && r.count === 2));
+  d.send({ t: 'quickjoin', mode: 1 }); await sleep(150);
+  assert.strictEqual(d.last('joined').mode, 1, 'quick join stays in its mode');
+  // switching mode: same code, other room
+  await sleep(1000);
+  b.send({ t: 'join', code: 'MODES', isPrivate: false, mode: 0 }); await sleep(150);
+  assert.deepStrictEqual(b.last('joined').peers.map(p => p.name), ['SurvA']);
+  assert.ok(c2.msgs.some(m => m.t === 'peer_leave'));
+  for (const x of [a, b, c2, d]) x.close();
+});

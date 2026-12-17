@@ -1,6 +1,7 @@
 // Snowman Imprection - lobby server (release build)
 // This server does NOT run the game. The headsets do. It only:
-//   1. Matches players into rooms by code (max 20 per room).
+//   1. Matches players into rooms by code (max 20 per room). Each game mode (Survival, Be the
+//      Monster) has its own rooms: join/quickjoin/list take an optional "mode" number (0 = Survival).
 //   2. Tells each headset the internet address of the others so they can link directly.
 //   3. Relays packets for pairs of headsets whose routers block a direct link.
 //   4. Runs a quick upload speed test so each headset knows its share of the work.
@@ -42,7 +43,12 @@ const PROTOCOL = 1;
 
 let nextId = 1;
 const clients = new Map();  // id -> client
-const rooms = new Map();    // code -> { code, isPrivate, members:Set<id> }
+const rooms = new Map();    // key -> { key, code, mode, isPrivate, members:Set<id> }
+// Game modes (0 = Survival, 1 = Be the Monster, ...) share room codes but not rooms: code ABC in
+// Survival and code ABC in Be the Monster are two different rooms. key = code (mode 0) or "mode:code".
+const MAX_MODE = 15;
+function cleanMode(m) { m = m | 0; return m >= 0 && m <= MAX_MODE ? m : 0; }
+function roomKey(code, mode) { return mode ? mode + ':' + code : code; }
 const byToken = new Map();  // hex token -> client
 const byAddr = new Map();   // "ip:port" (UDP) -> client
 const perIp = new Map();    // ip -> open connections
@@ -113,9 +119,9 @@ function peerInfo(c) {
 function broadcast(room, obj, exceptId) {
   for (const id of room.members) if (id !== exceptId) send(clients.get(id), obj);
 }
-function randomCode() {
+function randomCode(mode = 0) {
   const a = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-  let s; do { s = ''; for (let i = 0; i < 5; i++) s += a[crypto.randomInt(a.length)]; } while (rooms.has(s) || isRude(s));
+  let s; do { s = ''; for (let i = 0; i < 5; i++) s += a[crypto.randomInt(a.length)]; } while (rooms.has(roomKey(s, mode)) || isRude(s));
   return s;
 }
 function log(...a) { console.log(new Date().toISOString(), ...a); }
@@ -127,42 +133,45 @@ function leaveRoom(c) {
   room.members.delete(c.id);
   c.room = null;
   broadcast(room, { t: 'peer_leave', id: c.id });
-  if (room.members.size === 0) rooms.delete(room.code);
+  if (room.members.size === 0) rooms.delete(room.key);
 }
 
-function joinRoom(c, code, isPrivate, createIfMissing) {
+function joinRoom(c, code, isPrivate, createIfMissing, mode = 0) {
+  mode = cleanMode(mode);
   code = String(code || '').toUpperCase().trim();
   if (!CODE_RE.test(code)) return send(c, { t: 'error', err: 'bad_code', msg: 'Codes are 3-10 letters or numbers' });
   if (isRude(code)) return send(c, { t: 'error', err: 'bad_code', msg: 'Pick a different code' });
   const now = Date.now();
   if (now - c.lastJoin < 1000) return send(c, { t: 'error', err: 'rate', msg: 'Slow down' });
   c.lastJoin = now;
-  let room = rooms.get(code);
+  const key = roomKey(code, mode);
+  let room = rooms.get(key);
   if (!room) {
     if (!createIfMissing) return send(c, { t: 'error', err: 'no_room', msg: 'Room not found' });
-    room = { code, isPrivate: !!isPrivate, members: new Set() };
-    rooms.set(code, room);
+    room = { key, code, mode, isPrivate: !!isPrivate, members: new Set() };
+    rooms.set(key, room);
   }
-  if (room.members.has(c.id)) return send(c, { t: 'joined', code, isPrivate: room.isPrivate, max: MAX_PLAYERS,
+  if (room.members.has(c.id)) return send(c, { t: 'joined', code, mode, isPrivate: room.isPrivate, max: MAX_PLAYERS,
     peers: [...room.members].filter(id => id !== c.id).map(id => peerInfo(clients.get(id))) });
   if (room.members.size >= MAX_PLAYERS) return send(c, { t: 'error', err: 'room_full', msg: 'Room is full' });
   leaveRoom(c);
   room.members.add(c.id);
-  c.room = code;
+  c.room = key;
   stats.joins++;
   const peers = [...room.members].filter(id => id !== c.id).map(id => peerInfo(clients.get(id)));
-  send(c, { t: 'joined', code, isPrivate: room.isPrivate, max: MAX_PLAYERS, peers });
+  send(c, { t: 'joined', code, mode, isPrivate: room.isPrivate, max: MAX_PLAYERS, peers });
   broadcast(room, { t: 'peer_join', peer: peerInfo(c) }, c.id);
 }
 
-function quickJoin(c) {
+function quickJoin(c, mode = 0) {
+  mode = cleanMode(mode);
   // fill the fullest public room that still has space, so players end up together
   let best = null;
   for (const room of rooms.values())
-    if (!room.isPrivate && room.members.size < MAX_PLAYERS && !room.members.has(c.id) &&
+    if (!room.isPrivate && room.mode === mode && room.members.size < MAX_PLAYERS && !room.members.has(c.id) &&
         (!best || room.members.size > best.members.size)) best = room;
-  if (best) return joinRoom(c, best.code, false, false);
-  joinRoom(c, randomCode(), false, true);
+  if (best) return joinRoom(c, best.code, false, false, mode);
+  joinRoom(c, randomCode(mode), false, true, mode);
 }
 
 // ------------------------------------------------------------------ messages
@@ -183,8 +192,8 @@ function handle(c, m) {
       c.lip = /^[0-9.]{7,15}$/.test(m.lip || '') ? m.lip : ''; c.lport = Math.max(0, Math.min(65535, m.lport | 0));
       return send(c, { t: 'welcome', id: c.id, pid: c.pid, name: c.name, token: c.token, udpPort: UDP_PORT });
     }
-    case 'join':      return joinRoom(c, m.code, m.isPrivate, m.create !== false);
-    case 'quickjoin': return quickJoin(c);
+    case 'join':      return joinRoom(c, m.code, m.isPrivate, m.create !== false, m.mode);
+    case 'quickjoin': return quickJoin(c, m.mode);
     case 'leave':     leaveRoom(c); return send(c, { t: 'left' });
     case 'weight': {
       c.weight = Math.max(1, Math.min(65535, m.w | 0));
@@ -200,7 +209,8 @@ function handle(c, m) {
       return;
     }
     case 'list': {
-      const list = [...rooms.values()].filter(r => !r.isPrivate)
+      const mode = cleanMode(m.mode);
+      const list = [...rooms.values()].filter(r => !r.isPrivate && r.mode === mode)
         .map(r => ({ code: r.code, count: r.members.size, max: MAX_PLAYERS })).slice(0, 50);
       return send(c, { t: 'rooms', rooms: list, online: clients.size }); // online = everyone connected right now
     }

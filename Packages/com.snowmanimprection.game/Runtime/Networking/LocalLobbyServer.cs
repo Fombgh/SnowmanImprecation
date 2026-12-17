@@ -29,7 +29,7 @@ namespace SnowmanImprection.Net
             public int protocol;
             public string name; public int headset; public int weight;
             public string lip; public int lport;
-            public string code; public bool isPrivate; public bool create = true;
+            public string code; public bool isPrivate; public bool create = true; public int mode;
             public int w; public string d; public double s;
         }
 
@@ -50,7 +50,11 @@ namespace SnowmanImprection.Net
             public float lastHeard;
         }
 
-        class Room { public string code; public bool isPrivate; public readonly List<int> members = new(); }
+        class Room { public string key, code; public int mode; public bool isPrivate; public readonly List<int> members = new(); }
+
+        // Game modes share codes but not rooms (same as lobby-server.js): key = code, or "mode:code".
+        static int CleanMode(int m) => m >= 0 && m <= 15 ? m : 0;
+        static string RoomKey(string code, int mode) => mode > 0 ? mode + ":" + code : code;
 
         public int TcpPort { get; }
         public int UdpPort { get; }
@@ -203,8 +207,8 @@ namespace SnowmanImprection.Net
                     c.lip = m.lip ?? ""; c.lport = m.lport;
                     Send(c, $"{{\"t\":\"welcome\",\"id\":{c.id},\"token\":{Q(c.token)},\"udpPort\":{UdpPort}}}");
                     return;
-                case "join": JoinRoom(c, m.code, m.isPrivate, m.create); return;
-                case "quickjoin": QuickJoin(c); return;
+                case "join": JoinRoom(c, m.code, m.isPrivate, m.create, m.mode); return;
+                case "quickjoin": QuickJoin(c, m.mode); return;
                 case "leave": LeaveRoom(c); Send(c, "{\"t\":\"left\"}"); return;
                 case "weight":
                 {
@@ -226,7 +230,7 @@ namespace SnowmanImprection.Net
                     int n = 0;
                     foreach (var r in rooms.Values)
                     {
-                        if (r.isPrivate || n >= 50) continue;
+                        if (r.isPrivate || r.mode != CleanMode(m.mode) || n >= 50) continue;
                         if (n++ > 0) sb.Append(',');
                         sb.Append($"{{\"code\":{Q(r.code)},\"count\":{r.members.Count},\"max\":{MaxPlayers}}}");
                     }
@@ -257,38 +261,41 @@ namespace SnowmanImprection.Net
             return s.Length > 24 ? s.Substring(0, 24) : s;
         }
 
-        void JoinRoom(Client c, string code, bool isPrivate, bool createIfMissing)
+        void JoinRoom(Client c, string code, bool isPrivate, bool createIfMissing, int mode = 0)
         {
+            mode = CleanMode(mode);
             code = (code ?? "").Trim().ToUpperInvariant();
             if (!RoomCodes.IsValid(code)) { Send(c, "{\"t\":\"error\",\"err\":\"bad_code\",\"msg\":\"Codes are 3-10 letters or numbers\"}"); return; }
-            if (!rooms.TryGetValue(code, out var room))
+            string key = RoomKey(code, mode);
+            if (!rooms.TryGetValue(key, out var room))
             {
                 if (!createIfMissing) { Send(c, "{\"t\":\"error\",\"err\":\"no_room\",\"msg\":\"Room not found\"}"); return; }
-                room = new Room { code = code, isPrivate = isPrivate };
-                rooms[code] = room;
+                room = new Room { key = key, code = code, mode = mode, isPrivate = isPrivate };
+                rooms[key] = room;
             }
             if (room.members.Contains(c.id)) return;
             if (room.members.Count >= MaxPlayers) { Send(c, "{\"t\":\"error\",\"err\":\"room_full\",\"msg\":\"Room is full\"}"); return; }
             LeaveRoom(c);
             room.members.Add(c.id);
-            c.room = code;
+            c.room = key;
 
             var sb = new StringBuilder();
             foreach (var id in room.members)
                 if (id != c.id && clients.TryGetValue(id, out var p)) { if (sb.Length > 0) sb.Append(','); sb.Append(PeerInfo(p)); }
-            Send(c, $"{{\"t\":\"joined\",\"code\":{Q(code)},\"isPrivate\":{(room.isPrivate ? "true" : "false")},\"max\":{MaxPlayers},\"peers\":[{sb}]}}");
+            Send(c, $"{{\"t\":\"joined\",\"code\":{Q(code)},\"mode\":{mode},\"isPrivate\":{(room.isPrivate ? "true" : "false")},\"max\":{MaxPlayers},\"peers\":[{sb}]}}");
             Broadcast(room, $"{{\"t\":\"peer_join\",\"peer\":{PeerInfo(c)}}}", c.id);
         }
 
-        void QuickJoin(Client c)
+        void QuickJoin(Client c, int mode = 0)
         {
+            mode = CleanMode(mode);
             foreach (var room in rooms.Values)
-                if (!room.isPrivate && room.members.Count < MaxPlayers && !room.members.Contains(c.id))
-                { JoinRoom(c, room.code, false, false); return; }
-            JoinRoom(c, RandomCode(), false, true);
+                if (!room.isPrivate && room.mode == mode && room.members.Count < MaxPlayers && !room.members.Contains(c.id))
+                { JoinRoom(c, room.code, false, false, mode); return; }
+            JoinRoom(c, RandomCode(mode), false, true, mode);
         }
 
-        string RandomCode()
+        string RandomCode(int mode = 0)
         {
             const string a = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
             string s;
@@ -297,7 +304,7 @@ namespace SnowmanImprection.Net
                 var b = new StringBuilder();
                 for (int i = 0; i < 5; i++) b.Append(a[rng.Next(a.Length)]);
                 s = b.ToString();
-            } while (rooms.ContainsKey(s));
+            } while (rooms.ContainsKey(RoomKey(s, mode)));
             return s;
         }
 
@@ -308,7 +315,7 @@ namespace SnowmanImprection.Net
             if (room == null) return;
             room.members.Remove(c.id);
             Broadcast(room, $"{{\"t\":\"peer_leave\",\"id\":{c.id}}}", c.id);
-            if (room.members.Count == 0) rooms.Remove(room.code);
+            if (room.members.Count == 0) rooms.Remove(room.key);
         }
 
         // ------------------------------------------------------------------ UDP

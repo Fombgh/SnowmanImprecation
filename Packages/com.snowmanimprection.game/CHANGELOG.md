@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.19.0 - 2026-12-17
+- New game mode: **Be the Monster**. A BE THE MONSTER pedestal stands in the lobby (open floor south of the computer
+  corner, facing the spawn) with a small ShardBorn floating and turning above it. Poke JOIN with a mitten to go to
+  the new scene `Assets/Scenes/SnowmanImprection_BeTheMonster.unity`.
+- The Be the Monster scene is a closed box room (24 x 24 m) with the lobby computer running Snowman OS, its shop box,
+  and a SURVIVAL pedestal (snowman figure) whose JOIN takes you back to the main game. The monster gameplay itself
+  is not built yet.
+- You keep your room code across modes, but every mode has its own rooms: code ABC in Survival and code ABC in Be the
+  Monster are different rooms, so you only play with people in the same mode. Quick join and the public room list
+  stay inside your mode. The Room tab shows "(MONSTER MODE)" in the monster scene.
+- Code: `GameMode` + `SnowmanNetwork.SetMode` (rejoins the same code in the new mode), `GameModeScene` (one per scene),
+  `ModePedestal` + `PedestalButton`. Lobby protocol: join/quickjoin/list take an optional `mode` (0 = Survival);
+  older builds without it stay in Survival. Lobby server 1.1.0 and the in-editor LocalLobbyServer both support it.
+  **Update the lobby server on the Pi** (snowman-lobby installer 1.1.0), or Survival and monster players with the
+  same code share a room.
+- Build Game Scene now builds both scenes and puts both in Build Settings (main scene first).
+
 ## 0.18.2 - 2026-12-17
 - Monsters start a chase only when they actually SEE you: new MonsterSight casts rays from the monster's eyes to your
   head, chest and hips, and you must be inside its view with nothing in between. Being close no longer starts a chase,

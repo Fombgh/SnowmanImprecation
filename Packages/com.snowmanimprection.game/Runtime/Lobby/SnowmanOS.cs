@@ -682,7 +682,8 @@ namespace SnowmanImprection.Lobby
             switch (CurrentTab)
             {
                 case Tab.Room:
-                    roomCurrent.text = "CURRENT ROOM: " + (GameComputerAPI.InRoom ? GameComputerAPI.CurrentRoom : "NOT IN A ROOM");
+                    roomCurrent.text = "CURRENT ROOM: " + (GameComputerAPI.InRoom ? GameComputerAPI.CurrentRoom : "NOT IN A ROOM")
+                        + (GameComputerAPI.Mode == GameMode.BeTheMonster ? "  (MONSTER MODE)" : "");
                     int n = GameComputerAPI.PlayerCount;
                     roomCount.text = n == 1 ? "1 PLAYER IN YOUR ROOM" : $"{n} PLAYERS IN YOUR ROOM";
                     FillSlots(GameComputerAPI.TypedCode, codeChars, codeLines, blink);

@@ -26,7 +26,7 @@ namespace SnowmanImprection.Net
     {
         public string t;
         public int id; public string pid; public string token; public int udpPort;
-        public string code; public bool isPrivate; public int max;
+        public string code; public bool isPrivate; public int max; public int mode = -1; // -1: server too old to know modes
         public LobbyPeer[] peers; public LobbyPeer peer;
         public int w; public string name;
         public string err; public string msg;
@@ -151,13 +151,14 @@ namespace SnowmanImprection.Net
             => Send($"{{\"t\":\"hello\",\"protocol\":1,\"build\":{build},\"uid\":{Esc(uid)},\"name\":{Esc(name)},\"headset\":{(int)headset},\"weight\":{weight},\"lip\":{Esc(localIp)},\"lport\":{localPort}}}");
         /// Report a player in your room to the server's moderation log.
         public void Report(uint target, string reason) => Send($"{{\"t\":\"report\",\"target\":{target},\"reason\":{Esc(reason)}}}");
-        public void Join(string code, bool isPrivate, bool createIfMissing)
-            => Send($"{{\"t\":\"join\",\"code\":{Esc(code)},\"isPrivate\":{(isPrivate ? "true" : "false")},\"create\":{(createIfMissing ? "true" : "false")}}}");
-        public void QuickJoin() => Send("{\"t\":\"quickjoin\"}");
+        /// mode: the game mode (0 = Survival). Same code in another mode = another room.
+        public void Join(string code, bool isPrivate, bool createIfMissing, int mode = 0)
+            => Send($"{{\"t\":\"join\",\"code\":{Esc(code)},\"isPrivate\":{(isPrivate ? "true" : "false")},\"create\":{(createIfMissing ? "true" : "false")},\"mode\":{mode}}}");
+        public void QuickJoin(int mode = 0) => Send($"{{\"t\":\"quickjoin\",\"mode\":{mode}}}");
         public void Leave() => Send("{\"t\":\"leave\"}");
         public void Weight(ushort w) => Send($"{{\"t\":\"weight\",\"w\":{w}}}");
         public void Name(string n) => Send($"{{\"t\":\"name\",\"name\":{Esc(n)}}}");
-        public void ListRooms() => Send("{\"t\":\"list\"}");
+        public void ListRooms(int mode = 0) => Send($"{{\"t\":\"list\",\"mode\":{mode}}}");
 
         /// Rough upload test: sends ~100 KB and the server reports how fast it arrived.
         public void UploadTest()

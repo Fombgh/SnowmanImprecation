@@ -37,6 +37,8 @@ namespace SnowmanImprection.Net
         public static string RandomCode() => RoomCodes.Random();
 
         public static string CurrentRoom => Net != null ? Net.RoomCode : "";
+        /// The game mode you're playing (rooms are per mode: the same code in another mode is another room).
+        public static GameMode Mode => Net != null ? Net.Mode : GameMode.Survival;
         public static bool InRoom => Net != null && Net.Status == NetStatus.InRoom;
         public static int PlayerCount => Net != null ? Net.PlayerCount : 0;
         public static int MaxPlayers => Net != null ? Net.MaxPlayers : 20;

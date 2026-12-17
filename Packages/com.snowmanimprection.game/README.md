@@ -12,7 +12,7 @@ for how to install it and set up a scene.
 | `Runtime/Networking` | Own multiplayer (no Photon): room codes, headset-shared authority, proximity voice. `LocalLobbyHost` hosts the lobby in-game when no server runs. |
 | `Runtime/World` | `BossSummonPad`: stub trigger on top of each giant crystal (boss summon not built yet). |
 | `Runtime/Plugins/Concentus` | Opus voice codec (pure C#, BSD licence). |
-| `Editor` | **Build Game Scene**, **Set Up Project For VR** (OpenXR, Input System, layers, Android), snowman setup menus, and the map's Quest import settings. |
+| `Editor` | **Build Game Scene** (the main scene and the Be the Monster scene), **Set Up Project For VR** (OpenXR, Input System, layers, Android), snowman setup menus, and the map's Quest import settings. |
 | `Samples~/SnowmanPlayer` | Snowman player model with mittens (rigged FBX). |
 | `Samples~/SnowmanMap` | Map v6 FBX + textures. |
 | `Samples~/ShardBorn` | ShardBorn, sword and summon effects (.glb). |

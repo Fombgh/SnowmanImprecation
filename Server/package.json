@@ -1,6 +1,6 @@
 {
   "name": "snowman-lobby-server",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "description": "Snowman Imprection lobby server: room codes, address exchange, relay, moderation. No dependencies.",
   "main": "lobby-server.js",
