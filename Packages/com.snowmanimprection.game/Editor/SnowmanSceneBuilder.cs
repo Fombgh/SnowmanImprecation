@@ -83,11 +83,15 @@ namespace SnowmanImprection.EditorTools
             bool any = false;
             foreach (var s in UnityEditor.PackageManager.UI.Sample.FindByPackage(info.name, info.version))
             {
-                // Import this version's copy even if an older version is in the project: samples are
-                // copies, and Build Game Scene always uses the newest one (see SnowmanSamples.Rank).
                 if (s.isImported) continue;
-                Debug.Log("[Snowman] Importing sample: " + s.displayName);
-                if (s.Import()) any = true;
+                // Unity refuses to import a sample when an older version's copy of it is in the project,
+                // unless told to replace it. Without this flag, updates never brought new models in and
+                // the scene kept using the first copy ever imported. The old copy is deleted, just like
+                // when you click Update on a sample in the Package Manager window.
+                Debug.Log("[Snowman] Importing sample: " + s.displayName + " " + info.version);
+                if (s.Import(UnityEditor.PackageManager.UI.Sample.ImportOptions.OverridePreviousImports
+                             | UnityEditor.PackageManager.UI.Sample.ImportOptions.HideImportWindow)) any = true;
+                else Debug.LogWarning("[Snowman] Could not import sample " + s.displayName + ". Delete Assets/Samples/Snowman Imprection and run Build Game Scene again.");
             }
             if (any) AssetDatabase.Refresh();
             return any;
