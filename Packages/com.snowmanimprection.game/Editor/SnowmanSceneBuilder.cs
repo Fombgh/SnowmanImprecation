@@ -280,7 +280,20 @@ namespace SnowmanImprection.EditorTools
             var monsters = new GameObject("Monsters").transform;
             AddHitbox(PlaceMonster(monsters, Find("Singularity_Quest", "Prefab"), map ? FindDeep(map, "BossSpawn_Arena") : null), 40f);
             AddHitbox(PlaceMonster(monsters, Find("ShardBorn_Quest", null), map ? FindFirstStartingWith(map, "MonsterSpawn_") : null), 34f);
-            AddSlushcrawler(PlaceMonster(monsters, Find("Slushcrawler_Quest", null), map ? (FindDeep(map, "MonsterSpawn_Forest_1") ?? FindDeep(map, "MonsterSpawn_Forest_0")) : null), respawn);
+            var slushSpawn = map ? (FindDeep(map, "MonsterSpawn_Forest_1") ?? FindDeep(map, "MonsterSpawn_Forest_0")) : null;
+            var slush = PlaceMonster(monsters, Find("Slushcrawler_Quest", null), slushSpawn);
+            AddSlushcrawler(slush, respawn);
+            // An inactive copy that new zombies are cloned from when the Slushcrawler kills someone (infection).
+            var slushTemplate = PlaceMonster(monsters, Find("Slushcrawler_Quest", null), slushSpawn);
+            if (slushTemplate)
+            {
+                AddSlushcrawler(slushTemplate, respawn);
+                slushTemplate.name = "Slushcrawler (infection template, inactive)";
+                slushTemplate.SetActive(false);
+                foreach (var sp in new[] { slush, slushTemplate })
+                    if (sp && sp.GetComponent<SnowmanImprection.Monsters.SlushcrawlerSpread>() is var spread && spread)
+                        spread.zombieTemplate = slushTemplate;
+            }
             // Hoarclaw: model only (no AI or damage yet), in the Mines
             var mineSpawns = map ? map.GetComponentsInChildren<Transform>(true).Where(t => t.name.StartsWith("MonsterSpawn_Mines_")).OrderBy(t => t.name).ToList() : new List<Transform>();
             PlaceMonster(monsters, Find("Hoarclaw_Quest", null), mineSpawns.Count > 0 ? mineSpawns[0] : (map ? FindDeep(map, "MonsterSpawn_ShaftBottom") : null));
@@ -556,6 +569,18 @@ namespace SnowmanImprection.EditorTools
             agent.height = 1.2f;
             var ai = monster.AddComponent<SnowmanImprection.Monsters.SlushcrawlerAI>();
             ai.safeZone = lobbySpawn; // it won't chase you into the lobby, so respawning is safe
+
+            // 20 health (weapons call MonsterHealth.Damage), and killing a player makes a new zombie.
+            monster.AddComponent<SnowmanImprection.Monsters.MonsterHealth>().maxHealth = 20f;
+            var spreadC = monster.AddComponent<SnowmanImprection.Monsters.SlushcrawlerSpread>();
+            var infectPath = Find("Slushcrawler_Infection_Quest", null);
+            if (infectPath != null)
+            {
+                spreadC.cutscenePrefab = AssetDatabase.LoadAssetAtPath<GameObject>(infectPath);
+                spreadC.cutsceneClips = AssetDatabase.LoadAllAssetsAtPath(infectPath).OfType<AnimationClip>()
+                    .Where(c => !c.name.StartsWith("__preview__")).ToArray();
+            }
+            else Debug.LogWarning("[Snowman] Slushcrawler_Infection_Quest not found: kills won't play the infection cutscene.");
         }
 
         /// Broodpincer: its own AI (BroodpincerAI) crawls over the floor, walls and ceiling of the deep level
