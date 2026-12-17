@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.25.0 - 2026-12-17
+- **Ores in the deep mines.** Carbon, silver and gold ore rocks grow on the walls of deep levels 1-3 (the map's 237
+  OreSpawn markers, about 70% of them filled at a time), rolled by rarity per layer:
+  layer 1 = mostly carbon (80%) with a bit of silver (20%); layer 2 = more silver (55%), less carbon (35%), a tiny bit
+  of gold (10%); layer 3 = lots of gold (45%) and silver (40%), few carbon (15%). Each ore is level 1 (55%), 2 (30%) or
+  3 (15%): level 1 is a rock with a little ore, level 3 a whole cluster. Weights are on the Ores object (OreField).
+- **Only the pickaxe breaks them.** Hits needed: carbon 3/6/12, silver 5/10/15, gold 6/12/18 (level 1/2/3). Each ore
+  has its own hit sound (carbon: dull crumbly crunch, silver: high bright clink, gold: warm lower ring) and break sound.
+- **Ore items.** A broken ore drops as many items as its level (1, 2 or 3). Touch one with a mitten to pick it up
+  ("+1 Gold ore (4)"). Counts are kept in `OreInventory` (saved between sessions) for the shop to use later.
+- **Respawn.** 5 minutes after an ore breaks, a new one is rolled on an empty spot of the same layer.
+- Multiplayer: one headset decides spawns, hit counts, breaks and who picked up an item; everyone sees and hears it.
+- New sample **Ores** (Samples~/Ores, Quest models used in the scene). Sounds made by SourceArt/Sounds/make_ore_sounds.py,
+  models by SourceArt/Ores/build_ores.py. Run Build Game Scene again after updating.
+
 ## 0.24.0 - 2026-12-17
 - **Forest ambience.** A looping haunted-forest ambience plays outside in the snowy forest below the lobby tower and
   fades out over 2.5 s when you go up into the lobby or into the mines (where the mines ambience takes over). Silent

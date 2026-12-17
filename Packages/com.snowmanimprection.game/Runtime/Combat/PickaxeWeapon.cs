@@ -3,10 +3,11 @@
 // the pickaxe finds the spot on the monster's skin, then the hit goes through the network: the monster's owner
 // takes the health off (MonsterHealth), and every headset sees it flinch and get a wound hole there
 // (MonsterHitReaction). Each monster can be hit once per `hitCooldown`, and only by a real swing, not by
-// resting the pickaxe against it.
+// resting the pickaxe against it. It also mines ores (OreNode): one hit counts as one break.
 
 using System.Collections.Generic;
 using SnowmanImprection.Lobby;
+using SnowmanImprection.Mining;
 using SnowmanImprection.Monsters;
 using SnowmanImprection.Player;
 using UnityEngine;
@@ -33,6 +34,7 @@ namespace SnowmanImprection.Combat
         Vector3[] prev, cur;
         bool hadPrev;
         readonly Dictionary<MonsterHitReaction, float> lastHit = new();
+        readonly Dictionary<OreNode, float> lastOreHit = new();
 
         void Awake()
         {
@@ -112,6 +114,20 @@ namespace SnowmanImprection.Combat
                 mon.SendHit(hit, dir, Mathf.Clamp(speed / (4f * size), 0.5f, 1.4f));
                 var hand = HoldingHand();
                 if (hand) hand.Buzz(hitBuzz, 0.08f);
+            }
+
+            // Ores in the mines: only the pickaxe can break them (each hit counts once per hitCooldown).
+            var ores = OreNode.All;
+            for (int o = ores.Count - 1; o >= 0; o--)
+            {
+                var ore = ores[o];
+                if (!ore) continue;
+                if (lastOreHit.TryGetValue(ore, out float t) && Time.time - t < hitCooldown) continue;
+                if (!ore.TestSweep(prev, cur, 0.06f * size, out var point)) continue;
+                lastOreHit[ore] = Time.time;
+                ore.Hit(point);
+                var hand = HoldingHand();
+                if (hand) hand.Buzz(hitBuzz, 0.06f);
             }
         }
     }

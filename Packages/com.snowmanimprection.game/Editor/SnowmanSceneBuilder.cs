@@ -250,6 +250,9 @@ namespace SnowmanImprection.EditorTools
             }
             SetLayer(monsters.gameObject, monsterLayer);
 
+            // ---- ores on the deep mine walls (pickaxe breaks them, they drop ore items and grow back after 5 min)
+            BuildOres(map);
+
             // ---- the NavMesh monsters crawl around on (baked now from the map's colliders)
             BakeMonsterNavMesh();
 
