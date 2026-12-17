@@ -89,6 +89,10 @@ namespace SnowmanImprection.Monsters
         [SerializeField] bool onNavMesh;
 
         public Mode CurrentMode => mode;
+
+        /// Freeze the brain for a while (the infection cutscene plays where it stands). Any headset.
+        public void HoldFor(float seconds) { holdUntil = Mathf.Max(holdUntil, Time.time + seconds); }
+        float holdUntil;
         public PlayerStats Target => target;
 
         const byte EvAttack = 1;
@@ -168,6 +172,7 @@ namespace SnowmanImprection.Monsters
         void Think()
         {
             EnsureAgent();
+            if (Time.time < holdUntil) { Stop(); target = null; mode = Mode.Idle; targetPeer = 0; return; }
 
             if (Time.time >= nextSense)
             {

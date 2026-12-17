@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.16.0 - 2026-12-17
+- **Zombies spread.** When a Slushcrawler kills a player, every headset plays the infection cutscene where the zombie
+  is (it drags the player down and bites, the player melts, a new zombie rises and rips off its own arm), then a new
+  Slushcrawler with the full chase AI crawls off from where it rose. No cap: kill them instead (SlushcrawlerSpread).
+- **Zombie health: 20.** New MonsterHealth (networked): weapons call `Damage(amount)` from any headset, the headset
+  running the zombie subtracts it and tells everyone; at 0 it plays its Death clip, stops, and disappears after 6 s.
+- NetEntity now lets several scripts on one object share its state and events (AI + health + spreading).
+- Build Game Scene adds health + spreading to the Slushcrawler and an inactive "infection template" copy that new
+  zombies are cloned from. Run Build Game Scene again after updating.
+- Known limit: players who join a room later don't see zombies that spawned before they joined.
+
 ## 0.15.4 - 2026-12-17
 - Snowman model: mittens were inside-out (faces pointing inward), so they looked see-through in Unity. All faces now point outward.
 - The snowman's body follows your head again and the stick arms reach your mittens. Unity's "Strip Bones" import option
