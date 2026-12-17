@@ -317,6 +317,26 @@ def tap_wood(i):
     save(f"Tap_Wood{i}", fade(x, 0.0005, 0.04), 0.85)
 
 
+# ------------------------------------------------------------------ mines ambience (fallback)
+def mines_ambience():
+    """deep cave rumble, slow wind, water drips and far-off creaks; used only when MinesAmbience isn't there"""
+    sec = 24.0
+    tt = t_(sec)
+    rumble = lp(noise(sec), 70, 4) * (0.6 + 0.4 * smooth_rand(sec, 0.3, 0, 1))
+    wind = bp(noise(sec), 180, 700) * (0.2 + 0.8 * smooth_rand(sec, 0.25, 0, 1) ** 2)
+    drips = np.zeros_like(tt)
+    for st in rng.uniform(0.5, sec - 0.5, 14):
+        d = t_(0.25); f = rng.uniform(1100, 2200) * (1 + 0.6 * d / 0.25)
+        b = np.sin(2 * np.pi * np.cumsum(f) / SR) * np.exp(-d / 0.03)
+        i = int(st * SR); drips[i:i + len(b)] += b * rng.uniform(0.3, 1)
+    creaks = np.zeros_like(tt)
+    for st in rng.uniform(1, sec - 3, 3):
+        c = formants(glottal(rng.uniform(30, 45), 1.6, 0.2, rough=1.0), [(500, 6, 1), (1200, 8, 0.4)])
+        c *= np.hanning(len(c)); i = int(st * SR); creaks[i:i + len(c)] += c
+    x = norm(rumble) + 0.5 * norm(wind) + 0.25 * norm(drips) + 0.18 * norm(lp(creaks, 2000))
+    save("Mines_AmbienceFallback", loopify(x, 2.0), 0.6)
+
+
 if __name__ == "__main__":
     slush_idle(); slush_chase(); slush_screech()
     for i in range(1, 4): slush_moan(i)
@@ -328,3 +348,4 @@ if __name__ == "__main__":
     for i in range(1, 5): tap_snow(i)
     for i in range(1, 5): tap_stone(i)
     for i in range(1, 4): tap_wood(i)
+    mines_ambience()
