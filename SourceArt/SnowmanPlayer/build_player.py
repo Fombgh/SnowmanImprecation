@@ -445,6 +445,18 @@ for o in [o for o in bpy.data.objects if o.type == "MESH"]:
         for i in p.loop_indices:
             uv[i].uv = uv[i].uv * k
 
+# ---------------------------------------------------------------- normals: every face points outward
+# (the mitten ellipsoids were built in a left-handed frame, so they came out inside-out)
+for o in [o for o in bpy.data.objects if o.type == "MESH"]:
+    bm = bmesh.new(); bm.from_mesh(o.data)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+    bm.to_mesh(o.data); bm.free(); o.data.update()
+
+# mesh objects must not share names with bones: Unity puts both in one hierarchy
+for o in [o for o in bpy.data.objects if o.type == "MESH"]:
+    if not o.name.startswith("Mesh_"):
+        o.name = "Mesh_" + o.name
+
 tris = sum(sum(len(p.vertices) - 2 for p in o.data.polygons) for o in bpy.data.objects if o.type == "MESH")
 print("TRIS", tris)
 for o in bpy.data.objects:

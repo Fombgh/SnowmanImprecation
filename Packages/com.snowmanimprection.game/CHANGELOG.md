@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.15.4 - 2026-12-17
+- Snowman model: mittens were inside-out (faces pointing inward), so they looked see-through in Unity. All faces now point outward.
+- The snowman's body follows your head again and the stick arms reach your mittens. Unity's "Strip Bones" import option
+  was deleting the snowman's helper bones (eye point, wrists, closed-mitten poses), which switched SnowmanAvatar off.
+  The model now always imports with Strip Bones off. Mesh objects are renamed `Mesh_*` so they never share a name with a bone.
+- Run Build Game Scene again (it replaces the old sample copy).
+
 ## 0.15.3 - 2026-12-17
 - Fix: the Slushcrawler slid around in one pose instead of playing Crawl. glTFast imports .glb clips for Mecanim but
   never saves an Animator Controller, so asking the Animator to play "Crawl" did nothing. New MonsterClipPlayer plays
