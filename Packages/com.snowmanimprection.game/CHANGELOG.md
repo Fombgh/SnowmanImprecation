@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.18.2 - 2026-12-17
+- Monsters start a chase only when they actually SEE you: new MonsterSight casts rays from the monster's eyes to your
+  head, chest and hips, and you must be inside its view with nothing in between. Being close no longer starts a chase,
+  so a player behind a wall or behind the monster's back is safe however near they are.
+- Broodpincer uses it (feelRange removed; sight rays reach 60 m down a tunnel). Hearing a runner still only changes
+  its hunting route, never starts a chase. The Slushcrawler zombie keeps its range-based senses, as asked.
+
 ## 0.18.1 - 2026-12-17
 - Snowman body tips with your head: look down and the body swings back behind you, so you don't see it below you
   (Anthony's sketch). Looking up swings it a little forward. Only the model moves; the head and body colliders,

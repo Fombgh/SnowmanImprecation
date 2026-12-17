@@ -13,7 +13,8 @@
 //     most rooms without going through any room twice), so it slowly circles in on them. Once that long
 //     route is done, or once they are close, it comes the short way. If it hears someone running nearby it
 //     stops taking the long way.
-//   * Chase: it SEES someone (in front of it, nothing in between, or they're right next to it). It runs at
+//   * Chase: it SEES someone: a raycast from its eyes reaches them inside its view (being close or noisy never
+//     starts a chase; a player behind a wall or behind its back is not seen, however near). It runs at
 //     its full Skitter speed straight for them: along its surface map when they're far, straight across
 //     the floor when they're close, and it drops off the ceiling onto them when they walk underneath.
 //     If it loses sight of them for a few seconds it goes back to hunting.
@@ -47,14 +48,12 @@ namespace SnowmanImprection.Monsters
         [Min(5f)] public float fallbackLeash = 25f;
 
         [Header("Senses")]
-        [Tooltip("How far it can see (metres).")]
-        [Min(0f)] public float sightRange = 30f;
+        [Tooltip("How far its sight rays go (metres). It only starts a chase when a ray from its eyes actually reaches you: walls, rock and its own back block it.")]
+        [Min(0f)] public float sightRange = 60f;
         [Tooltip("Field of view in degrees. It has eight eyes, so it sees a long way round.")]
         [Range(10f, 360f)] public float sightAngle = 220f;
-        [Tooltip("Keeps chasing someone it can still see up to this far.")]
-        [Min(1f)] public float loseRange = 45f;
-        [Tooltip("Players this close are always noticed (and chased), even behind a wall.")]
-        [Min(0f)] public float feelRange = 5f;
+        [Tooltip("While chasing, it keeps seeing you (rays all round) up to this far.")]
+        [Min(1f)] public float loseRange = 60f;
         [Tooltip("Players moving faster than noiseSpeed within this range are heard: it stops taking the long way to them.")]
         [Min(0f)] public float hearRange = 14f;
         [Min(0f)] public float noiseSpeed = 3.5f;
@@ -283,7 +282,7 @@ namespace SnowmanImprection.Monsters
                 float d = Vector3.Distance(Eye, head);
                 if (d < nearestDist) { nearestDist = d; nearest = p; }
                 bool chasingThem = p == target && mode == Mode.Chase;
-                if (Sees(head, d, chasingThem))
+                if (Sees(p, chasingThem))
                 {
                     if (p == target) { targetSeen = true; targetDist = d; }
                     if (d < seenDist) { seenDist = d; seen = p; }
@@ -319,16 +318,12 @@ namespace SnowmanImprection.Monsters
             }
         }
 
-        bool Sees(Vector3 head, float d, bool alreadyChasing)
+        /// Raycast sight only (no "too close" or noise triggers): rays from its eyes must reach the player.
+        bool Sees(PlayerStats p, bool alreadyChasing)
         {
-            if (d <= feelRange) return true;
-            if (d > (alreadyChasing ? loseRange : sightRange)) return false;
-            if (!alreadyChasing && sightAngle < 360f)
-            {
-                var to = Vector3.ProjectOnPlane(head - Eye, transform.up);
-                if (to.sqrMagnitude > 0.01f && Vector3.Angle(transform.forward, to) > sightAngle * 0.5f) return false;
-            }
-            return CanSee(head) || CanSee(head + Vector3.down * 0.7f);
+            return alreadyChasing
+                ? MonsterSight.InView(Eye, transform.forward, transform.up, p, loseRange, 360f, surfaceLayers)
+                : MonsterSight.InView(Eye, transform.forward, transform.up, p, sightRange, sightAngle, surfaceLayers);
         }
 
         void StartChase(PlayerStats p)
