@@ -66,12 +66,14 @@ namespace SnowmanImprection.EditorTools
             bool tree = piece.StartsWith("Outdoor_Trees");
             if (mat.StartsWith("M_MineCeiling")) return SurvivalTextures.Rock;
             if (mat.StartsWith("M_Dirt")) return SurvivalTextures.MineFloor;
-            if (mat.StartsWith("M_StoneWall")) return SurvivalTextures.StoneBlocks;
+            // mine walls are natural stone and rock; only the built stone (boss door frame, crystal pedestal) is blocks
+            if (mat.StartsWith("M_StoneWall"))
+                return piece.StartsWith("BossDoor") || piece.StartsWith("CrystalCave_Pedestal") ? SurvivalTextures.StoneBlocks : SurvivalTextures.CaveStone;
             if (mat.StartsWith("M_Granite")) return SurvivalTextures.Granite;
             if (mat.StartsWith("M_Wood")) return tree ? SurvivalTextures.Bark : SurvivalTextures.Timber;
             if (mat.StartsWith("M_FrostGrass")) return SurvivalTextures.Snow;
             if (mat.StartsWith("M_SnowGrass")) return tree ? SurvivalTextures.Needles : SurvivalTextures.Snow;
-            if (mat.StartsWith("M_CliffRock")) return piece.StartsWith("BossArena") ? SurvivalTextures.Rock : SurvivalTextures.CliffRock;
+            if (mat.StartsWith("M_CliffRock")) return piece.StartsWith("BossArena") || piece.StartsWith("Mines") ? SurvivalTextures.Rock : SurvivalTextures.CliffRock;
             return null;
         }
 
