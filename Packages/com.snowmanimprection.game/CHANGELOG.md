@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.32.0 - 2026-12-18
+- **Killed monsters come back.** Every monster that can be killed (all Slushcrawlers and Broodpincers placed
+  by Build Game Scene) respawns at its spawn point 90 s after it died, but only while no living player is within
+  40 m of that spawn. Runtime/Monsters/MonsterRespawner (on "Monsters/Monster Respawner"; respawnDelay,
+  safeRadius) works in multiplayer: the headset that runs it decides, and every headset (late joiners too) swaps
+  the corpse for a fresh copy with the same network id. Zombies made by infection don't come back.
+- **10 more zombies in the forest** (16 in the snowy forest now), spread over open snow far from the tower.
+
 ## 0.31.0 - 2026-12-18
 - **Silver ore is now iron ore.** Models, dropped item, sounds and names are renamed (Ore_Iron_*), the iron is
   recoloured dark steel grey with a warm glint, and it has a heavier, duller clank when you hit and break it.
