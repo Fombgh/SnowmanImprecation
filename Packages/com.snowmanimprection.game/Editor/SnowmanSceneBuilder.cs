@@ -18,6 +18,7 @@
 //   * no headset? desktop test controls take over (mouse + WASD), see DesktopTestControls
 //   * no lobby server? the game hosts one itself on 127.0.0.1 (LocalLobbyHost)
 //   * a BE THE MONSTER pedestal in the lobby, and the Be the Monster scene (see SnowmanSceneBuilder.Modes.cs)
+//   * a mirror on the lobby wall right of the computer: see yourself (SnowmanSceneBuilder.Mirror.cs, LobbyMirror)
 // Saved to Assets/Scenes/SnowmanImprection.unity and Assets/Scenes/SnowmanImprection_BeTheMonster.unity,
 // both added to Build Settings.
 
@@ -197,6 +198,9 @@ namespace SnowmanImprection.EditorTools
 
             // ---- the BE THE MONSTER pedestal (takes you to the Be the Monster scene, same room code)
             BuildLobbyPedestal(compMarker, spawnPos);
+
+            // ---- a real mirror on the lobby wall right of the computer corner (SnowmanSceneBuilder.Mirror.cs)
+            BuildLobbyMirror(compMarker, spawnPos);
 
             // ---- monsters (the Slushcrawler and the Broodpincers have AI; the others are models + hitboxes for now)
             var monsters = new GameObject("Monsters").transform;
