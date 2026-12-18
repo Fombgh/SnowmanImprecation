@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.26.1 - 2026-12-18
+- **Fix: builds failed to load the Be the Monster scene** ("level1 is corrupted! Position out of bounds"). The three
+  lobby boards were three MonoBehaviours in one file (BtmMenus.cs); Unity only finds a scene component's script in a
+  build when the file is named after the class. Now BtmMainMenu.cs, BtmMonsterSelector.cs and BtmMapSelector.cs
+  (BtmMainMenu keeps the old file's GUID, so scenes built with 0.26.0 keep that board).
+- Build Game Scene keeps the shaders the menus, HUD and effects use at runtime in the build (an inactive
+  "Shader Keep-Alive" object), so they aren't stripped from players.
+- **Run Build Game Scene again, then build.**
+
 ## 0.26.0 - 2026-12-18
 - **Be the Monster is playable.** The Be the Monster scene is now a full multiplayer mode: one player is picked to be
   the monster and hunts everyone else; survivors run, hide, slam blast doors and try to last until the timer runs out.
