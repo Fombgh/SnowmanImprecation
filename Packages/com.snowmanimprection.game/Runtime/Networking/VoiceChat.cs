@@ -65,7 +65,22 @@ namespace SnowmanImprection.Net
             public ushort LastSeq; public bool HasSeq; public float LastPacket;
             public bool Muted; public float Volume = 1f;
             public readonly float[] Decode = new float[PlayFrame * 6];
+            // voice pitch (set on the main thread, used on the audio thread)
+            public volatile float Pitch = 1f;
+            public readonly float[] Delay = new float[PitchWindow * 2];
+            public int DelayWrite; public float Phase;
+            /// How loud they are right now (0..~1, smoothed; written by the audio thread).
+            public volatile float Level;
         }
+        const int PitchWindow = 1920; // 40 ms grains for the pitch shifter
+
+        /// Optional: the pitch each remote player's voice is played at (1 = their own voice). Be the Monster makes
+        /// monsters deep and, to a monster, everyone else squeaky. Asked every frame on the main thread.
+        public static Func<uint, float> PitchFor;
+
+        /// How loud a remote player is speaking right now (0 = silent, ~1 = loud).
+        public float GetPlayerLevel(uint peer) =>
+            remotes.TryGetValue(peer, out var r) && Time.unscaledTime - r.LastPacket < 0.25f ? r.Level : 0f;
         readonly Dictionary<uint, RemoteVoice> remotes = new();
         static readonly Dictionary<uint, AudioSource> pendingSources = new();
 
@@ -150,6 +165,8 @@ namespace SnowmanImprection.Net
 
         void Update()
         {
+            var pitchFor = PitchFor;
+            foreach (var kv in remotes) kv.Value.Pitch = pitchFor != null ? Mathf.Clamp(pitchFor(kv.Key), 0.5f, 2f) : 1f;
             if (micClip == null || encoder == null) return;
             var net = SnowmanNetwork.Instance;
             int pos = Microphone.GetPosition(activeDevice);
@@ -262,6 +279,7 @@ namespace SnowmanImprection.Net
         // audio thread
         void Fill(RemoteVoice r, float[] data)
         {
+            float sum = 0f;
             lock (r)
             {
                 if (!r.Started && r.Count >= PlayRate * 6 / 100) r.Started = true; // 60 ms jitter buffer
@@ -269,8 +287,52 @@ namespace SnowmanImprection.Net
                 {
                     if (r.Started && r.Count > 0) { data[i] = Boost(r.Ring[r.Read]); r.Read = (r.Read + 1) % r.Ring.Length; r.Count--; }
                     else { data[i] = 0f; r.Started = false; }
+                    sum += data[i] * data[i];
                 }
             }
+            float rms = data.Length > 0 ? (float)Math.Sqrt(sum / data.Length) * GameSounds_Master : 0f;
+            r.Level = Math.Max(rms * 4f, r.Level * 0.85f);
+            Shift(r, data);
+        }
+
+        static readonly float GameSounds_Master = SnowmanImprection.Audio.GameSounds.MasterVolume;
+
+        /// Pitch shifting with no change in speed: the voice goes through a short delay line read by two
+        /// cross-fading taps whose delay slides (a rising delay reads slower = lower, a falling one faster = higher).
+        static void Shift(RemoteVoice r, float[] data)
+        {
+            float pitch = r.Pitch;
+            var d = r.Delay;
+            int n = d.Length;
+            if (pitch > 0.99f && pitch < 1.01f)
+            {   // normal voice: just keep the delay line filled so a change later starts smoothly
+                for (int i = 0; i < data.Length; i++) { d[r.DelayWrite] = data[i]; r.DelayWrite = (r.DelayWrite + 1) % n; }
+                return;
+            }
+            float step = (1f - pitch) / PitchWindow;
+            for (int i = 0; i < data.Length; i++)
+            {
+                d[r.DelayWrite] = data[i];
+                float p = r.Phase;
+                float p2 = p + 0.5f; if (p2 >= 1f) p2 -= 1f;
+                float w1 = (float)Math.Sin(Math.PI * p); w1 *= w1;   // sin^2 + cos^2 = 1: no loudness wobble
+                float w2 = (float)Math.Sin(Math.PI * p2); w2 *= w2;
+                data[i] = Tap(d, r.DelayWrite, 2f + p * PitchWindow) * w1 + Tap(d, r.DelayWrite, 2f + p2 * PitchWindow) * w2;
+                r.DelayWrite = (r.DelayWrite + 1) % n;
+                p += step;
+                if (p >= 1f) p -= 1f; else if (p < 0f) p += 1f;
+                r.Phase = p;
+            }
+        }
+
+        static float Tap(float[] d, int write, float delay)
+        {
+            float pos = write - delay;
+            int n = d.Length;
+            while (pos < 0f) pos += n;
+            int a = (int)pos; float f = pos - a;
+            int b = a + 1; if (b >= n) b -= n;
+            return d[a] * (1f - f) + d[b] * f;
         }
     }
 }

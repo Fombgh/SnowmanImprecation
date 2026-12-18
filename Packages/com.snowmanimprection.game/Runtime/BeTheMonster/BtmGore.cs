@@ -24,7 +24,7 @@ namespace SnowmanImprection.BeTheMonster
         static Splat[] splats;
         static int nSplat;
         static readonly List<GameObject> stains = new();
-        static Material particleMat, decalMat, snowMat, bloodMat, fleshMat, carrotMat, darkMat;
+        static Material particleMat, mistMat, trailMat, decalMat, snowMat, bloodMat, fleshMat, carrotMat, darkMat;
         static Mesh quad;
         static MaterialPropertyBlock mpb;
         static readonly Dictionary<ParticleSystem, Transform> follow = new();
@@ -45,13 +45,10 @@ namespace SnowmanImprection.BeTheMonster
             worldMask = ~((1 << 2) | (1 << Mathf.Max(0, LayerMask.NameToLayer("Player"))) | LayerBit("PlayerBody"));
             mpb = new MaterialPropertyBlock();
 
-            var sh = Shader.Find("Particles/Standard Unlit");
-            if (!sh) sh = Shader.Find("Universal Render Pipeline/Particles/Unlit");
-            if (!sh) sh = Shader.Find("Sprites/Default");
-            particleMat = new Material(sh) { name = "Btm_Blood_Particles" };
+            particleMat = BtmUi.Particle("Btm_Blood_Particles", 0.9f, 0.8f);
+            mistMat = BtmUi.Particle("Btm_Blood_Mist", 0f);
+            trailMat = BtmUi.Particle("Btm_Blood_Trail", 0.7f, 0.5f, true);
             var tex = SplatTexture(128, 1234);
-            particleMat.mainTexture = DropTexture(32);
-            if (particleMat.HasProperty("_BaseMap")) particleMat.SetTexture("_BaseMap", particleMat.mainTexture);
 
             var dsh = Shader.Find("Sprites/Default");
             decalMat = new Material(dsh) { name = "Btm_Blood_Decal", mainTexture = tex, renderQueue = 2460 };
@@ -223,7 +220,7 @@ namespace SnowmanImprection.BeTheMonster
                     cm.collidesWith = worldMask; cm.maxCollisionShapes = 8;
                 }
                 var r = go.GetComponent<ParticleSystemRenderer>();
-                r.sharedMaterial = particleMat;
+                r.sharedMaterial = (!collide && gravity < 0.2f) ? mistMat : particleMat;
                 r.renderMode = gravity > 1f ? ParticleSystemRenderMode.Stretch : ParticleSystemRenderMode.Billboard;
                 r.velocityScale = 0.04f; r.lengthScale = 1.2f;
                 r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
@@ -257,7 +254,7 @@ namespace SnowmanImprection.BeTheMonster
             trail.time = 0.35f; trail.minVertexDistance = 0.05f;
             trail.widthMultiplier = 0.06f;
             trail.widthCurve = AnimationCurve.Linear(0, 1, 1, 0);
-            trail.sharedMaterial = particleMat;
+            trail.sharedMaterial = trailMat;
             trail.startColor = BloodBright; trail.endColor = new Color(Blood.r, Blood.g, Blood.b, 0f);
             trail.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             go.SetActive(false);

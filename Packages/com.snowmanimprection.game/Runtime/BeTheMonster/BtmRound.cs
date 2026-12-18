@@ -78,13 +78,20 @@ namespace SnowmanImprection.BeTheMonster
         public event Action<uint, Vector3, Vector3, int, bool, uint> OnWebHit;
         /// A shapeshifter changed form: monster, disguised now?
         public event Action<uint, bool> OnShift;
+        /// A monster holding a survivor started (active) or stopped pulling them apart with its other hand:
+        /// victim, monster, style (limb / head / body), left arm?, active. The stretch before the snap.
+        public event Action<uint, uint, ElimStyle, bool, bool> OnPull;
+        /// A monster's rope / wall crawl changed: monster, flags (1 = on a web rope, 2 = crawling a wall), rope anchor.
+        public event Action<uint, byte, Vector3> OnMonsterMove;
+        /// Rope / crawl flags of each monster as last heard (for remote rigs and rope lines).
+        public readonly Dictionary<uint, (byte flags, Vector3 anchor)> MonsterMoves = new();
 
         // ------------------------------------------------------------------ message kinds
-        const byte K_State = 1;
+        const byte K_State = 1, K_Move = 9;
         const byte K_Prefs = 10, K_Punch = 11, K_Grab = 12, K_Release = 13, K_Execute = 14, K_DoorToggle = 15, K_DoorHit = 16,
-                   K_Ability = 17, K_Shift = 18;
+                   K_Ability = 17, K_Shift = 18, K_Pull = 19;
         const byte K_FxPunch = 20, K_FxElim = 21, K_FxGrab = 22, K_FxRelease = 23, K_FxDoorImpact = 24, K_FxDoorMoved = 25,
-                   K_FxLimb = 26, K_FxAbility = 27, K_FxWebHit = 28, K_FxShift = 29;
+                   K_FxLimb = 26, K_FxAbility = 27, K_FxWebHit = 28, K_FxShift = 29, K_FxPull = 30, K_FxMove = 31;
 
         /// A web in flight (simulated on the host only, which decides what it hits).
         struct Web { public uint by; public Vector3 pos, vel; public float until; }
@@ -126,6 +133,7 @@ namespace SnowmanImprection.BeTheMonster
             rules.SetDoorCount(doors.Count);
             published = State.Clone();
             Hook();
+            VoiceChat.PitchFor = VoicePitch;
             Debug.Log($"[BeTheMonster] Round ready: {MonsterRoster.Instance?.Count ?? 0} monsters, {BtmMap.All.Count} maps, {doors.Count} blast doors.");
         }
 
@@ -168,8 +176,24 @@ namespace SnowmanImprection.BeTheMonster
             foreach (var p in net.Peers.Values) PeerJoined(p);
         }
 
+        /// Monsters talk deep; to a monster, everyone else sounds small and squeaky. (A shapeshifter in snowman
+        /// form keeps a normal voice so they don't give themselves away.)
+        public float monsterVoicePitch = 0.68f, preyVoicePitch = 1.45f;
+        float VoicePitch(uint peer)
+        {
+            var s = State;
+            if (!s.InRound) return 1f;
+            var e = s.Find(peer);
+            if (e == null) return 1f;
+            if (e.Role == BtmRole.Monster && !e.Disguised) return monsterVoicePitch;
+            var me = s.Find(BtmPlayers.LocalId);
+            if (me != null && me.Role == BtmRole.Monster && !me.Eliminated) return preyVoicePitch;
+            return 1f;
+        }
+
         void OnDestroy()
         {
+            if (VoiceChat.PitchFor == (System.Func<uint, float>)VoicePitch) VoiceChat.PitchFor = null;
             if (Instance == this) Instance = null;
             if (hookedNet)
             {
@@ -357,6 +381,20 @@ namespace SnowmanImprection.BeTheMonster
             SendClaim(w);
         }
 
+        /// Started / stopped pulling the survivor you hold apart with your other hand (the stretch before a finisher).
+        public void ClaimPull(ElimStyle style, bool leftArm, bool active)
+        {
+            var w = BeginClaim(K_Pull); w.U8((byte)style); w.Bool(leftArm); w.Bool(active);
+            SendClaim(w);
+        }
+
+        /// Your web rope / wall crawl changed (sent only on change): flags 1 = rope, 2 = crawl; anchor = rope end.
+        public void ClaimMove(byte flags, Vector3 anchor)
+        {
+            var w = BeginClaim(K_Move); w.U8(flags); w.Vec3(anchor);
+            SendClaim(w);
+        }
+
         NetWriter BeginClaim(byte kind)
         {
             claimW.Reset(); claimW.U8((byte)NetMsg.BeTheMonster); claimW.U8(kind);
@@ -494,6 +532,25 @@ namespace SnowmanImprection.BeTheMonster
                     fxW.U32(from); fxW.U8((byte)ab); fxW.Vec3(at); fxW.Vec3(dir);
                     BroadcastFx();
                     Publish();
+                    break;
+                }
+                case K_Pull:
+                {
+                    var style = (ElimStyle)Mathf.Clamp(r.U8(), 1, 3); bool leftArm = r.Bool(); bool active = r.Bool();
+                    var held = rules.HeldBy(from);
+                    if (held == null) break;
+                    fxW.Reset(); fxW.U8((byte)NetMsg.BeTheMonster); fxW.U8(K_FxPull);
+                    fxW.U32(held.Id); fxW.U32(from); fxW.U8((byte)style); fxW.Bool(leftArm); fxW.Bool(active);
+                    BroadcastFx();
+                    break;
+                }
+                case K_Move:
+                {
+                    byte flags = r.U8(); var anchor = r.Vec3();
+                    var m = State.Find(from);
+                    if (m == null || m.Role != BtmRole.Monster || !State.InRound) flags = 0;
+                    fxW.Reset(); fxW.U8((byte)NetMsg.BeTheMonster); fxW.U8(K_FxMove); fxW.U32(from); fxW.U8(flags); fxW.Vec3(anchor);
+                    BroadcastFx();
                     break;
                 }
                 case K_Shift:
@@ -690,6 +747,19 @@ namespace SnowmanImprection.BeTheMonster
                 {
                     int door = r.U8(); var point = r.Vec3(); var dir = r.Vec3(); int result = r.U8();
                     OnDoorImpact?.Invoke(door, point, dir, result);
+                    break;
+                }
+                case K_FxPull:
+                {
+                    uint victim = r.U32(); uint monster = r.U32(); var style = (ElimStyle)r.U8(); bool left = r.Bool(); bool active = r.Bool();
+                    OnPull?.Invoke(victim, monster, style, left, active);
+                    break;
+                }
+                case K_FxMove:
+                {
+                    uint monster = r.U32(); byte flags = r.U8(); var anchor = r.Vec3();
+                    if (flags == 0) MonsterMoves.Remove(monster); else MonsterMoves[monster] = (flags, anchor);
+                    OnMonsterMove?.Invoke(monster, flags, anchor);
                     break;
                 }
                 case K_FxDoorMoved:

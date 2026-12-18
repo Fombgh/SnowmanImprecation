@@ -104,7 +104,7 @@ namespace SnowmanImprection.EditorTools
             int i = 0;
             foreach (var name in new[] { "Universal Render Pipeline/Unlit", "Universal Render Pipeline/Particles/Unlit", "Unlit/Color",
                          "Unlit/Texture", "Particles/Standard Unlit", "Sprites/Default", "UI/Default", "Universal Render Pipeline/Lit", "Standard",
-                         "Universal Render Pipeline/Particles/Lit", "Legacy Shaders/Particles/Alpha Blended" })
+                         "Universal Render Pipeline/Particles/Lit", "Legacy Shaders/Particles/Alpha Blended", "SnowmanImprection/BtmParticle" })
             {
                 var sh = Shader.Find(name);
                 if (!sh) continue;
@@ -357,13 +357,15 @@ namespace SnowmanImprection.EditorTools
                 legCount = 0,
                 gripBonesL = "thumb,index,middle,ring,pinky", gripBonesR = "thumb,index,middle,ring,pinky",
                 hideLocally = "iceFloat",
+                localCollapseBones = "neck,head,chest,clav,iceFloat,headSpin",
+                localHideMeshes = "IceHead,Skull,Eyes",
                 swayBones = "tail",
                 spinBone = "headSpin",
                 clawColor = new Color(0.75f, 0.92f, 1f),
                 pincers = false,
                 ability = BtmAbility.FrostPatch,
                 abilityDescription = "FROST PATCH (A): freezes the ground around you. Survivors on the ice are slowed.",
-                jumpBoost = 1.6f, speedBoost = 1.4f,
+                jumpBoost = 1.9f, speedBoost = 1.6f, // way faster than a survivor (1, 1)
                 punchSpeed = 2.2f, knockback = 4.5f,
                 growlSet = "Hoar_Growl", roar = "Hoar_Roar", stepSet = "Hoar_Step", idleLoop = "Hoar_Loop",
                 attackSet = "Btm_Whoosh", grabSound = "Btm_Grab",
@@ -379,7 +381,7 @@ namespace SnowmanImprection.EditorTools
                 key = "broodpincer",
                 displayName = "BROODPINCER",
                 movement = MonsterMovement.Joystick,
-                description = "A giant cave spider that skitters across the ground. Walk with the left stick, turn with the right, jump with X. Its pincers follow your hands and snap shut with your grip.",
+                description = "A giant cave spider that skitters across the ground. Walk with the left stick, turn with the right, jump with X. Hold both triggers to crawl up walls and across ceilings. Its pincers follow your hands and snap shut with your grip.",
                 accent = new Color(0.75f, 0.35f, 1f),
                 rig = MonsterRigKind.Spider,
                 eyeHeightScale = 1.05f,
@@ -390,14 +392,16 @@ namespace SnowmanImprection.EditorTools
                 legCount = 4,
                 gripBonesL = "PincerThumb", gripBonesR = "PincerThumb",
                 hideLocally = "Palp,Jaw,Fang",
+                localCollapseBones = "Head,Chest,EyeCenter,Jaw,Fang,Palp",
+                localHideMeshes = "Eyes",
                 swayBones = "Abdomen",
                 spinBone = "",
                 clawColor = new Color(0.35f, 0.2f, 0.3f),
                 pincers = true,
                 ability = BtmAbility.WebShot,
-                abilityDescription = "WEB SHOT (A): shoots a web from your right pincer. A hit takes a heart and knocks the survivor down.",
+                abilityDescription = "WEB (A): tap to throw a web ball from your right pincer (a hit takes a heart and knocks the survivor down). Hold to shoot a web rope and swing on it; let go to fly.",
                 jumpBoost = 1f,
-                moveSpeed = 4.6f, jumpSpeed = 5.6f,
+                moveSpeed = 8f, jumpSpeed = 6.8f, // survivors top out around 7.8 m/s with perfect arm swings
                 punchSpeed = 2.0f, knockback = 4f,
                 growlSet = "Brood_Click", roar = "Brood_Screech", stepSet = "Spider_Step", idleLoop = "Spider_IdleLoop",
                 attackSet = "Btm_Whoosh", grabSound = "Btm_Grab",

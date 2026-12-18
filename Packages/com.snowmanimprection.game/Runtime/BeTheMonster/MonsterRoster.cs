@@ -45,6 +45,11 @@ namespace SnowmanImprection.BeTheMonster
         public string gripBonesL = "", gripBonesR = "";
         [Tooltip("Extra bones hidden on your own headset so they don't block your view (the head is always hidden).")]
         public string hideLocally = "";
+        [Tooltip("First person: bones (name parts) around your eyes folded away on your own headset, so you look out of the " +
+                 "monster and only see your arms (and body / legs when you look down). The arm bones are never folded.")]
+        public string localCollapseBones = "head,neck";
+        [Tooltip("First person: whole meshes (name parts) hidden on your own headset (eyes, skull).")]
+        public string localHideMeshes = "";
         [Tooltip("Bones that sway on their own (tails, abdomens, palps).")]
         public string swayBones = "";
         [Tooltip("A bone that spins slowly (Hoarclaw's floating ice crown).")]
@@ -60,13 +65,13 @@ namespace SnowmanImprection.BeTheMonster
 
         [Header("Movement")]
         [Tooltip("Gorilla arms: launch speed multiplier (1 = like a survivor).")]
-        public float jumpBoost = 1.5f;
+        public float jumpBoost = 1.9f;
         [Tooltip("Gorilla arms: top speed multiplier (1 = like a survivor).")]
-        public float speedBoost = 1.25f;
+        public float speedBoost = 1.6f;
         [Tooltip("Joystick: walking speed in m/s (real size; Player Size scales it).")]
-        public float moveSpeed = 4.4f;
+        public float moveSpeed = 8f;
         [Tooltip("Joystick: jump speed in m/s (real size).")]
-        public float jumpSpeed = 5.2f;
+        public float jumpSpeed = 6.8f;
 
         [Header("Combat")]
         [Tooltip("Hand speed (m/s, real size) a punch needs to count.")]

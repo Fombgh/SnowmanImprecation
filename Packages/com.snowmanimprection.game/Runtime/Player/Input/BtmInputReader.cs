@@ -4,7 +4,8 @@
 //   Left stick   walk (joystick monsters)           no headset: W A S D
 //   Right stick  smooth turn (joystick monsters)    no headset: Q / E
 //   X            jump (joystick monsters)           no headset: Space
-//   A            the monster's ability               no headset: R
+//   A            the monster's ability: tap / hold   no headset: R (hold R to hold)
+//   Both triggers wall crawl (Broodpincer)           no headset: hold C
 //   B / Y        shapeshift (the flashlight button)  no headset: F
 //   Grip         grab (the monster) / mitten         no headset: G (both hands)
 //   no headset only: 1 / 2 / 3 = limb / head / body finisher while holding a survivor (there's no way to tear
@@ -21,7 +22,7 @@ namespace SnowmanImprection.Player
     public class BtmInputReader : MonoBehaviour
     {
         InputActionMap map;
-        InputAction leftStick, rightStick, jump, ability, shift, leftGrip, rightGrip;
+        InputAction leftStick, rightStick, jump, ability, shift, leftGrip, rightGrip, leftTrigger, rightTrigger;
         DesktopTestControls desktop;
 
         void Awake()
@@ -44,6 +45,12 @@ namespace SnowmanImprection.Player
             foreach (var b in MittenInput.LeftGripBindings) leftGrip.AddBinding(b);
             rightGrip = map.AddAction("RightGrip", InputActionType.Value, expectedControlLayout: "Axis");
             foreach (var b in MittenInput.RightGripBindings) rightGrip.AddBinding(b);
+            leftTrigger = map.AddAction("LeftTrigger", InputActionType.Value, expectedControlLayout: "Axis");
+            leftTrigger.AddBinding("<XRController>{LeftHand}/trigger");
+            leftTrigger.AddBinding("<XRController>{LeftHand}/{Trigger}");
+            rightTrigger = map.AddAction("RightTrigger", InputActionType.Value, expectedControlLayout: "Axis");
+            rightTrigger.AddBinding("<XRController>{RightHand}/trigger");
+            rightTrigger.AddBinding("<XRController>{RightHand}/{Trigger}");
         }
 
         void OnEnable() => map?.Enable();
@@ -56,6 +63,8 @@ namespace SnowmanImprection.Player
             Vector2 l = leftStick.ReadValue<Vector2>(), r = rightStick.ReadValue<Vector2>();
             bool j = jump.IsPressed();
             if (ability.WasPressedThisFrame()) BtmInput.AbilityFrame = Time.frameCount;
+            bool held = ability.IsPressed();
+            float lt = leftTrigger.ReadValue<float>(), rt = rightTrigger.ReadValue<float>();
             if (shift.WasPressedThisFrame()) BtmInput.ShiftFrame = Time.frameCount;
             float lg = leftGrip.ReadValue<float>(), rg = rightGrip.ReadValue<float>();
 
@@ -70,6 +79,8 @@ namespace SnowmanImprection.Player
                     j |= kb.spaceKey.isPressed;
                     if (kb.gKey.isPressed) { lg = 1f; rg = 1f; }
                     if (kb.rKey.wasPressedThisFrame) BtmInput.AbilityFrame = Time.frameCount;
+                    held |= kb.rKey.isPressed;
+                    if (kb.cKey.isPressed) { lt = 1f; rt = 1f; }
                     if (kb.fKey.wasPressedThisFrame) BtmInput.ShiftFrame = Time.frameCount;
                     if (kb.digit1Key.wasPressedThisFrame) Finisher(ElimStyle.Limb);
                     if (kb.digit2Key.wasPressedThisFrame) Finisher(ElimStyle.Head);
@@ -81,6 +92,9 @@ namespace SnowmanImprection.Player
             BtmInput.Jump = j;
             BtmInput.LeftGrip = Mathf.Clamp01(lg);
             BtmInput.RightGrip = Mathf.Clamp01(rg);
+            BtmInput.AbilityHeld = held;
+            BtmInput.LeftTrigger = Mathf.Clamp01(lt);
+            BtmInput.RightTrigger = Mathf.Clamp01(rt);
         }
 
         static void Finisher(ElimStyle s) { BtmInput.DebugFinisher = s; BtmInput.DebugFinisherPressed = true; }

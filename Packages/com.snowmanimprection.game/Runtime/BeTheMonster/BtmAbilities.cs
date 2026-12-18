@@ -23,7 +23,7 @@ namespace SnowmanImprection.BeTheMonster
         static Transform root;
         static readonly List<Patch> patches = new();
         static readonly List<WebShot> webs = new();
-        static Material ice, iceDark, webMat;
+        static Material ice, iceDark, webMat, frostMist;
         static int worldMask;
 
         public static float FrostSeconds = 12f, FrostRadius = 3.2f, FrostSlow = 0.45f;
@@ -88,7 +88,7 @@ namespace SnowmanImprection.BeTheMonster
             var g = new Gradient(); g.SetKeys(new[] { new GradientColorKey(Color.white, 0), new GradientColorKey(Color.white, 1) }, new[] { new GradientAlphaKey(0, 0), new GradientAlphaKey(1, 0.3f), new GradientAlphaKey(0, 1) });
             col.color = g;
             var pr = mistGo.GetComponent<ParticleSystemRenderer>();
-            var pmat = new Material(Shader.Find("Sprites/Default") ?? Shader.Find("Universal Render Pipeline/Particles/Unlit"));
+            var pmat = frostMist ? frostMist : (frostMist = BtmUi.Particle("Btm_Frost_Mist", 0f));
             pr.sharedMaterial = pmat; pr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             ps.Play();
 

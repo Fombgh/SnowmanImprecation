@@ -24,6 +24,11 @@ namespace SnowmanImprection.BeTheMonster
         public static int ShiftFrame = -1;
         public static bool AbilityPressed => AbilityFrame == Time.frameCount;
         public static bool ShiftPressed => ShiftFrame == Time.frameCount;
+        /// Ability button held down right now (a tap throws, a hold makes a rope: Broodpincer).
+        public static bool AbilityHeld;
+        /// Trigger (0..1) of each hand. Both held = wall crawl (Broodpincer). C with no headset.
+        public static float LeftTrigger, RightTrigger;
+        public static bool BothTriggers => LeftTrigger > 0.6f && RightTrigger > 0.6f;
         /// Grip (0..1) of each hand. G = both closed with no headset.
         public static float LeftGrip, RightGrip;
         /// Desktop testing only: keys 1, 2, 3 ask for the limb / head / body finisher while holding someone.
@@ -139,7 +144,45 @@ namespace SnowmanImprection.BeTheMonster
     {
         static Font font;
         static readonly Dictionary<Color, Material> flat = new();
-        static Shader flatShader, fadeShader;
+        static Shader flatShader, fadeShader, particleShader;
+
+        /// A soft, round particle material (SnowmanImprection/BtmParticle): never a square, never opaque.
+        /// hardness 0 = smoke puff, 1 = crisp droplet; shine adds a wet highlight (blood).
+        public static Material Particle(string name, float hardness, float shine = 0f, bool strip = false)
+        {
+            if (!particleShader) particleShader = Shader.Find("SnowmanImprection/BtmParticle");
+            Material m;
+            if (particleShader) m = new Material(particleShader);
+            else
+            {
+                // Fallback only: an alpha-blended legacy particle shader with a round soft texture.
+                var sh = Shader.Find("Legacy Shaders/Particles/Alpha Blended") ?? Shader.Find("Sprites/Default");
+                m = new Material(sh) { mainTexture = SoftDot() };
+            }
+            m.name = name;
+            if (m.HasProperty("_Hardness")) m.SetFloat("_Hardness", hardness);
+            if (m.HasProperty("_Shine")) m.SetFloat("_Shine", shine);
+            if (m.HasProperty("_Strip")) m.SetFloat("_Strip", strip ? 1f : 0f);
+            return m;
+        }
+
+        static Texture2D softDot;
+        static Texture2D SoftDot()
+        {
+            if (softDot) return softDot;
+            const int n = 32;
+            softDot = new Texture2D(n, n, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, name = "Btm_SoftDot" };
+            var px = new Color32[n * n];
+            for (int y = 0; y < n; y++)
+            for (int x = 0; x < n; x++)
+            {
+                float dx = (x + 0.5f) / n * 2f - 1f, dy = (y + 0.5f) / n * 2f - 1f;
+                float a = Mathf.Clamp01(1f - Mathf.Sqrt(dx * dx + dy * dy));
+                px[y * n + x] = new Color32(255, 255, 255, (byte)(a * a * 255));
+            }
+            softDot.SetPixels32(px); softDot.Apply(false, true);
+            return softDot;
+        }
 
         public static Font Font
         {

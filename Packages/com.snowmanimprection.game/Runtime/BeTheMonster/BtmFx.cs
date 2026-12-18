@@ -19,16 +19,14 @@ namespace SnowmanImprection.BeTheMonster
         static Transform root;
         static ParticleSystem[] snow, mist, sparks, dust;
         static int nSnow, nMist, nSparks, nDust;
-        static Material particleMat;
+        static Material particleMat, smokeMat;
 
         static void Ensure()
         {
             if (root) return;
             root = new GameObject("Be the Monster FX").transform;
-            var sh = Shader.Find("Particles/Standard Unlit");
-            if (!sh) sh = Shader.Find("Universal Render Pipeline/Particles/Unlit");
-            if (!sh) sh = Shader.Find("Sprites/Default");
-            particleMat = new Material(sh) { name = "Btm_Particles" };
+            particleMat = BtmUi.Particle("Btm_Particles", 0.55f);
+            smokeMat = BtmUi.Particle("Btm_Smoke", 0f);
             snow = Pool(6, "Snow Burst", new Color(0.95f, 0.97f, 1f), 0.5f, 5f, 0.12f, 30, 0.6f);
             mist = Pool(4, "Dark Mist", new Color(0.08f, 0.06f, 0.1f, 0.85f), 1.6f, 1.2f, 0.6f, 40, -0.05f);
             sparks = Pool(5, "Sparks", new Color(1f, 0.7f, 0.25f), 0.35f, 9f, 0.04f, 25, 1.5f);
@@ -66,7 +64,7 @@ namespace SnowmanImprection.BeTheMonster
                 col.color = grad;
                 var sz = ps.sizeOverLifetime; sz.enabled = true; sz.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.Linear(0, 1, 1, gravity < 0 ? 2.2f : 0.3f));
                 var r = go.GetComponent<ParticleSystemRenderer>();
-                r.sharedMaterial = particleMat;
+                r.sharedMaterial = (gravity < 0f || size >= 0.5f) ? smokeMat : particleMat;
                 r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
                 r.receiveShadows = false;
                 list[i] = ps;
