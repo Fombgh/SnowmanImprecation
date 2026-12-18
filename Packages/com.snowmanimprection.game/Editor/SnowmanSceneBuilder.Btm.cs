@@ -86,10 +86,31 @@ namespace SnowmanImprection.EditorTools
             BuildCave(CaveOrigin);
             atmo.beacons = beacons.ToArray();
 
+            KeepRuntimeShaders();
             SaveAllBtmMaterials(scene);
             SaveGeneratedMaterials(scene);
             Directory.CreateDirectory(Path.GetDirectoryName(MonsterScenePath));
             EditorSceneManager.SaveScene(scene, MonsterScenePath);
+        }
+
+        /// The menus, HUD and effects make materials in code (Shader.Find). A build only ships shaders that
+        /// something in it uses, so an inactive object here uses each of them once.
+        static void KeepRuntimeShaders()
+        {
+            var keep = new GameObject("Shader Keep-Alive (runtime materials)");
+            keep.SetActive(false);
+            int i = 0;
+            foreach (var name in new[] { "Universal Render Pipeline/Unlit", "Universal Render Pipeline/Particles/Unlit", "Unlit/Color",
+                         "Unlit/Texture", "Particles/Standard Unlit", "Sprites/Default" })
+            {
+                var sh = Shader.Find(name);
+                if (!sh) continue;
+                var go = GameObject.CreatePrimitive(PrimitiveType.Quad);
+                Object.DestroyImmediate(go.GetComponent<Collider>());
+                go.name = name;
+                go.transform.SetParent(keep.transform, false);
+                go.GetComponent<Renderer>().sharedMaterial = new Material(sh) { name = "BTM_Keep_" + i++ };
+            }
         }
 
         // ------------------------------------------------------------------ the waiting lobby
