@@ -1,6 +1,15 @@
 # Changelog
 
 ## 0.33.0 - 2026-12-18
+- **A mirror in the lobby.** A tall wood-framed mirror hangs on the lobby's east wall, to the right of the computer
+  corner. It's a real reflection: you see your own snowman (your colours, hat, mittens, whatever you're holding),
+  other players and the lobby behind you, with proper depth in the headset (one reflection per eye).
+  Runtime/Lobby/LobbyMirror.cs + Resources/SnowmanImprection/Mirror.shader, placed by Build Game Scene
+  (Editor/SnowmanSceneBuilder.Mirror.cs). Built-in pipeline and URP, single-pass / multiview / multi-pass VR.
+  - Cheap on Quest: it only renders while you're within 16 m, in front of it and looking at it (otherwise it's
+    dark glass and costs nothing). Reflection resolution is 40% of the eye texture on Quest, 70% on PC; short far
+    clip; no shadows in the reflection on URP. All adjustable on the Mirror Glass object.
+  - Your own head is normally hidden from your own eyes; the mirror switches it on just for its reflection.
 Be the Monster, round 3.
 - **You are the monster, first person.** On your own headset the monster's head, neck, chest and shoulders are folded
   away so they never block your view; you see its arms reaching to your real hands (stretching a little so its hands
