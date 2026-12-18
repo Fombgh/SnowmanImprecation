@@ -1,5 +1,42 @@
 # Changelog
 
+## 0.27.0 - 2026-12-18
+Survival mode update. **Run Build Game Scene again after updating** (it makes the new textures, trees, webs and
+the dispenser screen, and sets up the monsters with the new settings).
+- **Dispenser screen.** The shop box (dispenser) has its own screen on a post at its front left corner: poke
+  **<** and **>** with a mitten to pick an item and **DISPENSE** to get it, no need to scroll the lobby computer down
+  to its SHOP tab (that still works too). New item: a **torch** (free) whose flickering flame lights up the caves
+  around you as you carry it.
+- **Broodpincer spider:** faster (chases at 8 m/s instead of 6.3, hunts at 2.2, roams at 1.6). Every 16-32 s while it
+  roams or hunts it stops and spins a **sticky web** on the floor (playing its WebSpit clip), and while it chases
+  someone it can see it spits one at their feet every 9 s. Touch a web with your body, head or a mitten and you're
+  slowed to a crawl (your launches are capped at 1.1 m/s) while you touch it and a moment after, with a buzz. Webs
+  fall apart after 2.5 minutes; each spider keeps at most 6. Synced: everyone sees the same webs
+  (BroodpincerWebSpinner, SpiderWeb, WebSlow).
+- **Broodpincer jumpscare fixed:** the spider came out 1.8x too big in the jumpscare (the model's scale times the
+  player size), so its head lunged past your eyes and you saw legs, insides or nothing. It now has its real size,
+  and its eyes are kept in front of you for the whole clip (`realSize` + `followFace` on the jumpscare).
+- **Slushcrawler zombie:** a bit faster (chases at 2.5 m/s instead of 1.8, wanders at 0.8) and **one slam kills**,
+  even with health upgrades (`oneShot` on SlushcrawlerAttack).
+- **More webs in the mines:** silk webs stretched across the upper corners and under the ceilings of the mines'
+  rooms (about half the upper junctions, most deep-level rooms, and lots in the spider nests, some on the floor).
+  Decoration only; only the spiders' own webs are sticky.
+- **New textures for the mines, caves and snowy forest.** Detailed seamless 512 x 512 textures with normal maps,
+  made by Build Game Scene (SurvivalTextures): layered rock with strata, cracks and iron stains for the mine walls
+  and ceilings, gravel for the floors, stone blocks, granite, timber beams, soft drifting snow with sparkles for
+  the ground, frosty cliff rock, bark and snowy pine needles. The lobby keeps its own look.
+- **Lighting and fog per area** (SurvivalAtmosphere), blended over 2 s as you walk between areas:
+  forest = brighter cold moonlight, blue sky light from above and pale snow light from below, light blue mist;
+  mines = no moonlight underground (it used to light the caves through the rock), a dim warm ambient so the rock
+  shows, thick dark dust and a soft warm glow around you so nearby walls read; boss arena and crystal cave = cold
+  purple; lobby = warm and clear.
+- **Snowy forest:** 110 more pine trees (snowy tiers, climbable trunk and crown) spread over the open snow away
+  from the tower and the mines entrance, and the map's own trees use the new bark and needles. **5 more zombies**
+  in the forest (6 in all): at the other two forest monster spawns and 3 on open snow far from the tower.
+- **Stuck in the floor:** new FloorRescue on the player. If your head ends up under a floor (a ray up from your
+  head hits the back of a surface facing up) for half a second, you're lifted onto that floor; if you fall out of
+  the map you go back to the spawn. Works with 0.26.3's stuck-hand fix.
+
 ## 0.26.3 - 2026-12-18
 - **Hands no longer get glued to the floor.** Gorilla Locomotion only let a stuck hand go when nothing was between your head and your real hand, so a hand pushed into the floor, wedged in a crevice (rocks, tree trunks, rails) or caught between two overlapping surfaces stayed stuck. Now a hand is also let go when it is inside a collider, or when your real hand has stayed more than `stuckReleaseDistance` (0.5 m, scaled by PlayerSize) away for `stuckReleaseTime` (0.3 s). It goes back to the furthest free point between your head and your hand, so it can't end up through a wall or floor. Both settings are on the GorillaLocomotion Player component.
 - Map v6: the snow ground poked 12 cm up through the floor of the mines entrance tunnel, which made a hand trap right at the entrance. The ground under the tunnel is lowered.

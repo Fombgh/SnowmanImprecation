@@ -2,7 +2,8 @@
 // When the local player is in reach, the Slushcrawler plays its "Attack" clip (rears up and slams the
 // severed arm down in front of it). Damage only happens when the slam lands (0.57 s into the clip) and
 // only if the player is near where the mitten hits, so you can dodge it. Touching the body does not hurt.
-// Damage is dealt through the shared DamageDealer (default 50 per hit), so health, knockback, death,
+// One slam kills (oneShot, on by default), whatever your health. With oneShot off it takes "damage".
+// Damage is dealt through the shared DamageDealer, so health, knockback, death,
 // the jumpscare and respawn all go through PlayerStats / PlayerDeath like every other monster.
 //
 // Works with either a legacy Animation component (glTFast's default import) or an Animator whose
@@ -18,7 +19,9 @@ namespace SnowmanImprection.Monsters
     public class SlushcrawlerAttack : MonoBehaviour
     {
         [Header("Damage")]
-        [Tooltip("Health taken per slam. Players start with 100, so two slams kill.")]
+        [Tooltip("A slam that lands kills you outright, even with health upgrades.")]
+        public bool oneShot = true;
+        [Tooltip("Health taken per slam when One Shot is off. Players start with 100.")]
         [Min(0f)] public float damage = 50f;
         [Tooltip("The DamageDealer that hands out the damage (added automatically if empty).")]
         public DamageDealer dealer;
@@ -67,6 +70,7 @@ namespace SnowmanImprection.Monsters
             FindParts();
             if (!dealer) dealer = GetComponent<DamageDealer>() ?? gameObject.AddComponent<DamageDealer>();
             dealer.damagePerHit = damage;
+            dealer.instantKill = oneShot;
             dealer.onlyWhenArmed = true; // touching the body doesn't hurt: only the slam does
             dealer.armed = false;
             dealer.secondsBetweenHits = Mathf.Min(dealer.secondsBetweenHits, 0.5f);
@@ -75,7 +79,7 @@ namespace SnowmanImprection.Monsters
 
         void Start() { Play(afterAttackClip); }
 
-        void OnValidate() { if (dealer) dealer.damagePerHit = damage; }
+        void OnValidate() { if (dealer) { dealer.damagePerHit = damage; dealer.instantKill = oneShot; } }
 
         void FindParts()
         {

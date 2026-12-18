@@ -63,8 +63,8 @@ namespace SnowmanImprection.Monsters
         public LayerMask surfaceLayers = 0;
 
         [Header("Hunting (it hasn't seen you)")]
-        [Tooltip("Creeping speed while hunting (m/s). The Walk clip matches 1.6.")]
-        [Min(0.1f)] public float huntSpeed = 1.6f;
+        [Tooltip("Creeping speed while hunting (m/s). The Walk clip matches 1.6 (it plays faster to keep up).")]
+        [Min(0.1f)] public float huntSpeed = 2.2f;
         [Tooltip("Takes the longest way round to a player who is at least this many rooms away.")]
         [Min(1)] public int longRouteRooms = 3;
         [Tooltip("Chance (0-1) that a hunting route prefers the ceiling.")]
@@ -73,8 +73,8 @@ namespace SnowmanImprection.Monsters
         [Min(0.2f)] public float huntReplan = 1.5f;
 
         [Header("Chasing (it has seen you)")]
-        [Tooltip("Running speed while chasing (m/s). The Skitter clip matches 6.3.")]
-        [Min(0.1f)] public float chaseSpeed = 6.3f;
+        [Tooltip("Running speed while chasing (m/s). The Skitter clip matches 6.3 (it plays faster to keep up).")]
+        [Min(0.1f)] public float chaseSpeed = 8f;
         [Tooltip("Goes back to hunting after this long without seeing its target.")]
         [Min(0f)] public float giveUpAfter = 5f;
         [Tooltip("Runs straight across the floor at players closer than this (instead of following its map).")]
@@ -86,7 +86,7 @@ namespace SnowmanImprection.Monsters
         [Min(0.05f)] public float repathInterval = 0.35f;
 
         [Header("Wandering (nobody on its level)")]
-        [Min(0.05f)] public float wanderSpeed = 1.2f;
+        [Min(0.05f)] public float wanderSpeed = 1.6f;
         [Min(0f)] public float pauseMin = 2f;
         [Min(0f)] public float pauseMax = 6f;
 
@@ -136,6 +136,7 @@ namespace SnowmanImprection.Monsters
         List<int> path; int pathIndex; Vector3 segFrom, segFromN; float segS;
         int plannedRoom = -1; float lastHuntPlan = -10f;
         float speedNow;
+        float pausedUntil;
 
         // dropping off the ceiling
         Vector3 dropFrom, dropTo; Quaternion dropRot; float dropT, dropDur;
@@ -248,6 +249,13 @@ namespace SnowmanImprection.Monsters
                 nextSense = Time.time + 0.2f;
                 TrackMotion();
                 Sense();
+            }
+
+            // stopped to spin a web (BroodpincerWebSpinner): stands still unless it starts a chase
+            if (Time.time < pausedUntil && (mode == Mode.Wander || mode == Mode.Hunt || mode == Mode.Idle))
+            {
+                speedNow = 0f;
+                return;
             }
 
             switch (mode)
@@ -720,6 +728,19 @@ namespace SnowmanImprection.Monsters
                 if (!speedOnly) legacyAnimation.CrossFade(clip, crossFade);
             }
             playingState = animState; playingSpeed = animSpeed;
+        }
+
+        /// Stands still for a moment (roaming or hunting only; seeing someone still starts a chase).
+        public void PauseFor(float seconds) { pausedUntil = Mathf.Max(pausedUntil, Time.time + seconds); }
+
+        /// Plays a one-shot clip (WebSpit) over its walk/idle for up to maxSeconds, on this headset.
+        public void PlayOneShot(string clip, float maxSeconds)
+        {
+            if ((attack && attack.IsAttacking) || mode == Mode.Drop) return;
+            float len = 0f;
+            if (clipPlayer && clipPlayer.Has(clip)) len = clipPlayer.Play(clip, 0.15f, loop: false, restart: true);
+            else if (legacyAnimation && legacyAnimation[clip] != null) { legacyAnimation[clip].wrapMode = WrapMode.Once; legacyAnimation.CrossFade(clip, 0.15f); len = legacyAnimation[clip].length; }
+            if (len > 0f) oneShotUntil = Time.time + Mathf.Min(len, maxSeconds);
         }
 
         // ======================= network =======================
