@@ -1,7 +1,7 @@
 // Snowman Imprection - Be the Monster: small shared helpers
 //   BtmInput   - controller values for this mode. Filled every frame by BtmInputReader (in the Input
 //                assembly, which has the Input System); the gameplay scripts here only read them.
-//   BtmPrefs   - your saved choices: which monster you want to be, your map vote.
+//   BtmPrefs   - your choices: which monster you want to be (saved), your map and mode votes.
 //   BtmPlayers - where any player's head and hands are (yours or a remote player's), by network id.
 //   BtmUi      - world-space text, flat colour materials and the font, shared by the menus and HUD.
 
@@ -16,8 +16,14 @@ namespace SnowmanImprection.BeTheMonster
     {
         /// Left / right thumbstick (-1..1). Keyboard (WASD, Q/E) when there's no headset.
         public static Vector2 LeftStick, RightStick;
-        /// Jump button held (A / right primary button; Space with no headset).
+        /// Jump button held (X / left primary button; Space with no headset). Joystick monsters.
         public static bool Jump;
+        /// Frame the ability button was pressed (A, the button under the flashlight one; R with no headset).
+        public static int AbilityFrame = -1;
+        /// Frame the shapeshift button was pressed (the flashlight button: B / Steam Frame Y; F with no headset).
+        public static int ShiftFrame = -1;
+        public static bool AbilityPressed => AbilityFrame == Time.frameCount;
+        public static bool ShiftPressed => ShiftFrame == Time.frameCount;
         /// Grip (0..1) of each hand. G = both closed with no headset.
         public static float LeftGrip, RightGrip;
         /// Desktop testing only: keys 1, 2, 3 ask for the limb / head / body finisher while holding someone.
@@ -31,7 +37,7 @@ namespace SnowmanImprection.BeTheMonster
 
     public static class BtmPrefs
     {
-        const string MonsterKey = "btm.monster", MapKey = "btm.mapvote";
+        const string MonsterKey = "btm.monster";
 
         /// Index of the monster you picked in the roster (the roster's default if none saved yet).
         public static int Monster
@@ -50,12 +56,13 @@ namespace SnowmanImprection.BeTheMonster
             }
         }
 
-        /// Index of the map you voted for (255 = no vote).
-        public static byte MapVote
-        {
-            get => (byte)Mathf.Clamp(PlayerPrefs.GetInt(MapKey, 255), 0, 255);
-            set { PlayerPrefs.SetInt(MapKey, value); PlayerPrefs.Save(); }
-        }
+        /// The map you voted for in this vote (255 = no vote). Not saved: every vote starts fresh.
+        public static byte MapVote = 255;
+        /// The mode you voted for in this vote (255 = no vote).
+        public static byte ModeVote = 255;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetStatics() { MapVote = 255; ModeVote = 255; }
     }
 
     public static class BtmPlayers

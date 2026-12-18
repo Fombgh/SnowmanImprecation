@@ -29,7 +29,12 @@ namespace SnowmanImprection.BeTheMonster
         public Transform previewPoint;
 
         [Header("Atmosphere (applied while you're on this map)")]
+        [Tooltip("Ambient light from the side (the main ambient colour).")]
         public Color ambientLight = new Color(0.1f, 0.1f, 0.12f);
+        [Tooltip("Ambient light from above and from below.")]
+        public Color ambientSky = new Color(0.12f, 0.12f, 0.15f), ambientGround = new Color(0.05f, 0.05f, 0.06f);
+        [Tooltip("Optional moonlight (a directional light under the map): only on while you are on this map.")]
+        public Light sun;
         public bool fog = true;
         public Color fogColor = new Color(0.05f, 0.06f, 0.08f);
         [Range(0f, 0.2f)] public float fogDensity = 0.02f;

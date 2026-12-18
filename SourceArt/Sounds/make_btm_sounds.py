@@ -1,6 +1,7 @@
 """Snowman Imprection - Be the Monster sounds (procedural, free to ship).
 
-Combat (punches, whooshes, grabs, the three finishers), blast doors (hits, break, motor, button),
+Combat (punches, whooshes, grabs, the three finishers, wet gore splats), abilities (frost patch, web
+shot), shapeshift, the tracker ping, blast doors (hits, break, motor, button),
 round cues (countdown tick, hunt start, wins, alarm, heartbeat), Hoarclaw (growls, roar, heavy steps,
 breathing loop), Broodpincer (clicks, screech) and the map ambience (Foundation, Cave, stream loop) with
 random one-shots (Forest birds and branches, Cave drips and rocks, Foundation clanks).
@@ -64,38 +65,106 @@ def grab():
     save("Btm_Grab", fade(0.8 * crunch + 0.5 * lp(squeeze, 3000) + 0.6 * thump(sec, 140, 60, 0.05), 0.001, 0.08), 0.9)
 
 
+# ------------------------------------------------------------------ gore (wet, not snowy)
+def squelch(sec, f0=180, wet=0.08):
+    """a wet squish: low-passed noise, bubbly crackle and a soft thump"""
+    tt = t_(sec)
+    body = lp(noise(sec), 900) * np.exp(-tt / wet)
+    bub = np.zeros_like(tt)
+    for st in rng.uniform(0.0, sec * 0.7, 10):
+        b = t_(0.04)
+        place(bub, np.sin(2 * np.pi * np.cumsum(rng.uniform(300, 900) * (1 + 2 * np.exp(-b / 0.006))) / SR) * np.exp(-b / 0.01) * rng.uniform(0.1, 0.35), st)
+    return body + bub + 0.5 * thump(sec, f0, f0 * 0.4, wet * 0.6)
+
+
+def splat(i):
+    save(f"Btm_Splat{i}", fade(squelch(0.5, rng.uniform(150, 220), rng.uniform(0.05, 0.09)), 0.0005, 0.06), 0.75)
+
+
+def tear(sec):
+    """tearing: dense crackle bursts under a ripping envelope"""
+    tt = t_(sec)
+    rip = bp(noise(sec), 400, 3500) * (rng.random(len(tt)) < 0.35) * np.sin(np.pi * np.clip(tt / sec, 0, 1)) ** 0.5
+    return rip * np.exp(-tt / (sec * 0.6))
+
+
 def elim_limb():
-    """a cartoony 'pop' and snow burst: the arm comes off as a snowball"""
-    sec = 0.9; tt = t_(sec)
-    pop = np.sin(2 * np.pi * np.cumsum(220 + 900 * np.exp(-tt / 0.02)) / SR) * np.exp(-tt / 0.05)
-    burst = bp(noise(sec), 1800, 9000) * np.exp(-tt / 0.18)
-    tumble = np.zeros_like(tt)
-    for k in range(4):
-        place(tumble, thump(0.12, 300, 120, 0.03) * (0.6 - k * 0.12), 0.25 + k * 0.13)
-    save("Btm_ElimLimb", fade(pop + 0.6 * burst + 0.5 * tumble, 0.001, 0.1), 0.95)
+    """an arm torn off: a wet rip, a pop, then it thuds down"""
+    sec = 1.0; tt = t_(sec)
+    x = np.zeros_like(tt)
+    place(x, tear(0.35) * 0.8, 0.0)
+    place(x, squelch(0.4, 200, 0.07), 0.25)
+    place(x, np.sin(2 * np.pi * np.cumsum(140 + 500 * np.exp(-t_(0.12) / 0.01)) / SR) * np.exp(-t_(0.12) / 0.03) * 0.7, 0.28)
+    place(x, squelch(0.25, 120, 0.05) * 0.6, 0.7)
+    save("Btm_ElimLimb", fade(x, 0.001, 0.1), 0.85)
 
 
 def elim_head():
-    """a twist-crunch, then the head bonks away"""
-    sec = 1.1; tt = t_(sec)
-    twist = bp(noise(sec), 600, 3000) * (rng.random(len(tt)) < 0.25) * np.exp(-tt / 0.15)
-    pop = np.sin(2 * np.pi * np.cumsum(300 + 1200 * np.exp(-(tt - 0.18).clip(0) / 0.015)) / SR) * np.exp(-(tt - 0.18).clip(0) / 0.06) * (tt > 0.18)
-    bonk = np.zeros_like(tt)
-    for k in range(3):
-        place(bonk, ring(t_(0.2), [(520 - k * 40, 1, 1), (1350, 0.4, 0.5)], 0.05) * (0.7 - k * 0.2), 0.45 + k * 0.2)
-    save("Btm_ElimHead", fade(0.6 * twist + pop + 0.5 * bonk, 0.001, 0.1), 0.95)
+    """the head twisted off: crunching, a wet tear, then a heavy thud"""
+    sec = 1.3; tt = t_(sec)
+    x = np.zeros_like(tt)
+    place(x, bp(noise(0.45), 500, 4000) * (rng.random(int(0.45 * SR)) < 0.2) * np.exp(-t_(0.45) / 0.2), 0.0)
+    place(x, tear(0.3), 0.3)
+    place(x, squelch(0.5, 220, 0.1), 0.45)
+    place(x, thump(0.3, 160, 60, 0.07) * 0.8, 0.95)
+    save("Btm_ElimHead", fade(x, 0.001, 0.12), 0.88)
 
 
 def elim_body():
-    """the slam: a huge low impact and the snowman bursting apart"""
-    sec = 1.6; tt = t_(sec)
-    boom = thump(sec, 120, 35, 0.35)
-    crack = bp(noise(sec), 300, 5000) * np.exp(-tt / 0.05)
-    snow = bp(noise(sec), 1500, 9000) * np.exp(-tt / 0.45) * 0.6
-    debris = np.zeros_like(tt)
-    for st in rng.uniform(0.2, 1.1, 8):
-        place(debris, thump(0.1, rng.uniform(250, 450), 120, 0.025) * rng.uniform(0.2, 0.5), st)
-    save("Btm_ElimBody", fade(drive(boom + 0.8 * crack + snow + debris, 1.8), 0.001, 0.2), 0.97)
+    """torn in half: a huge wet rip, a burst, the pieces slap down"""
+    sec = 1.8; tt = t_(sec)
+    x = np.zeros_like(tt)
+    place(x, tear(0.6) * 1.1, 0.0)
+    place(x, drive(squelch(0.8, 120, 0.2) + thump(0.8, 110, 35, 0.3), 1.6), 0.4)
+    for st in rng.uniform(0.8, 1.5, 4):
+        place(x, squelch(0.25, rng.uniform(120, 200), 0.05) * rng.uniform(0.3, 0.6), st)
+    save("Btm_ElimBody", fade(x, 0.001, 0.2), 0.9)
+
+
+# ------------------------------------------------------------------ abilities, shapeshift, pinger
+def frost():
+    """ice spreading over the ground: a cold hiss, crackling, a glassy ring"""
+    sec = 1.4; tt = t_(sec)
+    hiss = bp(noise(sec), 3000, 10000) * env(len(tt), 0.05, 0.6) * 0.5
+    crackle = hp(noise(sec), 2000) * (rng.random(len(tt)) < 0.02) * np.exp(-tt / 0.8)
+    chime = ring(tt, [(rng.uniform(1800, 2200), 0.4, 1), (rng.uniform(3100, 3500), 0.25, 0.6), (rng.uniform(4700, 5200), 0.15, 0.4)], 0.5)
+    save("Btm_Frost", fade(hiss + crackle + chime * 0.4 + 0.4 * thump(sec, 160, 60, 0.1), 0.002, 0.2), 0.7)
+
+
+def web_shoot():
+    """thwip: a fast falling sweep and a stretchy twang"""
+    sec = 0.4; tt = t_(sec)
+    sweep = np.sin(2 * np.pi * np.cumsum(2500 * np.exp(-tt / 0.05) + 300) / SR) * np.exp(-tt / 0.08)
+    air = bp(noise(sec), 1500, 6000) * np.exp(-tt / 0.06)
+    twang = np.sin(2 * np.pi * np.cumsum(180 + 60 * np.sin(2 * np.pi * 18 * tt)) / SR) * np.exp(-tt / 0.12) * 0.4
+    save("Btm_WebShoot", fade(sweep * 0.6 + air + twang, 0.0005, 0.06), 0.7)
+
+
+def web_hit():
+    """a sticky splat and the strands stretching"""
+    sec = 0.7; tt = t_(sec)
+    x = np.zeros_like(tt); place(x, squelch(0.3, 260, 0.05), 0)
+    stretch = np.sin(2 * np.pi * np.cumsum(220 - 120 * tt / sec) / SR) * np.exp(-tt / 0.25) * 0.25
+    save("Btm_WebHit", fade(x + stretch, 0.0005, 0.08), 0.75)
+
+
+def shift():
+    """shapeshift: flesh folding in on itself, a low warble"""
+    sec = 1.2; tt = t_(sec)
+    warble = np.sin(2 * np.pi * np.cumsum(90 + 40 * np.sin(2 * np.pi * 7 * tt)) / SR) * np.sin(np.pi * tt / sec)
+    crack = np.zeros_like(tt)
+    for st in rng.uniform(0.1, 1.0, 7):
+        place(crack, bp(noise(0.05), 600, 3000) * np.exp(-t_(0.05) / 0.01) * rng.uniform(0.3, 0.7), st)
+    goo = lp(noise(sec), 600) * np.sin(np.pi * tt / sec) * 0.6
+    save("Btm_Shift", fade(warble * 0.6 + crack + goo, 0.02, 0.15), 0.7)
+
+
+def ping():
+    """the tracker ping: a soft sonar blip with two echoes"""
+    sec = 1.4; tt = t_(sec)
+    blip = np.sin(2 * np.pi * 1320 * tt) * np.exp(-tt / 0.09) + 0.4 * np.sin(2 * np.pi * 1980 * tt) * np.exp(-tt / 0.05)
+    x = blip.copy(); place(x, blip * 0.35, 0.3); place(x, blip * 0.12, 0.6)
+    save("Btm_Ping", fade(x, 0.002, 0.1), 0.5)
 
 
 # ------------------------------------------------------------------ blast doors
@@ -323,3 +392,5 @@ if __name__ == "__main__":
     for i in range(1, 4): forest_bird(i)
     for i in range(1, 3): forest_branch(i)
     for i in range(1, 4): fnd_clank(i)
+    for i in range(1, 4): splat(i)
+    frost(); web_shoot(); web_hit(); shift(); ping()

@@ -30,6 +30,8 @@ namespace SnowmanImprection.BeTheMonster
         public Transform[] lobbySpawns = new Transform[0];
         [Tooltip("Font for the menus and HUD (the lobby computer's font).")]
         public Font font;
+        [Tooltip("A lit material the gore copies (blood, flesh, snow pieces), so its shader is in builds.")]
+        public Material goreMaterial;
         [Tooltip("Seconds a joiner waits for the host's state before deciding there is no round yet.")]
         public float joinWaitSeconds = 2.5f;
 
@@ -39,7 +41,17 @@ namespace SnowmanImprection.BeTheMonster
         public bool IsHost => hosting;
         public uint HostId => hosting ? BtmPlayers.LocalId : State.HostId;
         public BtmPlayerEntry Me => State.Find(BtmPlayers.LocalId);
+        /// The monster the first monster of the round plays (each monster player plays the one THEY picked).
         public MonsterDefinition RoundMonster => MonsterRoster.Instance ? MonsterRoster.Instance.Get(State.MonsterType) : null;
+        /// The monster this player plays this round (null if they're not a monster).
+        public MonsterDefinition MonsterOf(uint id)
+        {
+            var e = State.Find(id);
+            return e != null && e.Role == BtmRole.Monster && State.InRound && MonsterRoster.Instance ? MonsterRoster.Instance.Get(e.MonsterType) : null;
+        }
+        /// Seconds until your ability is ready (host's view; clients estimate from when they last used it).
+        public float AbilityCooldownLeft => hosting ? rules.AbilityCooldown(BtmPlayers.LocalId, Time.time) : Mathf.Max(0f, localAbilityReady - Time.time);
+        float localAbilityReady;
         public BtmMap RoundMap => State.Map != BtmRoundState.NoMap ? BtmMap.Get(State.Map) : null;
         public float PhaseSecondsLeft => Mathf.Max(0f, State.PhaseEndsAt - Time.time);
         /// True once we know the round (we're the host, or we got the host's state).
@@ -58,11 +70,25 @@ namespace SnowmanImprection.BeTheMonster
         public event Action<uint, Vector3> OnReleased;        // victim, throw velocity
         public event Action<int, Vector3, Vector3, int> OnDoorImpact; // door, point, direction, 1 dented / 2 destroyed
         public event Action<int, DoorState> OnDoorMoved;
+        /// A limb finisher tore an arm off a survivor who lives on: victim, left arm?, where, direction, by.
+        public event Action<uint, bool, Vector3, Vector3, uint> OnLimbLost;
+        /// A monster used its ability: monster, ability, where (hand / feet), direction.
+        public event Action<uint, BtmAbility, Vector3, Vector3> OnAbility;
+        /// A web hit a survivor: victim, where, push, hits now, eliminated?, by.
+        public event Action<uint, Vector3, Vector3, int, bool, uint> OnWebHit;
+        /// A shapeshifter changed form: monster, disguised now?
+        public event Action<uint, bool> OnShift;
 
         // ------------------------------------------------------------------ message kinds
         const byte K_State = 1;
-        const byte K_Prefs = 10, K_Punch = 11, K_Grab = 12, K_Release = 13, K_Execute = 14, K_DoorToggle = 15, K_DoorHit = 16;
-        const byte K_FxPunch = 20, K_FxElim = 21, K_FxGrab = 22, K_FxRelease = 23, K_FxDoorImpact = 24, K_FxDoorMoved = 25;
+        const byte K_Prefs = 10, K_Punch = 11, K_Grab = 12, K_Release = 13, K_Execute = 14, K_DoorToggle = 15, K_DoorHit = 16,
+                   K_Ability = 17, K_Shift = 18;
+        const byte K_FxPunch = 20, K_FxElim = 21, K_FxGrab = 22, K_FxRelease = 23, K_FxDoorImpact = 24, K_FxDoorMoved = 25,
+                   K_FxLimb = 26, K_FxAbility = 27, K_FxWebHit = 28, K_FxShift = 29;
+
+        /// A web in flight (simulated on the host only, which decides what it hits).
+        struct Web { public uint by; public Vector3 pos, vel; public float until; }
+        readonly List<Web> webs = new();
 
         BtmRules rules;
         bool hosting, haveState;
@@ -112,6 +138,11 @@ namespace SnowmanImprection.BeTheMonster
                 MonsterCount = monsterCount,
                 DefaultMonster = defaultMonster,
                 MapCount = mapCount,
+                AbilityOf = type =>
+                {
+                    var def = MonsterRoster.Instance ? MonsterRoster.Instance.Get(type) : null;
+                    return def != null ? def.ability : BtmAbility.None;
+                },
                 IsEditor = Application.isEditor,
                 PidOf = id =>
                 {
@@ -227,6 +258,7 @@ namespace SnowmanImprection.BeTheMonster
             }
 
             if (!hosting) return;
+            StepWebs(Time.deltaTime);
             if (Time.time >= nextTick)
             {
                 nextTick = Time.time + 0.05f;
@@ -265,10 +297,27 @@ namespace SnowmanImprection.BeTheMonster
 
         // ================================================================== claims (from this headset)
 
-        /// Your PLAY / monster / map choices (sent on change and every couple of seconds by BtmLocalPlayer).
-        public void SendPrefs(bool ready, int monster, byte mapVote)
+        /// Your monster choice and your map / mode votes (sent on change and every couple of seconds by BtmLocalPlayer).
+        public void SendPrefs(int monster, byte mapVote, byte modeVote)
         {
-            var w = BeginClaim(K_Prefs); w.Bool(ready); w.U8((byte)Mathf.Clamp(monster, 0, 255)); w.U8(mapVote);
+            var w = BeginClaim(K_Prefs); w.U8((byte)Mathf.Clamp(monster, 0, 255)); w.U8(mapVote); w.U8(modeVote);
+            SendClaim(w);
+        }
+
+        /// Use your monster's ability. `at` / `dir`: the right hand and where it points (the web), or your feet.
+        public void ClaimAbility(Vector3 at, Vector3 dir)
+        {
+            var def = MonsterOf(BtmPlayers.LocalId);
+            if (def == null || AbilityCooldownLeft > 0f) return;
+            localAbilityReady = Time.time + (def.ability == BtmAbility.WebShot ? settings.webCooldown : settings.frostCooldown);
+            var w = BeginClaim(K_Ability); w.Vec3(at); w.Vec3(dir);
+            SendClaim(w);
+        }
+
+        /// Shapeshifter: switch between monster and snowman.
+        public void ClaimShift()
+        {
+            var w = BeginClaim(K_Shift);
             SendClaim(w);
         }
 
@@ -290,9 +339,9 @@ namespace SnowmanImprection.BeTheMonster
             SendClaim(w);
         }
 
-        public void ClaimExecute(ElimStyle style, Vector3 direction)
+        public void ClaimExecute(ElimStyle style, Vector3 direction, bool leftArm)
         {
-            var w = BeginClaim(K_Execute); w.U8((byte)style); w.Vec3(direction);
+            var w = BeginClaim(K_Execute); w.U8((byte)style); w.Vec3(direction); w.Bool(leftArm);
             SendClaim(w);
         }
 
@@ -369,8 +418,8 @@ namespace SnowmanImprection.BeTheMonster
             {
                 case K_Prefs:
                 {
-                    bool ready = r.Bool(); byte pref = r.U8(); byte vote = r.U8();
-                    if (rules.Prefs(from, ready, pref, vote)) Publish();
+                    byte pref = r.U8(); byte vote = r.U8(); byte mode = r.U8();
+                    if (rules.Prefs(from, pref, vote, mode)) Publish();
                     break;
                 }
                 case K_Punch:
@@ -378,14 +427,14 @@ namespace SnowmanImprection.BeTheMonster
                     uint victim = r.U32(); r.U8(); var point = r.Vec3(); var vel = Vector3.ClampMagnitude(r.Vec3(), 30f * size);
                     var v = rules.Punch(from, victim, now, NearBody(from, victim, 1.3f * size));
                     if (v == null) break;
-                    var def = RoundMonster;
+                    var def = MonsterOf(from);
                     float kb = (def != null ? def.knockback : 4.5f) * size;
                     Vector3 dir = Vector3.ProjectOnPlane(vel, Vector3.up);
                     if (dir.sqrMagnitude < 0.01f && BtmPlayers.TryGetPose(victim, out var vh, out _, out _) && BtmPlayers.TryGetPose(from, out var mh, out _, out _))
                         dir = Vector3.ProjectOnPlane(vh - mh, Vector3.up);
                     Vector3 push = dir.normalized * kb + Vector3.up * kb * 0.35f;
                     fxW.Reset(); fxW.U8((byte)NetMsg.BeTheMonster); fxW.U8(K_FxPunch);
-                    fxW.U32(victim); fxW.Vec3(point); fxW.Vec3(push); fxW.U8(v.Hits); fxW.Bool(v.Eliminated); fxW.U32(from);
+                    fxW.U32(victim); fxW.Vec3(point); fxW.Vec3(push); fxW.U8(v.Hits); fxW.Bool(v.Eliminated || v.Role == BtmRole.Monster); fxW.U32(from);
                     BroadcastFx();
                     Publish();
                     break;
@@ -413,12 +462,45 @@ namespace SnowmanImprection.BeTheMonster
                 {
                     var style = (ElimStyle)Mathf.Clamp(r.U8(), 1, 3);
                     var dir = Vector3.ClampMagnitude(r.Vec3(), 1f);
+                    bool leftArm = r.Bool();
                     var held = rules.HeldBy(from);
                     Vector3 at = held != null && BtmPlayers.TryGetPose(held.Id, out var h, out _, out _) ? h : Vector3.zero;
-                    var v = rules.Execute(from, style);
+                    byte armsBefore = held != null ? held.LostArms : (byte)0;
+                    var v = rules.Execute(from, style, now, leftArm);
                     if (v == null) break;
-                    fxW.Reset(); fxW.U8((byte)NetMsg.BeTheMonster); fxW.U8(K_FxElim);
-                    fxW.U32(v.Id); fxW.U8((byte)style); fxW.Vec3(at); fxW.Vec3(dir); fxW.U32(from);
+                    fxW.Reset(); fxW.U8((byte)NetMsg.BeTheMonster);
+                    if (style == ElimStyle.Limb && !v.Eliminated && v.Role == BtmRole.Survivor)
+                    {
+                        bool left = (v.LostArms & ~armsBefore & 1) != 0;
+                        fxW.U8(K_FxLimb); fxW.U32(v.Id); fxW.Bool(left); fxW.Vec3(at); fxW.Vec3(dir); fxW.U32(from);
+                    }
+                    else { fxW.U8(K_FxElim); fxW.U32(v.Id); fxW.U8((byte)style); fxW.Vec3(at); fxW.Vec3(dir); fxW.U32(from); }
+                    BroadcastFx();
+                    Publish();
+                    break;
+                }
+                case K_Ability:
+                {
+                    var at = r.Vec3(); var dir = r.Vec3();
+                    if (dir.sqrMagnitude < 1e-4f) dir = Vector3.forward;
+                    dir.Normalize();
+                    // the hand / feet must be near where the host sees the monster
+                    if (!BtmPlayers.TryGetPose(from, out var mh, out _, out _) || Vector3.Distance(mh, at) > 3f * size) break;
+                    var ab = rules.UseAbility(from, now);
+                    if (ab == BtmAbility.None) break;
+                    if (ab == BtmAbility.WebShot)
+                        webs.Add(new Web { by = from, pos = at, vel = dir * webSpeed * size, until = now + settings.webFlightSeconds });
+                    fxW.Reset(); fxW.U8((byte)NetMsg.BeTheMonster); fxW.U8(K_FxAbility);
+                    fxW.U32(from); fxW.U8((byte)ab); fxW.Vec3(at); fxW.Vec3(dir);
+                    BroadcastFx();
+                    Publish();
+                    break;
+                }
+                case K_Shift:
+                {
+                    if (!rules.Shift(from, now)) break;
+                    var m = State.Find(from);
+                    fxW.Reset(); fxW.U8((byte)NetMsg.BeTheMonster); fxW.U8(K_FxShift); fxW.U32(from); fxW.Bool(m != null && m.Disguised);
                     BroadcastFx();
                     Publish();
                     break;
@@ -445,6 +527,76 @@ namespace SnowmanImprection.BeTheMonster
                     break;
                 }
             }
+        }
+
+        [Tooltip("Speed of Broodpincer's web (m/s, real size).")]
+        public float webSpeed = 16f;
+        [Tooltip("Pull of gravity on a web (m/s², real size).")]
+        public float webGravity = 4f;
+
+        /// Host: moves the webs in flight and checks them against the survivors (and the world, which stops them).
+        void StepWebs(float dt)
+        {
+            if (webs.Count == 0) return;
+            float size = Player.PlayerSize.Current;
+            float now = Time.time;
+            int mask = ~((1 << 2) | (1 << Mathf.Max(0, LayerMask.NameToLayer("Player"))) | PlayerBodyMask());
+            for (int i = webs.Count - 1; i >= 0; i--)
+            {
+                var w = webs[i];
+                Vector3 next = w.pos + w.vel * dt;
+                w.vel += Vector3.down * webGravity * size * dt;
+                bool done = now > w.until;
+                // survivors first (a web flies past walls only if it doesn't hit them first)
+                foreach (var p in State.Players)
+                {
+                    if (!p.AliveSurvivor || !BtmPlayers.TryGetPose(p.Id, out var vh, out _, out _)) continue;
+                    BtmPlayers.BodyCapsule(vh, out var a, out var b, out float rad);
+                    if (SegmentToSegment(w.pos, next, a, b) > rad + 0.12f * size) continue;
+                    var v = rules.WebHit(w.by, p.Id, now, true);
+                    if (v == null) continue;
+                    Vector3 push = Vector3.ProjectOnPlane(w.vel, Vector3.up).normalized * 3.5f * size + Vector3.up * 2f * size;
+                    fxW.Reset(); fxW.U8((byte)NetMsg.BeTheMonster); fxW.U8(K_FxWebHit);
+                    fxW.U32(p.Id); fxW.Vec3(BtmPlayers.ClosestOnSegment(w.pos, a, b)); fxW.Vec3(push); fxW.U8(v.Hits); fxW.Bool(v.Eliminated || v.Role == BtmRole.Monster); fxW.U32(w.by);
+                    BroadcastFx();
+                    Publish();
+                    done = true;
+                    break;
+                }
+                if (!done && Physics.Linecast(w.pos, next, mask, QueryTriggerInteraction.Ignore)) done = true;
+                w.pos = next;
+                if (done) webs.RemoveAt(i); else webs[i] = w;
+            }
+        }
+
+        static int PlayerBodyMask()
+        {
+            int l = LayerMask.NameToLayer("PlayerBody");
+            return l >= 0 ? 1 << l : 0;
+        }
+
+        /// Shortest distance between segments p1-q1 and p2-q2.
+        static float SegmentToSegment(Vector3 p1, Vector3 q1, Vector3 p2, Vector3 q2)
+        {
+            Vector3 d1 = q1 - p1, d2 = q2 - p2, r = p1 - p2;
+            float a = Vector3.Dot(d1, d1), e = Vector3.Dot(d2, d2), f = Vector3.Dot(d2, r);
+            float s, t;
+            if (a <= 1e-6f && e <= 1e-6f) return r.magnitude;
+            if (a <= 1e-6f) { s = 0f; t = Mathf.Clamp01(f / e); }
+            else
+            {
+                float c = Vector3.Dot(d1, r);
+                if (e <= 1e-6f) { t = 0f; s = Mathf.Clamp01(-c / a); }
+                else
+                {
+                    float b = Vector3.Dot(d1, d2), den = a * e - b * b;
+                    s = den != 0f ? Mathf.Clamp01((b * f - c * e) / den) : 0f;
+                    t = (b * s + f) / e;
+                    if (t < 0f) { t = 0f; s = Mathf.Clamp01(-c / a); }
+                    else if (t > 1f) { t = 1f; s = Mathf.Clamp01((b - c) / a); }
+                }
+            }
+            return Vector3.Distance(p1 + d1 * s, p2 + d2 * t);
         }
 
         void SendFxRelease(uint victim, Vector3 vel)
@@ -495,6 +647,31 @@ namespace SnowmanImprection.BeTheMonster
                 {
                     uint victim = r.U32(); var style = (ElimStyle)r.U8(); var at = r.Vec3(); var dir = r.Vec3(); uint by = r.U32();
                     OnEliminated?.Invoke(victim, style, at, dir, by);
+                    break;
+                }
+                case K_FxLimb:
+                {
+                    uint victim = r.U32(); bool left = r.Bool(); var at = r.Vec3(); var dir = r.Vec3(); uint by = r.U32();
+                    OnLimbLost?.Invoke(victim, left, at, dir, by);
+                    break;
+                }
+                case K_FxAbility:
+                {
+                    uint by = r.U32(); var ab = (BtmAbility)r.U8(); var at = r.Vec3(); var dir = r.Vec3();
+                    OnAbility?.Invoke(by, ab, at, dir);
+                    break;
+                }
+                case K_FxWebHit:
+                {
+                    uint victim = r.U32(); var point = r.Vec3(); var push = r.Vec3(); int hits = r.U8(); bool elim = r.Bool(); uint by = r.U32();
+                    OnWebHit?.Invoke(victim, point, push, hits, elim, by);
+                    if (elim) OnEliminated?.Invoke(victim, ElimStyle.Punch, point, push.normalized, by);
+                    break;
+                }
+                case K_FxShift:
+                {
+                    uint by = r.U32(); bool disguised = r.Bool();
+                    OnShift?.Invoke(by, disguised);
                     break;
                 }
                 case K_FxGrab:

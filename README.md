@@ -61,9 +61,10 @@ The scene:
 - summon pads on top of the 4 giant crystals (stub: they log and fire an event; no boss spawn yet)
 
 It also builds `Assets/Scenes/SnowmanImprection_BeTheMonster.unity`, the **Be the Monster** mode (join it from the
-BE THE MONSTER pedestal in the lobby): a waiting lobby with the PLAY, monster and map boards, and three maps
-(Foundation, Forest, Cave). One player is picked to be the monster (Hoarclaw: arm movement, Broodpincer: joystick)
-and hunts the rest. See [Docs/BeTheMonster.md](Docs/BeTheMonster.md).
+BE THE MONSTER pedestal in the lobby): a waiting lobby with a voting tower (map, then mode: Regular, Shapeshifter,
+Infection), the monster tube and things to do while you wait, and three maps (Foundation, Forest, Cave). One player
+is picked to be the monster (Hoarclaw: arm movement and a frost patch, Broodpincer: joystick and a web shot) and
+hunts the rest. See [Docs/BeTheMonster.md](Docs/BeTheMonster.md).
 
 **No headset?** Press Play anyway: after a second the keyboard and mouse take over. Click the Game view, mouse looks,
 **WASD** walks (Shift runs, Space jumps), **left / right mouse** push the left / right mitten forward (poke computer
