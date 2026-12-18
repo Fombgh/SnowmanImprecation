@@ -752,6 +752,7 @@ namespace SnowmanImprection.BeTheMonster
                 case K_FxPull:
                 {
                     uint victim = r.U32(); uint monster = r.U32(); var style = (ElimStyle)r.U8(); bool left = r.Bool(); bool active = r.Bool();
+                    BtmCarnage.Pull(victim, monster, style, left, active);
                     OnPull?.Invoke(victim, monster, style, left, active);
                     break;
                 }

@@ -7,9 +7,11 @@
 //   GRAB    squeeze the grip with a hand touching a survivor: you hold them (they go where your hand goes).
 //           Open the hand to let go: they're thrown with your hand's speed.
 //   FINISHERS while holding someone:
-//           - LIMB: grab their body with your other hand and tear your hands apart: rips off the arm nearer
-//             your free hand (they live on without it; a survivor with no arms left is torn in two)
-//           - HEAD: grab their head with your other hand and tear your hands apart
+//           - LIMB: grab their upper body / arm with your other hand and pull your hands apart: the arm nearer
+//             your free hand stretches off (they live on without it; a survivor with no arms left is torn in two)
+//           - HEAD: grab their head with your other hand and pull: the neck stretches and the head comes off
+//           - HALVES: grab their lower body with your other hand and pull: they split down the middle
+//           Everyone sees the stretch while you pull (BtmCarnage), and the snap when it goes.
 //           - FULL BODY: slam the holding hand down hard into the ground
 //           (no headset: keys 1 / 2 / 3)
 //   DOORS   punch a closed blast door: harder punches do more damage; it bursts open in the end.
@@ -29,7 +31,7 @@ namespace SnowmanImprection.BeTheMonster
         [Tooltip("Hand radius for punches (snowman heights).")]
         public float handRadius = 0.1f;
         [Tooltip("How far your hands must move apart while both hold a survivor to tear (snowman heights).")]
-        public float tearDistance = 0.5f;
+        public float tearDistance = 0.6f;
         [Tooltip("Downward hand speed for the slam finisher (m/s, real size).")]
         public float slamSpeed = 3.2f;
         [Tooltip("Seconds before the same survivor can be punched again by you (the host also checks).")]
@@ -54,6 +56,7 @@ namespace SnowmanImprection.BeTheMonster
         BtmLocalPlayer me;
         BtmRound round;
         uint pendingGrab; float pendingGrabUntil;
+        ElimStyle tearStyle; bool tearLeft;
         bool tearing, tearHead, finisherSent; float tearStart, releaseSentAt = -9f;
         readonly System.Collections.Generic.Dictionary<uint, float> punchedAt = new();
         readonly System.Collections.Generic.Dictionary<int, float> doorAt = new();
@@ -171,17 +174,23 @@ namespace SnowmanImprection.BeTheMonster
                 {
                     tearing = true;
                     tearHead = Vector3.Distance(other.Pos, head) < 0.42f * size;
+                    float along = Vector3.Dot(other.Pos - a, b - a) / Mathf.Max(1e-6f, (b - a).sqrMagnitude);
+                    tearStyle = tearHead ? ElimStyle.Head : along > 0.55f ? ElimStyle.Body : ElimStyle.Limb;
+                    tearLeft = ArmNearest(victim, other.Pos);
                     tearStart = Vector3.Distance(hold.Pos, other.Pos);
+                    round.ClaimPull(tearStyle, tearLeft, true);
                     BtmUi.Buzz(other.left, 0.5f, 0.1f);
                 }
             }
-            if (tearing && !other.gripping) tearing = false;
+            if (tearing && !other.gripping) { tearing = false; round.ClaimPull(tearStyle, tearLeft, false); }
             if (tearing)
             {
                 float apart = Vector3.Distance(hold.Pos, other.Pos) - tearStart;
-                BtmUi.Buzz(other.left, Mathf.Clamp01(apart / (tearDistance * size)) * 0.5f, 0.02f);
+                float k = Mathf.Clamp01(apart / (tearDistance * size));
+                BtmUi.Buzz(other.left, 0.15f + k * 0.6f, 0.02f); // it gets harder (and buzzier) the further it stretches
+                BtmUi.Buzz(hold.left, k * 0.4f, 0.02f);
                 if (apart > tearDistance * size)
-                    Finish(tearHead ? ElimStyle.Head : ElimStyle.Limb, (other.Pos - hold.Pos).normalized, ArmNearest(victim, other.Pos));
+                    Finish(tearStyle, (other.Pos - hold.Pos).normalized, tearLeft);
             }
         }
 

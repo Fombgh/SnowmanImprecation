@@ -329,7 +329,7 @@ namespace SnowmanImprection.BeTheMonster
             bool mine = victim == BtmPlayers.LocalId;
             Vector3 head = at;
             if (BtmPlayers.TryGetPose(victim, out var h, out _, out _)) head = h;
-            BtmFx.Eliminate(head, style, dir, PlayerSize.Current, mine);
+            BtmFx.Eliminate(head, style, dir, PlayerSize.Current, mine, victim, by);
             if (mine) { Flash(new Color(0.5f, 0f, 0f, 0.8f)); return; }
             string how = style == ElimStyle.Limb ? "torn in two" : style == ElimStyle.Head ? "beheaded" : style == ElimStyle.Body ? "smashed" : "killed";
             if (round.State.Mode == BtmMode.Infection) how = "infected";

@@ -388,6 +388,9 @@ namespace SnowmanImprection.BeTheMonster
             }
         }
 
+        /// A small splat of blood stuck to a surface (where a drop landed).
+        public static void SplatAt(Vector3 at, Vector3 normal, float diameter) { Ensure(); PlaceSplat(at, normal, diameter, 0.05f); }
+
         static void PlaceSplat(Vector3 at, Vector3 normal, float diameter, float grow)
         {
             var s = splats[nSplat]; nSplat = (nSplat + 1) % splats.Length;

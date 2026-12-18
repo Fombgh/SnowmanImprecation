@@ -92,6 +92,7 @@ namespace SnowmanImprection.BeTheMonster
         }
 
         public static void Sparks(Vector3 at, Vector3 dir, float size) { Ensure(); Emit(sparks, ref nSparks, at, dir, size); }
+        public static void SnowPuff(Vector3 at, Vector3 dir, float size) { Ensure(); Emit(snow, ref nSnow, at, dir, size); }
         public static void Dust(Vector3 at, float size) { Ensure(); Emit(dust, ref nDust, at, Vector3.up, size * 2f); }
 
         public static void DoorBurst(Vector3 at, Vector3 dir, float size)
@@ -102,7 +103,7 @@ namespace SnowmanImprection.BeTheMonster
         }
 
         /// The finisher / last-punch effect where a survivor was. head = their head position.
-        public static void Eliminate(Vector3 head, ElimStyle style, Vector3 dir, float size, bool isLocalVictim)
+        public static void Eliminate(Vector3 head, ElimStyle style, Vector3 dir, float size, bool isLocalVictim, uint victim = 0, uint by = 0)
         {
             Ensure();
             if (dir.sqrMagnitude < 0.01f) dir = Vector3.up;
@@ -118,7 +119,15 @@ namespace SnowmanImprection.BeTheMonster
             BtmGore.Pool(baseC, size, style == ElimStyle.Body ? 1.1f : 0.8f);
             BtmGore.Splash(midC, dir, size, style == ElimStyle.Body ? 10 : 6);
             BtmSnowmanDamage.StainNearby(midC, 2.6f * size, size);
+            BtmCarnage.Burst(midC, dir + Vector3.up * 0.5f, size, 18);
             if (isLocalVictim) return; // no pieces in your own face
+            // the victim's own snowman torn apart (their colour, the pull's pieces if the monster pulled)
+            if (victim != 0 && BtmCarnage.Snap(victim, style, true, dir, by, false))
+            {
+                for (int i = 0; i < 3; i++)
+                    BtmGore.Throw(BtmGore.GibKind.Chunk, midC + Random.insideUnitSphere * 0.2f * size, Random.rotation, (Random.onUnitSphere + Vector3.up) * 4f * size, size, 4f);
+                return;
+            }
 
             var yaw = Quaternion.LookRotation(Vector3.ProjectOnPlane(dir, Vector3.up).sqrMagnitude > 0.01f ? Vector3.ProjectOnPlane(dir, Vector3.up) : Vector3.forward);
             switch (style)
@@ -150,7 +159,7 @@ namespace SnowmanImprection.BeTheMonster
         }
 
         /// An arm torn off a survivor who lives on: the arm flies off, the shoulder pumps blood.
-        public static void LoseArm(Vector3 shoulder, Vector3 dir, float size, Transform wound, bool isLocalVictim)
+        public static void LoseArm(Vector3 shoulder, Vector3 dir, float size, Transform wound, bool isLocalVictim, uint victim = 0, bool leftArm = true, uint by = 0)
         {
             Ensure();
             if (dir.sqrMagnitude < 0.01f) dir = Vector3.up;
@@ -162,6 +171,8 @@ namespace SnowmanImprection.BeTheMonster
             BtmGore.Splash(shoulder, dir, size, 4);
             BtmGore.Pool(shoulder, size, 0.4f);
             BtmSnowmanDamage.StainNearby(shoulder, 2f * size, size);
+            BtmCarnage.Burst(shoulder, dir, size, 10);
+            if (!isLocalVictim && victim != 0 && BtmCarnage.Snap(victim, ElimStyle.Limb, leftArm, dir, by, true)) return;
             if (!isLocalVictim)
                 BtmGore.Throw(BtmGore.GibKind.Arm, shoulder + dir * 0.3f * size, Quaternion.LookRotation(dir), (dir * 1.2f + Vector3.up * 0.5f) * 5f * size, size, 8f);
         }

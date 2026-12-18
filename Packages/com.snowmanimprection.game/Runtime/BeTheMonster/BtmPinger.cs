@@ -18,7 +18,7 @@ namespace SnowmanImprection.BeTheMonster
     public class BtmPinger : MonoBehaviour
     {
         [Tooltip("Seconds between pings during the hunt.")]
-        public float interval = 20f;
+        public float interval = 60f;
         [Tooltip("Seconds a ping shows people for.")]
         public float showSeconds = 4f;
         public Color survivorColor = new Color(0.25f, 0.6f, 1f);
@@ -79,7 +79,7 @@ namespace SnowmanImprection.BeTheMonster
             if (!hunt) { NextPingIn = 0f; lastPing = -1; Hide(0); return; }
 
             // the same moments on every headset: from the round clock
-            float elapsed = round.settings.roundSeconds - round.PhaseSecondsLeft;
+            float elapsed = round.settings.HuntSeconds(round.State.PlayersInRound) - round.PhaseSecondsLeft;
             int n = Mathf.FloorToInt(elapsed / Mathf.Max(5f, interval));
             NextPingIn = (n + 1) * interval - elapsed;
             if (n != lastPing)

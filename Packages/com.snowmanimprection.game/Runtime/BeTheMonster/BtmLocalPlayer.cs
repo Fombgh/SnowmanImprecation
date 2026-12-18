@@ -46,6 +46,7 @@ namespace SnowmanImprection.BeTheMonster
         public bool IsMonsterForm => IsMonster && !me.Disguised;
         public MonsterDefinition MyMonster => IsMonster ? round.MonsterOf(BtmPlayers.LocalId) : null;
         public bool InArena { get; private set; }
+        public SnowmanAvatar Avatar => avatar;
 
         BtmRound round;
         BtmPlayerEntry me;
@@ -136,7 +137,7 @@ namespace SnowmanImprection.BeTheMonster
             bool voting = s.Phase == BtmPhase.VoteMap;
             if (voting && !wasVoting) { BtmPrefs.MapVote = 255; BtmPrefs.ModeVote = 255; prefsDirty = true; }
             wasVoting = voting;
-            if (old.RoundId != s.RoundId || (!s.InRound && old.InRound)) { BtmGore.ClearAll(); BtmAbilities.ClearAll(); }
+            if (old.RoundId != s.RoundId || (!s.InRound && old.InRound)) { BtmGore.ClearAll(); BtmAbilities.ClearAll(); BtmCarnage.ClearAll(); }
             Place(s);
         }
 
