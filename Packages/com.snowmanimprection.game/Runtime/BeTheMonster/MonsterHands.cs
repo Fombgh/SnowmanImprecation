@@ -7,7 +7,8 @@
 //   GRAB    squeeze the grip with a hand touching a survivor: you hold them (they go where your hand goes).
 //           Open the hand to let go: they're thrown with your hand's speed.
 //   FINISHERS while holding someone:
-//           - LIMB: grab their body with your other hand and tear your hands apart
+//           - LIMB: grab their body with your other hand and tear your hands apart: rips off the arm nearer
+//             your free hand (they live on without it; a survivor with no arms left is torn in two)
 //           - HEAD: grab their head with your other hand and tear your hands apart
 //           - FULL BODY: slam the holding hand down hard into the ground
 //           (no headset: keys 1 / 2 / 3)
@@ -73,13 +74,13 @@ namespace SnowmanImprection.BeTheMonster
             Track(left); Track(right);
             var s = round.State;
             var mine = s.Find(BtmPlayers.LocalId);
-            if (mine == null || mine.Role != BtmRole.Monster || s.Phase != BtmPhase.Hunt || mine.Eliminated)
+            if (mine == null || mine.Role != BtmRole.Monster || s.Phase != BtmPhase.Hunt || mine.Eliminated || mine.Disguised)
             {
                 tearing = false; pendingGrab = 0;
                 return;
             }
             float size = Player.PlayerSize.Current;
-            var def = round.RoundMonster;
+            var def = round.MonsterOf(BtmPlayers.LocalId);
             var holding = HeldVictim(s);
             Hand holdHand = holding != null ? (holding.HeldHand == 0 ? left : right) : null;
 
@@ -151,13 +152,13 @@ namespace SnowmanImprection.BeTheMonster
             }
             if (finisherSent) return;
 
-            if (BtmInput.DebugFinisherPressed) { BtmInput.DebugFinisherPressed = false; Finish(BtmInput.DebugFinisher, Vector3.up); return; }
+            if (BtmInput.DebugFinisherPressed) { BtmInput.DebugFinisherPressed = false; Finish(BtmInput.DebugFinisher, Vector3.up, ArmNearest(victim, other.Pos)); return; }
 
             // slam: the holding hand driven down hard, close to the ground
             if (hold.velocity.y < -slamSpeed * size &&
                 Physics.Raycast(hold.Pos, Vector3.down, out _, 0.9f * size, me.Loco.climbableLayers, QueryTriggerInteraction.Ignore))
             {
-                Finish(ElimStyle.Body, Vector3.down);
+                Finish(ElimStyle.Body, Vector3.down, true);
                 return;
             }
 
@@ -180,15 +181,26 @@ namespace SnowmanImprection.BeTheMonster
                 float apart = Vector3.Distance(hold.Pos, other.Pos) - tearStart;
                 BtmUi.Buzz(other.left, Mathf.Clamp01(apart / (tearDistance * size)) * 0.5f, 0.02f);
                 if (apart > tearDistance * size)
-                    Finish(tearHead ? ElimStyle.Head : ElimStyle.Limb, (other.Pos - hold.Pos).normalized);
+                    Finish(tearHead ? ElimStyle.Head : ElimStyle.Limb, (other.Pos - hold.Pos).normalized, ArmNearest(victim, other.Pos));
             }
         }
 
-        void Finish(ElimStyle style, Vector3 dir)
+        /// Which of the survivor's arms is nearer `p` (true = their left).
+        static bool ArmNearest(BtmPlayerEntry v, Vector3 p)
+        {
+            if (!BtmPlayers.TryGetPose(v.Id, out var head, out var l, out var r)) return true;
+            // the stick arms run from the shoulders to the hands: compare with the middle of each arm
+            Vector3 sh = head - Vector3.up * 0.4f * Player.PlayerSize.Current;
+            bool left = (Vector3.Lerp(sh, l, 0.5f) - p).sqrMagnitude <= (Vector3.Lerp(sh, r, 0.5f) - p).sqrMagnitude;
+            if (v.LostArm(left)) left = !left;
+            return left;
+        }
+
+        void Finish(ElimStyle style, Vector3 dir, bool leftArm)
         {
             finisherSent = true;
             tearing = false;
-            round.ClaimExecute(style, dir);
+            round.ClaimExecute(style, dir, leftArm);
             BtmUi.Buzz(null, 1f, 0.3f);
         }
 

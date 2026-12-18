@@ -1,11 +1,15 @@
 // Snowman Imprection - Be the Monster: the rules (run by the round's host only)
 // Pure C# on top of BtmRoundState, so the whole round life cycle can be tested outside Unity:
-//   lobby -> countdown (enough players pressed PLAY) -> head start (monster held in its den) -> hunt
-//   -> round over (all survivors caught, the timer ran out, or the monster left) -> back to the lobby.
-// Every gameplay request from a headset (punch, grab, release, finisher, door button, door punch) comes
-// here as a "claim" and is checked against the state first: the right role, the right phase, not already
-// knocked down or held, cooldowns, and a position check done by the caller (BtmRound) from synced poses.
-// BtmRound sends the resulting state and effects to everyone.
+//   lobby (fewer than 2 players) -> 2+ players: 10 s map vote -> 10 s game mode vote -> 10 s to start
+//   -> head start -> hunt -> round over (all survivors caught, the timer ran out, or every monster left)
+//   -> back to the lobby (and straight into the next vote while there are still 2+ players).
+// Game modes: Regular (monster starts in its den), Shapeshifter (starts among the survivors disguised as a
+// snowman, switches with the flashlight button, can't attack while disguised), Infection (whoever it kills
+// becomes a monster too).
+// Every gameplay request from a headset (punch, grab, release, finisher, ability, web hit, shapeshift, door
+// button, door punch) comes here as a "claim" and is checked against the state first: the right role, the
+// right phase, not already knocked down or held, cooldowns, and a position check done by the caller
+// (BtmRound) from synced poses. BtmRound sends the resulting state and effects to everyone.
 
 using System;
 using System.Collections.Generic;
@@ -15,23 +19,34 @@ namespace SnowmanImprection.BeTheMonster
     [Serializable]
     public class BtmSettings
     {
-        [UnityEngine.Tooltip("Players who must press PLAY before the countdown starts.")]
+        [UnityEngine.Tooltip("Players needed in the lobby before the vote (and the 30 s start countdown) begins.")]
         public int minPlayers = 2;
         [UnityEngine.Tooltip("Editor only: with nobody else in the room you can start a round alone (you are the monster) to test.")]
         public bool allowSoloInEditor = true;
-        public float countdownSeconds = 10f;
+        [UnityEngine.Tooltip("Map vote, then game mode vote, then the last seconds before the round (30 s in all).")]
+        public float mapVoteSeconds = 10f, modeVoteSeconds = 10f, startingSeconds = 10f;
         [UnityEngine.Tooltip("Seconds the monster is held in its den while the survivors run and hide.")]
         public float headStartSeconds = 15f;
         [UnityEngine.Tooltip("Length of the hunt. Survivors win if anyone is still standing when it ends.")]
         public float roundSeconds = 240f;
         [UnityEngine.Tooltip("Seconds the result is shown before everyone goes back to the lobby.")]
         public float roundOverSeconds = 8f;
-        [UnityEngine.Tooltip("Punches it takes to eliminate a survivor.")]
+        [UnityEngine.Tooltip("Hearts a survivor has: each punch or web hit takes one.")]
         public int maxHits = 3;
         [UnityEngine.Tooltip("Seconds a punched survivor is down (can't move, can't be punched again).")]
         public float knockdownSeconds = 2.5f;
+        [UnityEngine.Tooltip("Seconds a survivor hit by a web lies ragdolled.")]
+        public float webKnockSeconds = 3f;
         [UnityEngine.Tooltip("The monster has to let go of a grabbed survivor after this many seconds.")]
         public float maxHoldSeconds = 10f;
+        [UnityEngine.Tooltip("Ability cooldowns (seconds): Hoarclaw's frost patch, Broodpincer's web shot.")]
+        public float frostCooldown = 18f, webCooldown = 7f;
+        [UnityEngine.Tooltip("Seconds a web shot can still hit someone after it's fired.")]
+        public float webFlightSeconds = 1.5f;
+        [UnityEngine.Tooltip("Shapeshifter: seconds between two switches.")]
+        public float shiftCooldown = 2f;
+        [UnityEngine.Tooltip("Infection: seconds a new monster is down before it hunts.")]
+        public float infectSeconds = 3f;
         [UnityEngine.Tooltip("Door health: each monster punch takes 1-3 depending on how hard it is.")]
         public byte doorHealth = 12;
         public float doorToggleCooldown = 1.2f;
@@ -50,9 +65,15 @@ namespace SnowmanImprection.BeTheMonster
         public bool IsEditor;
         /// Public player id for a network id (keeps "rounds since monster" if someone reconnects). May be null.
         public Func<uint, string> PidOf;
+        /// The ability a monster (roster index) has. Null = none.
+        public Func<byte, BtmAbility> AbilityOf;
+
+        public const int ModeCount = 3;
 
         readonly Random rng;
         readonly Dictionary<string, byte> sinceByPid = new();
+        readonly Dictionary<uint, float> nextAbility = new(), nextShift = new(), webFiredAt = new();
+        readonly HashSet<uint> webHit = new();
         float[] nextDoorToggle = Array.Empty<float>(), nextDoorHit = Array.Empty<float>();
 
         public BtmRules(BtmRoundState state, BtmSettings cfg, int seed)
@@ -70,14 +91,21 @@ namespace SnowmanImprection.BeTheMonster
         {
             bool changed = SyncPlayers(present);
             int min = MinPlayersNow(present.Count);
+            bool enough = S.Players.Count >= min;
             switch (S.Phase)
             {
                 case BtmPhase.Waiting:
-                    if (S.ReadyCount >= min) { SetPhase(BtmPhase.Countdown, now + Cfg.countdownSeconds); changed = true; }
+                    if (enough) { OpenVote(now); changed = true; }
                     break;
-                case BtmPhase.Countdown:
-                    if (S.ReadyCount < min) { SetPhase(BtmPhase.Waiting, 0f); changed = true; }
-                    else if (now >= S.PhaseEndsAt) { StartRound(now, min); changed = true; }
+                case BtmPhase.VoteMap:
+                case BtmPhase.VoteMode:
+                case BtmPhase.Starting:
+                    if (!enough) { SetPhase(BtmPhase.Waiting, 0f); changed = true; break; }
+                    if (now < S.PhaseEndsAt) break;
+                    changed = true;
+                    if (S.Phase == BtmPhase.VoteMap) { S.Map = PickMap(); SetPhase(BtmPhase.VoteMode, now + Cfg.modeVoteSeconds); }
+                    else if (S.Phase == BtmPhase.VoteMode) { S.Mode = PickMode(); SetPhase(BtmPhase.Starting, now + Cfg.startingSeconds); }
+                    else StartRound(now, min);
                     break;
                 case BtmPhase.HeadStart:
                     if (CheckEnd(now, false)) { changed = true; break; }
@@ -94,6 +122,13 @@ namespace SnowmanImprection.BeTheMonster
             }
             if (changed) S.Seq++;
             return changed;
+        }
+
+        void OpenVote(float now)
+        {
+            foreach (var p in S.Players) { p.MapVote = 255; p.ModeVote = 255; }
+            S.Map = BtmRoundState.NoMap;
+            SetPhase(BtmPhase.VoteMap, now + Cfg.mapVoteSeconds);
         }
 
         bool SyncPlayers(IReadOnlyList<uint> present)
@@ -133,85 +168,111 @@ namespace SnowmanImprection.BeTheMonster
 
         bool CheckEnd(float now, bool hunting)
         {
-            var monster = S.Find(S.MonsterId);
-            if (monster == null || monster.Role != BtmRole.Monster) { EndRound(now, BtmWinner.Survivors, BtmEndReason.MonsterLeft); return true; }
-            int total = S.SurvivorsTotal;
-            bool solo = total == 0 && S.Players.Count <= 1;
+            if (S.MonstersInRound == 0) { EndRound(now, BtmWinner.Survivors, BtmEndReason.MonsterLeft); return true; }
+            int inRound = 0;
+            foreach (var p in S.Players) if (p.InRound) inRound++;
+            bool solo = inRound <= 1;
             if (!solo && S.SurvivorsAlive == 0)
             {
                 // every survivor was caught (or the last ones left the room): the monster wins
-                EndRound(now, BtmWinner.Monster, AnyEliminated() ? BtmEndReason.AllCaught : BtmEndReason.SurvivorsLeft);
+                EndRound(now, BtmWinner.Monster, AnyCaught() ? BtmEndReason.AllCaught : BtmEndReason.SurvivorsLeft);
                 return true;
             }
             if (hunting && now >= S.PhaseEndsAt) { EndRound(now, BtmWinner.Survivors, BtmEndReason.TimeUp); return true; }
             return false;
         }
 
-        bool AnyEliminated() { foreach (var p in S.Players) if (p.Role == BtmRole.Survivor && p.Eliminated) return true; return false; }
+        bool AnyCaught()
+        {
+            foreach (var p in S.Players) if ((p.Role == BtmRole.Survivor && p.Eliminated) || (p.Role == BtmRole.Monster && p.Id != S.MonsterId)) return true;
+            return false;
+        }
 
         void EndRound(float now, BtmWinner winner, BtmEndReason reason)
         {
             S.Winner = winner; S.Reason = reason;
-            foreach (var p in S.Players) { p.HeldBy = 0; p.KnockedUntil = 0f; }
+            foreach (var p in S.Players) { p.HeldBy = 0; p.KnockedUntil = 0f; p.Disguised = false; }
             SetPhase(BtmPhase.RoundOver, now + Cfg.roundOverSeconds);
         }
 
         void StartRound(float now, int min)
         {
             var candidates = new List<(uint id, byte roundsSince)>();
-            foreach (var p in S.Players) if (p.Ready) candidates.Add((p.Id, p.RoundsSince));
+            foreach (var p in S.Players) candidates.Add((p.Id, p.RoundsSince));
             if (candidates.Count < min) { SetPhase(BtmPhase.Waiting, 0f); return; }
 
-            S.Map = PickMap();
+            if (S.Map == BtmRoundState.NoMap) S.Map = PickMap();
             int pick = MonsterLottery.Pick(candidates, S.LastMonsterId, rng.NextDouble());
             uint monsterId = candidates[pick].id;
             S.MonsterId = monsterId;
             S.LastMonsterId = monsterId;
             S.RoundId++;
             S.Winner = BtmWinner.None; S.Reason = BtmEndReason.None;
+            nextAbility.Clear(); nextShift.Clear(); webFiredAt.Clear(); webHit.Clear();
 
-            // survivors are spread over the spawn points in a random order
+            // survivors are spread over the spawn points in a random order (a shapeshifter takes one too)
             var order = new List<byte>();
             for (int i = 0; i < candidates.Count; i++) order.Add((byte)i);
             for (int i = order.Count - 1; i > 0; i--) { int j = rng.Next(i + 1); (order[i], order[j]) = (order[j], order[i]); }
             int next = 0;
             foreach (var p in S.Players)
             {
-                p.Hits = 0; p.Eliminated = false; p.HeldBy = 0; p.KnockedUntil = 0f; p.Spawn = 0;
-                if (!p.Ready) { p.Role = BtmRole.None; continue; }
+                ResetPlayer(p);
                 bool isMonster = p.Id == monsterId;
                 p.Role = isMonster ? BtmRole.Monster : BtmRole.Survivor;
                 p.RoundsSince = MonsterLottery.Advance(p.RoundsSince, isMonster);
-                if (!isMonster) p.Spawn = order[next++ % order.Count];
-                if (isMonster) S.MonsterType = p.MonsterPref < MonsterCount ? p.MonsterPref : DefaultMonster;
+                if (!isMonster || S.Mode == BtmMode.Shapeshifter) p.Spawn = order[next++ % order.Count];
+                if (isMonster)
+                {
+                    p.MonsterType = p.MonsterPref < MonsterCount ? p.MonsterPref : DefaultMonster;
+                    S.MonsterType = p.MonsterType;
+                    p.Disguised = S.Mode == BtmMode.Shapeshifter;
+                }
                 Remember(p);
             }
             ResetDoors();
             SetPhase(BtmPhase.HeadStart, now + Cfg.headStartSeconds);
         }
 
+        static void ResetPlayer(BtmPlayerEntry p)
+        {
+            p.Role = BtmRole.None; p.Hits = 0; p.Eliminated = false; p.HeldBy = 0; p.KnockedUntil = 0f; p.KnockKind = 0;
+            p.LostArms = 0; p.Disguised = false; p.Spawn = 0;
+        }
+
         byte PickMap()
         {
             int maps = Math.Max(1, MapCount);
             var votes = new int[maps];
-            foreach (var p in S.Players) if (p.Ready && p.MapVote < maps) votes[p.MapVote]++;
+            foreach (var p in S.Players) if (p.MapVote < maps) votes[p.MapVote]++;
+            return PickMost(votes);
+        }
+
+        BtmMode PickMode()
+        {
+            var votes = new int[ModeCount];
+            foreach (var p in S.Players) if (p.ModeVote < ModeCount) votes[p.ModeVote]++;
+            bool any = false;
+            foreach (var v in votes) any |= v > 0;
+            return any ? (BtmMode)PickMost(votes) : BtmMode.Regular; // nobody voted: a normal round
+        }
+
+        byte PickMost(int[] votes)
+        {
             int best = 0;
             foreach (var v in votes) best = Math.Max(best, v);
             var tied = new List<byte>();
-            for (int i = 0; i < maps; i++) if (votes[i] == best) tied.Add((byte)i);
-            return tied[rng.Next(tied.Count)]; // no votes at all = every map is tied = a random map
+            for (int i = 0; i < votes.Length; i++) if (votes[i] == best) tied.Add((byte)i);
+            return tied[rng.Next(tied.Count)]; // ties (and no votes at all) are decided at random
         }
 
         void BackToLobby(float now, int min)
         {
-            foreach (var p in S.Players)
-            {
-                p.Role = BtmRole.None; p.Hits = 0; p.Eliminated = false; p.HeldBy = 0; p.KnockedUntil = 0f;
-            }
+            foreach (var p in S.Players) ResetPlayer(p);
             S.MonsterId = 0;
             S.Map = BtmRoundState.NoMap;
             ResetDoors();
-            if (S.ReadyCount >= min) SetPhase(BtmPhase.Countdown, now + Cfg.countdownSeconds);
+            if (S.Players.Count >= min) OpenVote(now);
             else SetPhase(BtmPhase.Waiting, 0f);
         }
 
@@ -237,43 +298,60 @@ namespace SnowmanImprection.BeTheMonster
 
         // ================================================================== claims from headsets
 
-        /// A player changed their PLAY / monster / map choice.
-        public bool Prefs(uint from, bool ready, byte monsterPref, byte mapVote)
+        /// A player's monster choice and votes. A map vote only counts during the map vote, a mode vote during the
+        /// mode vote (255 = no vote).
+        public bool Prefs(uint from, byte monsterPref, byte mapVote, byte modeVote)
         {
             var p = S.Find(from);
             if (p == null) return false;
             if (monsterPref >= MonsterCount) monsterPref = DefaultMonster;
             if (mapVote >= MapCount) mapVote = BtmRoundState.NoMap;
-            if (p.Ready == ready && p.MonsterPref == monsterPref && p.MapVote == mapVote) return false;
-            p.Ready = ready; p.MonsterPref = monsterPref; p.MapVote = mapVote;
-            S.Seq++;
-            return true;
+            if (modeVote >= ModeCount) modeVote = 255;
+            bool changed = p.MonsterPref != monsterPref;
+            p.MonsterPref = monsterPref;
+            if (S.Phase == BtmPhase.VoteMap && p.MapVote != mapVote) { p.MapVote = mapVote; changed = true; }
+            if (S.Phase == BtmPhase.VoteMode && p.ModeVote != modeVote) { p.ModeVote = modeVote; changed = true; }
+            if (changed) S.Seq++;
+            return changed;
         }
 
+        /// A monster in the hunt (any monster in Infection), able to move.
         public bool IsActiveMonster(uint id)
         {
             var m = S.Find(id);
-            return m != null && m.Role == BtmRole.Monster && S.Phase == BtmPhase.Hunt;
+            return m != null && m.Role == BtmRole.Monster && S.Phase == BtmPhase.Hunt && m.KnockedUntil <= 0f;
+        }
+
+        bool CanAttack(uint id, float now)
+        {
+            var m = S.Find(id);
+            return m != null && m.Role == BtmRole.Monster && S.Phase == BtmPhase.Hunt && !m.Disguised && now >= m.KnockedUntil;
         }
 
         /// The monster punched a survivor. poseOk = the positions the host sees agree with it.
-        /// Returns the victim's entry (check Eliminated) or null if the punch doesn't count.
+        /// Returns the victim's entry (check Eliminated / Role) or null if the punch doesn't count.
         public BtmPlayerEntry Punch(uint from, uint victimId, float now, bool poseOk)
         {
-            if (!poseOk || !IsActiveMonster(from)) return null;
+            if (!poseOk || !CanAttack(from, now)) return null;
             var v = S.Find(victimId);
             if (v == null || !v.AliveSurvivor || v.HeldBy != 0 || now < v.KnockedUntil) return null;
-            v.Hits++;
-            if (v.Hits >= Cfg.maxHits) Eliminate(v);
-            else v.KnockedUntil = now + Cfg.knockdownSeconds;
+            Hurt(v, now, Cfg.knockdownSeconds, 0, from);
             S.Seq++;
             return v;
+        }
+
+        /// One heart off; knocked down for `knock` seconds, or eliminated on the last heart.
+        void Hurt(BtmPlayerEntry v, float now, float knock, byte kind, uint by)
+        {
+            v.Hits++;
+            if (v.Hits >= Cfg.maxHits) Eliminate(v, now, by);
+            else { v.KnockedUntil = now + knock; v.KnockKind = kind; }
         }
 
         /// The monster grabbed a survivor with one hand (0 left, 1 right).
         public BtmPlayerEntry Grab(uint from, uint victimId, byte hand, float now, bool poseOk)
         {
-            if (!poseOk || !IsActiveMonster(from) || HeldBy(from) != null) return null;
+            if (!poseOk || !CanAttack(from, now) || HeldBy(from) != null) return null;
             var v = S.Find(victimId);
             if (v == null || !v.AliveSurvivor || v.HeldBy != 0) return null;
             v.HeldBy = from; v.HeldHand = (byte)(hand & 1); v.HeldUntil = now + Cfg.maxHoldSeconds;
@@ -300,25 +378,93 @@ namespace SnowmanImprection.BeTheMonster
             return v;
         }
 
-        /// A finisher on the held survivor (limb, head or full body). Returns the eliminated survivor or null.
-        public BtmPlayerEntry Execute(uint from, ElimStyle style)
+        /// A finisher on the held survivor. Limb tears off an arm (the one on `arm`'s side, else the other): the
+        /// survivor lives on without it; with both arms gone they can't move. Head and Body eliminate.
+        /// Returns the survivor (check Eliminated / LostArms) or null.
+        public BtmPlayerEntry Execute(uint from, ElimStyle style, float now, bool leftArm = true)
         {
-            if (style == ElimStyle.Punch || !IsActiveMonster(from)) return null;
+            if (style == ElimStyle.Punch || !CanAttack(from, now)) return null;
             var v = HeldBy(from);
             if (v == null || !v.AliveSurvivor) return null;
-            Eliminate(v);
+            if (style == ElimStyle.Limb && !v.Armless)
+            {
+                byte bit = (byte)(leftArm ? 1 : 2);
+                if ((v.LostArms & bit) != 0) bit = (byte)(3 - bit);
+                v.LostArms |= bit;
+                v.HeldBy = 0;
+                v.KnockedUntil = now + Cfg.knockdownSeconds * 0.6f; v.KnockKind = 0;
+            }
+            else Eliminate(v, now, from);
             S.Seq++;
             return v;
         }
 
-        void Eliminate(BtmPlayerEntry v)
+        void Eliminate(BtmPlayerEntry v, float now, uint by)
         {
-            v.Eliminated = true; v.HeldBy = 0; v.KnockedUntil = 0f;
+            v.HeldBy = 0;
+            if (S.Mode == BtmMode.Infection && S.Phase == BtmPhase.Hunt)
+            {   // the victim gets up as a monster (its own choice of monster), back at a monster spawn
+                var killer = S.Find(by);
+                v.Role = BtmRole.Monster;
+                v.MonsterType = v.MonsterPref < MonsterCount ? v.MonsterPref : killer != null ? killer.MonsterType : DefaultMonster;
+                v.Hits = 0; v.LostArms = 0; v.Eliminated = false; v.Disguised = false;
+                v.KnockedUntil = now + Cfg.infectSeconds; v.KnockKind = 0;
+                v.SpawnGen++;
+                return;
+            }
+            v.Eliminated = true; v.KnockedUntil = 0f;
             if (v.Hits < Cfg.maxHits) v.Hits = (byte)Cfg.maxHits;
         }
 
-        /// A door button was pressed. Survivors can use them during a round; anyone in the lobby phases
-        /// (to try them out). The monster can't: it has to break the doors. Returns true if the door moved.
+        // ------------------------------------------------------------------ abilities
+        /// The monster used its ability. Returns which one (None = not allowed now: wrong monster, cooldown,
+        /// disguised, not the hunt).
+        public BtmAbility UseAbility(uint from, float now)
+        {
+            if (!CanAttack(from, now)) return BtmAbility.None;
+            var m = S.Find(from);
+            var ability = AbilityOf?.Invoke(m.MonsterType) ?? BtmAbility.None;
+            if (ability == BtmAbility.None) return BtmAbility.None;
+            if (nextAbility.TryGetValue(from, out var t) && now < t) return BtmAbility.None;
+            nextAbility[from] = now + (ability == BtmAbility.WebShot ? Cfg.webCooldown : Cfg.frostCooldown);
+            if (ability == BtmAbility.WebShot) { webFiredAt[from] = now; webHit.Clear(); }
+            return ability;
+        }
+
+        /// Seconds until this monster's ability is ready again (0 = ready).
+        public float AbilityCooldown(uint from, float now) => nextAbility.TryGetValue(from, out var t) ? Math.Max(0f, t - now) : 0f;
+
+        /// A web from `from`'s last shot hit a survivor: one heart and a ragdoll fall. Once per survivor per shot.
+        public BtmPlayerEntry WebHit(uint from, uint victimId, float now, bool poseOk)
+        {
+            if (!poseOk || !CanAttack(from, now)) return null;
+            if (!webFiredAt.TryGetValue(from, out var at) || now - at > Cfg.webFlightSeconds) return null;
+            var v = S.Find(victimId);
+            if (v == null || !v.AliveSurvivor || v.HeldBy != 0 || now < v.KnockedUntil) return null;
+            if (!webHit.Add(victimId)) return null;
+            Hurt(v, now, Cfg.webKnockSeconds, 1, from);
+            S.Seq++;
+            return v;
+        }
+
+        /// Shapeshifter: switch between monster and snowman. Returns true if it switched.
+        public bool Shift(uint from, float now)
+        {
+            if (S.Mode != BtmMode.Shapeshifter) return false;
+            if (S.Phase != BtmPhase.Hunt && S.Phase != BtmPhase.HeadStart) return false;
+            var m = S.Find(from);
+            if (m == null || m.Role != BtmRole.Monster) return false;
+            if (nextShift.TryGetValue(from, out var t) && now < t) return false;
+            nextShift[from] = now + Cfg.shiftCooldown;
+            m.Disguised = !m.Disguised;
+            if (m.Disguised) foreach (var p in S.Players) if (p.HeldBy == from) p.HeldBy = 0;
+            S.Seq++;
+            return true;
+        }
+
+        // ------------------------------------------------------------------ doors
+        /// A door button was pressed. Survivors (and a disguised shapeshifter) can use them during a round;
+        /// anyone in the lobby phases (to try them out). A monster can't: it has to break the doors.
         public bool DoorToggle(uint from, int door, float now)
         {
             if (door < 0 || door >= S.Doors.Length || S.Doors[door] == DoorState.Destroyed) return false;
@@ -326,7 +472,7 @@ namespace SnowmanImprection.BeTheMonster
             if (now < nextDoorToggle[door]) return false;
             var p = S.Find(from);
             if (p == null) return false;
-            if (S.InRound && !(p.AliveSurvivor && p.HeldBy == 0)) return false;
+            if (S.InRound && !((p.AliveSurvivor && p.HeldBy == 0 && !p.Armless) || (p.Role == BtmRole.Monster && p.Disguised))) return false;
             S.Doors[door] = S.Doors[door] == DoorState.Open ? DoorState.Closed : DoorState.Open;
             nextDoorToggle[door] = now + Cfg.doorToggleCooldown;
             S.Seq++;
@@ -336,7 +482,7 @@ namespace SnowmanImprection.BeTheMonster
         /// The monster punched a closed door. strength 1..3. Returns 0 = didn't count, 1 = dented, 2 = destroyed.
         public int DoorHit(uint from, int door, int strength, float now, bool poseOk)
         {
-            if (!poseOk || !IsActiveMonster(from)) return 0;
+            if (!poseOk || !CanAttack(from, now)) return 0;
             if (door < 0 || door >= S.Doors.Length || S.Doors[door] != DoorState.Closed) return 0;
             EnsureCooldowns();
             if (now < nextDoorHit[door]) return 0;

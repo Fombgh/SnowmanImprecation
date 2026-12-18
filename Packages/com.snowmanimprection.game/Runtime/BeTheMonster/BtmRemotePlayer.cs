@@ -1,12 +1,14 @@
 // Snowman Imprection - Be the Monster: another player, as this headset shows them
 // Added by BtmRound to every remote snowman while you're in the Be the Monster scene (and taken off again
 // when you leave it). From the round state it:
-//   * turns the monster player into their monster: snowman hidden, the monster model (MonsterAvatarView)
-//     under their head, claws on their real hands
+//   * turns a monster player into their monster: snowman hidden, the monster model (MonsterAvatarView), posed
+//     from their head and hands. A shapeshifter in disguise stays a snowman.
 //   * keeps a grabbed survivor in the monster's hand (so on every headset they sit exactly in the claw,
 //     not ~0.1 s behind it)
-//   * shows a knock-down (they slump over with circling stars) and their hits left above their name
-//   * hides them for a moment when they're eliminated (the effect plays where they were)
+//   * shows a knock-down (they slump over with circling stars); a web hit knocks them flat
+//   * hides them for a moment when they're eliminated (the gore plays where they were)
+//   * wounds, lost arms and blood on them: BtmSnowmanDamage
+// Other survivors' hearts are NOT shown: you only know your own.
 
 using SnowmanImprection.Net;
 using SnowmanImprection.Player;
@@ -26,7 +28,6 @@ namespace SnowmanImprection.BeTheMonster
         int shownMonster = -1;
         bool hidden;
         float hideUntil;
-        TextMesh pips;
         Transform stars;
         BtmRound round;
 
@@ -36,15 +37,23 @@ namespace SnowmanImprection.BeTheMonster
             np = GetComponent<NetPlayer>();
             avatar = np ? np.avatar : GetComponentInChildren<SnowmanAvatar>();
             round = BtmRound.Instance;
-            if (round) round.OnEliminated += Eliminated;
+            if (round) { round.OnEliminated += Eliminated; round.OnWebHit += Webbed; }
+            if (avatar && !avatar.GetComponent<BtmSnowmanDamage>()) avatar.gameObject.AddComponent<BtmSnowmanDamage>().Init(peer);
+        }
+
+        Vector3 webPush; float webUntil, webStart;
+        void Webbed(uint victim, Vector3 point, Vector3 push, int hits, bool elim, uint by)
+        {
+            if (victim != PeerId || elim) return;
+            webPush = push; webStart = Time.time; webUntil = Time.time + (round ? round.settings.webKnockSeconds : 3f);
         }
 
         void OnDestroy()
         {
-            if (round) round.OnEliminated -= Eliminated;
+            if (round) { round.OnEliminated -= Eliminated; round.OnWebHit -= Webbed; }
             ShowMonster(-1);
             SetSnowmanVisible(true);
-            if (pips) Destroy(pips.gameObject);
+            if (avatar) { var d = avatar.GetComponent<BtmSnowmanDamage>(); if (d) Destroy(d); }
             if (stars) Destroy(stars.gameObject);
         }
 
@@ -59,8 +68,8 @@ namespace SnowmanImprection.BeTheMonster
             if (!round) return false;
             var s = round.State;
             var e = s.Find(PeerId);
-            if (e == null || e.Role != BtmRole.Monster || !s.InRound) return false;
-            def = round.RoundMonster;
+            if (e == null || e.Role != BtmRole.Monster || !s.InRound || e.Disguised) return false;
+            def = round.MonsterOf(PeerId);
             return def != null;
         }
 
@@ -72,7 +81,7 @@ namespace SnowmanImprection.BeTheMonster
             float size = PlayerSize.Current;
 
             // ---- monster look
-            int type = IsMonsterNow(out var def) ? s.MonsterType : -1;
+            int type = IsMonsterNow(out _) ? e.MonsterType : -1;
             if (type != shownMonster) ShowMonster(type);
 
             // ---- held: sit in the monster's hand
@@ -84,9 +93,20 @@ namespace SnowmanImprection.BeTheMonster
                 foreach (var t in new[] { np.body, np.head, np.leftHand, np.rightHand }) if (t) t.position += delta;
             }
 
-            // ---- knocked down: slump over, stars over the head
+            // ---- knocked down: slump over, stars over the head (a web hit: knocked flat, see below)
             bool knocked = e != null && e.AliveSurvivor && Time.time < e.KnockedUntil;
-            if (knocked && np.head)
+            bool webbed = knocked && Time.time < webUntil;
+            if (webbed && np.head)
+            {   // flat on the ground: the head goes down to the floor and tips over the way the web pushed
+                float k = Mathf.Clamp01((Time.time - webStart) * 4f) * Mathf.Clamp01((webUntil - Time.time) * 2f);
+                Vector3 dir = Vector3.ProjectOnPlane(webPush, Vector3.up);
+                if (dir.sqrMagnitude < 1e-4f) dir = np.head.forward;
+                Vector3 axis = Vector3.Cross(Vector3.up, dir.normalized);
+                float bounce = Mathf.Sin((Time.time - webStart) * 14f) * Mathf.Exp(-(Time.time - webStart) * 5f) * 12f;
+                np.head.position += Vector3.down * 0.75f * size * k;
+                np.head.rotation = Quaternion.AngleAxis((80f + bounce) * k, axis) * np.head.rotation;
+            }
+            else if (knocked && np.head)
             {
                 float k = Mathf.Clamp01((e.KnockedUntil - Time.time) * 3f);
                 np.head.position += Vector3.down * 0.45f * size * k;
@@ -98,8 +118,6 @@ namespace SnowmanImprection.BeTheMonster
             bool hide = Time.time < hideUntil || type >= 0;
             if (hide != hidden) SetSnowmanVisible(!hide);
 
-            // ---- hits left over their name (survivors in a round)
-            UpdatePips(e, s, size);
         }
 
         void SetSnowmanVisible(bool visible)
@@ -121,7 +139,10 @@ namespace SnowmanImprection.BeTheMonster
             var def = MonsterRoster.Instance ? MonsterRoster.Instance.Get(type) : null;
             if (def == null) return;
             SetSnowmanVisible(false);
-            monsterView = MonsterAvatarView.Create(def, np, PeerId);
+            var av = avatar;
+            monsterView = MonsterAvatarView.Create(def, PeerId, false, np.head, np.leftHand, np.rightHand,
+                () => av ? av.LeftFingers : 0f, () => av ? av.RightFingers : 0f);
+            if (def.model) return; // the model's own arms follow their hands
             if (np.leftHand) leftClaw = MonsterClaws.Build(def, np.leftHand, true, false);
             if (np.rightHand) rightClaw = MonsterClaws.Build(def, np.rightHand, false, false);
             if (leftClaw && avatar) leftClaw.grip = () => avatar.LeftFingers;
@@ -145,25 +166,6 @@ namespace SnowmanImprection.BeTheMonster
             stars.localScale = Vector3.one * size;
             stars.position = np.head.position + Vector3.up * 0.3f * size;
             stars.rotation = Quaternion.Euler(0, Time.time * 240f, 0);
-        }
-
-        void UpdatePips(BtmPlayerEntry e, BtmRoundState s, float size)
-        {
-            bool show = e != null && e.Role == BtmRole.Survivor && !e.Eliminated && s.InRound && np.head && !hidden;
-            if (!show) { if (pips && pips.gameObject.activeSelf) pips.gameObject.SetActive(false); return; }
-            if (!pips)
-            {
-                var holder = new GameObject("Hits Left").transform;
-                pips = BtmUi.Text(holder, "Pips", "", Vector3.zero, 0.09f, new Color(1f, 0.35f, 0.35f));
-            }
-            if (!pips.gameObject.activeSelf) pips.gameObject.SetActive(true);
-            int max = round.settings.maxHits;
-            pips.text = BtmHud.Hearts(max - e.Hits, max);
-            var holderT = pips.transform.parent;
-            holderT.localScale = Vector3.one * size;
-            holderT.position = np.head.position + Vector3.up * 0.55f * size;
-            var cam = Camera.main;
-            if (cam) holderT.rotation = Quaternion.LookRotation(cam.transform.position - holderT.position); // +Z towards you (BtmUi.Text reads from +Z)
         }
     }
 }

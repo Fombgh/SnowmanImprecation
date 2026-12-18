@@ -1,16 +1,20 @@
 // Snowman Imprection - Be the Monster: you (the player on this headset)
 // Put on the Player rig (Build Game Scene does). It follows the round state from BtmRound and does what it
 // means for you:
-//   * moves you to your spawn when a round starts (survivors together, the monster in its den), back to the
-//     lobby when it ends or when you're eliminated
-//   * picks your movement: survivors and Hoarclaw use the gorilla arm locomotion (Hoarclaw launches harder),
-//     Broodpincer uses JoystickLocomotion
+//   * moves you to your spawn when a round starts (survivors together, the monster in its den; in
+//     Shapeshifter the monster starts with the survivors), back to the lobby when it ends or when you're
+//     eliminated. In Infection you get back up as a monster at the monster's spawn instead.
+//   * picks your movement: survivors and Hoarclaw use the gorilla arm locomotion (Hoarclaw launches harder
+//     and runs faster), Broodpincer uses JoystickLocomotion
+//   * as the monster: your snowman is hidden and you ARE the monster (its body follows your head and hands,
+//     MonsterAvatarView), no flashlight (you see in the dark: night vision), A uses your ability, and in
+//     Shapeshifter the flashlight button switches between monster and snowman
 //   * holds the monster in its den during the head start
-//   * knock-downs: a punch knocks you back and you can't move for a moment
-//   * being held: your body goes where the monster's hand is (smoothly, every frame) so you can't slip out
-//     through a wall; let go = you're thrown with the monster's hand speed
-//   * as the monster your snowman is hidden and you get claws (MonsterClaws); others see the monster model
-//   * sends your PLAY / monster / map choices to the round's host
+//   * knock-downs (punches, webs), being held (you go where the monster's hand is), thrown when let go
+//   * a torn-off arm can't push or climb any more; with both arms gone you can't move at all
+//   * ice patches slow you down
+//   * falling out of the world puts you back where you last stood
+//   * sends your monster choice and votes to the round's host
 //   * a heartbeat that gets louder as the monster gets close (survivors)
 
 using SnowmanImprection.Audio;
@@ -25,20 +29,22 @@ namespace SnowmanImprection.BeTheMonster
     {
         public static BtmLocalPlayer Instance { get; private set; }
 
-        public enum Control { Gorilla, Joystick, Knocked, Held, Frozen }
+        public enum Control { Gorilla, Joystick, Knocked, Held, Frozen, Crippled }
 
         [Tooltip("Head distance above the monster's hand while held (snowman heights).")]
         public float heldHeadAbove = 0.42f;
         [Tooltip("Seconds of black screen when moving between the lobby and a map.")]
         public float teleportFade = 0.35f;
+        [Tooltip("Falling this far (snowman heights) below where you last stood, with nothing under you, puts you back.")]
+        public float fallRescueDepth = 25f;
 
         public ArmLocomotion Loco { get; private set; }
         public Control Mode { get; private set; } = Control.Gorilla;
-        /// You pressed PLAY: you'll be in the next round.
-        public bool Ready { get; private set; }
         public BtmRole Role => me != null ? me.Role : BtmRole.None;
         public bool IsMonster => Role == BtmRole.Monster && round && round.State.InRound;
-        public MonsterDefinition MyMonster => IsMonster ? round.RoundMonster : null;
+        /// You're the monster in your monster form (not disguised as a snowman).
+        public bool IsMonsterForm => IsMonster && !me.Disguised;
+        public MonsterDefinition MyMonster => IsMonster ? round.MonsterOf(BtmPlayers.LocalId) : null;
         public bool InArena { get; private set; }
 
         BtmRound round;
@@ -47,15 +53,21 @@ namespace SnowmanImprection.BeTheMonster
         GorillaLocomotion.Player gorilla;
         JoystickLocomotion joy;
         SnowmanAvatar avatar;
+        BtmSnowmanDamage damage;
         BtmHud hud;
+        HeadFlashlight flashlight;
         float baseJump, baseJumpMul;
-        ushort placedRound;
+        ushort placedRound; byte placedGen;
         float knockedUntil, releasedAt = -9f, eliminatedAt = -9f, nextPrefs;
         Vector3 pendingPush;
-        bool prefsDirty = true, monsterLook, gotBase;
+        bool prefsDirty = true, gotBase, wasVoting;
         AudioSource heartbeat;
+        MonsterAvatarView myMonster;
         MonsterClaws leftClaw, rightClaw;
         int shownMonster = -1, epoch;
+        Transform deadLeft, deadRight, liveLeft, liveRight;
+        byte deadArms;
+        Vector3 lastSafe; bool haveSafe; float nextSafeCheck;
 
         void Awake()
         {
@@ -67,6 +79,8 @@ namespace SnowmanImprection.BeTheMonster
             if (!joy) joy = gameObject.AddComponent<JoystickLocomotion>();
             joy.enabled = false;
             avatar = GetComponentInChildren<SnowmanAvatar>();
+            flashlight = GetComponentInChildren<HeadFlashlight>(true);
+            if (!GetComponent<BtmPinger>()) gameObject.AddComponent<BtmPinger>();
         }
 
         void Start()
@@ -74,10 +88,13 @@ namespace SnowmanImprection.BeTheMonster
             round = BtmRound.Instance;
             hud = GetComponent<BtmHud>();
             if (gorilla) { baseJump = gorilla.maxJumpSpeed; baseJumpMul = gorilla.jumpMultiplier; gotBase = true; } // after PlayerSize scaled them
+            if (gorilla) { liveLeft = gorilla.leftHandTransform; liveRight = gorilla.rightHandTransform; }
+            if (avatar) { damage = avatar.GetComponent<BtmSnowmanDamage>(); if (!damage) damage = avatar.gameObject.AddComponent<BtmSnowmanDamage>(); damage.Init(BtmPlayers.LocalId); }
             if (round)
             {
                 round.OnStateChanged += StateChanged;
                 round.OnPunched += Punched;
+                round.OnWebHit += Webbed;
                 round.OnReleased += Released;
                 round.OnEliminated += Eliminated;
             }
@@ -85,25 +102,27 @@ namespace SnowmanImprection.BeTheMonster
             heartbeat.spatialBlend = 0f;
             heartbeat.clip = GameSounds.Get("Btm_Heartbeat");
             heartbeat.volume = 0f;
+            lastSafe = transform.position; haveSafe = false;
         }
 
         void OnDestroy()
         {
             if (Instance == this) Instance = null;
             LocomotionOverride.DesktopWalkingBlocked = false;
+            BtmAtmosphere.NightVision = false;
+            SetDeadArms(0);
             if (round)
             {
                 round.OnStateChanged -= StateChanged;
                 round.OnPunched -= Punched;
+                round.OnWebHit -= Webbed;
                 round.OnReleased -= Released;
                 round.OnEliminated -= Eliminated;
             }
         }
 
         // ================================================================== choices
-        public void SetReady(bool ready) { Ready = ready; prefsDirty = true; }
-        public void ToggleReady() => SetReady(!Ready);
-        /// Call after changing BtmPrefs (monster or map vote) so the host hears about it now.
+        /// Call after changing BtmPrefs (monster, map or mode vote) so the host hears about it now.
         public void PrefsChanged() => prefsDirty = true;
 
         // ================================================================== round events
@@ -111,16 +130,33 @@ namespace SnowmanImprection.BeTheMonster
         {
             me = s.Find(BtmPlayers.LocalId);
             if (old.Phase != s.Phase && s.Phase == BtmPhase.HeadStart) knockedUntil = 0f;
+            // a new vote: start with no votes
+            bool voting = s.Phase == BtmPhase.VoteMap;
+            if (voting && !wasVoting) { BtmPrefs.MapVote = 255; BtmPrefs.ModeVote = 255; prefsDirty = true; }
+            wasVoting = voting;
+            if (old.RoundId != s.RoundId || (!s.InRound && old.InRound)) { BtmGore.ClearAll(); BtmAbilities.ClearAll(); }
             Place(s);
         }
 
         void Punched(uint victim, Vector3 point, Vector3 push, int hits, bool elim, uint by)
         {
             if (victim != BtmPlayers.LocalId || elim) return;
-            knockedUntil = Time.time + (round ? round.settings.knockdownSeconds : 2.5f);
+            Knock(round ? round.settings.knockdownSeconds : 2.5f, push);
+            BtmUi.Buzz(null, 0.9f, 0.25f);
+        }
+
+        void Webbed(uint victim, Vector3 point, Vector3 push, int hits, bool elim, uint by)
+        {
+            if (victim != BtmPlayers.LocalId || elim) return;
+            Knock(round ? round.settings.webKnockSeconds : 3f, push);
+            BtmUi.Buzz(null, 1f, 0.4f);
+        }
+
+        void Knock(float seconds, Vector3 push)
+        {
+            knockedUntil = Time.time + seconds;
             pendingPush = push;
             SetMode(Control.Knocked, true);
-            BtmUi.Buzz(null, 0.9f, 0.25f);
         }
 
         void Released(uint victim, Vector3 velocity)
@@ -136,9 +172,15 @@ namespace SnowmanImprection.BeTheMonster
         void Eliminated(uint victim, ElimStyle style, Vector3 at, Vector3 dir, uint by)
         {
             if (victim != BtmPlayers.LocalId) return;
-            eliminatedAt = Time.time;
             BtmUi.Buzz(null, 1f, 0.5f);
-            if (hud) hud.Announce("YOU WERE CAUGHT", "Watch the rest of the round from the lobby", new Color(1f, 0.25f, 0.2f), 3.5f);
+            var s = round.State;
+            if (s.Mode == BtmMode.Infection && s.Phase == BtmPhase.Hunt)
+            {   // you get back up as a monster (the state moves you to a monster spawn)
+                if (hud) hud.Announce("YOU'VE BEEN INFECTED", "You're a monster now. Hunt the rest of them.", new Color(1f, 0.25f, 0.2f), 3.5f);
+                return;
+            }
+            eliminatedAt = Time.time;
+            if (hud) hud.Announce("YOU WERE KILLED", "Watch the rest of the round from the lobby", new Color(1f, 0.25f, 0.2f), 3.5f);
             StartCoroutine(GoToLobbyAfter(1.6f));
         }
 
@@ -146,6 +188,7 @@ namespace SnowmanImprection.BeTheMonster
         {
             yield return new WaitForSeconds(seconds);
             if (!InArena) yield break;
+            if (me != null && me.Role == BtmRole.Monster) yield break; // infected after all
             yield return FadeTeleport(round ? round.LobbySpawnFor(BtmPlayers.LocalId) : null);
             InArena = false;
         }
@@ -155,18 +198,23 @@ namespace SnowmanImprection.BeTheMonster
         {
             if (!round) return;
             bool playing = me != null && me.Role != BtmRole.None && !me.Eliminated;
-            if (playing && (s.Phase == BtmPhase.HeadStart || s.Phase == BtmPhase.Hunt) && placedRound != s.RoundId)
+            if (playing && (s.Phase == BtmPhase.HeadStart || s.Phase == BtmPhase.Hunt) && (placedRound != s.RoundId || placedGen != me.SpawnGen))
             {
-                placedRound = s.RoundId;
+                bool respawn = placedRound == s.RoundId; // infected mid-round
+                placedRound = s.RoundId; placedGen = me.SpawnGen;
                 var map = round.RoundMap;
                 if (!map) { Debug.LogWarning("[BeTheMonster] Map " + s.Map + " is missing from the scene. Run Build Game Scene again."); return; }
                 InArena = true;
                 eliminatedAt = -9f;
-                StartCoroutine(FadeTeleport(map.Spawn(me.Role == BtmRole.Monster, me.Spawn)));
+                bool monsterSpawn = me.Role == BtmRole.Monster && (s.Mode != BtmMode.Shapeshifter || respawn);
+                var spot = map.Spawn(monsterSpawn, me.Spawn + (respawn ? me.SpawnGen : 0));
+                haveSafe = false;
+                StartCoroutine(FadeTeleport(spot));
             }
-            else if (InArena && (s.Phase == BtmPhase.Waiting || s.Phase == BtmPhase.Countdown || me == null || me.Role == BtmRole.None))
+            else if (InArena && (!s.InRound || me == null || me.Role == BtmRole.None))
             {
                 InArena = false;
+                haveSafe = false;
                 StartCoroutine(FadeTeleport(round.LobbySpawnFor(BtmPlayers.LocalId)));
             }
         }
@@ -199,40 +247,74 @@ namespace SnowmanImprection.BeTheMonster
             Loco.Teleport(root, rot);
             body.isKinematic = kin;
             if (joy && joy.enabled) joy.ResetMotion();
+            lastSafe = root; haveSafe = true;
         }
 
         // ================================================================== every frame
         void Update()
         {
             if (!round) return;
-            if (round.Epoch != epoch) { epoch = round.Epoch; placedRound = 0; }
+            if (round.Epoch != epoch) { epoch = round.Epoch; placedRound = 0; placedGen = 0; }
             var s = round.State;
             me = s.Find(BtmPlayers.LocalId);
+            if (damage && damage.PlayerId != BtmPlayers.LocalId) damage.Init(BtmPlayers.LocalId);
 
-            // ---- preferences to the host (on change, and every 2 s so a new host knows them)
+            // ---- choices to the host (on change, and every 2 s so a new host knows them)
             if (prefsDirty || Time.unscaledTime > nextPrefs)
             {
                 prefsDirty = false;
                 nextPrefs = Time.unscaledTime + 2f;
-                round.SendPrefs(Ready, BtmPrefs.Monster, BtmPrefs.MapVote);
+                round.SendPrefs(BtmPrefs.Monster, BtmPrefs.MapVote, BtmPrefs.ModeVote);
             }
 
             // ---- which movement
             bool alive = me != null && me.Role != BtmRole.None && !me.Eliminated && s.InRound;
+            bool monster = alive && me.Role == BtmRole.Monster;
+            bool monsterForm = monster && !me.Disguised;
+            var def = monster ? round.MonsterOf(BtmPlayers.LocalId) : null;
             bool held = alive && me.HeldBy != 0 && Time.time - releasedAt > 0.5f;
             Control want;
             if (held) want = Control.Held;
-            else if (Time.time < knockedUntil) want = Control.Knocked;
+            else if (Time.time < knockedUntil || (alive && Time.time < me.KnockedUntil - 0.2f && monster)) want = Control.Knocked;
             else if (Time.time - eliminatedAt < 1.6f) want = Control.Frozen;
-            else if (alive && me.Role == BtmRole.Monster && s.Phase == BtmPhase.HeadStart) want = Control.Frozen;
-            else if (alive && me.Role == BtmRole.Monster && round.RoundMonster != null && round.RoundMonster.movement == MonsterMovement.Joystick) want = Control.Joystick;
+            else if (monster && s.Phase == BtmPhase.HeadStart && s.Mode != BtmMode.Shapeshifter) want = Control.Frozen;
+            else if (alive && me.Role == BtmRole.Survivor && me.Armless) want = Control.Crippled;
+            else if (monsterForm && def != null && def.movement == MonsterMovement.Joystick) want = Control.Joystick;
             else want = Control.Gorilla;
             SetMode(want, false);
 
             if (Mode == Control.Held) FollowMonsterHand(me);
-            UpdateMonsterLook(alive && me.Role == BtmRole.Monster);
+            if (Mode == Control.Crippled) Settle();
+            UpdateMonsterLook(monsterForm ? me.MonsterType : -1, def);
+            UpdateFlashlight(monster);
+            BtmAtmosphere.NightVision = monster;
+            SetDeadArms(alive && me.Role == BtmRole.Survivor ? me.LostArms : (byte)0);
+            ApplyGorillaBoost(monsterForm ? def : null, alive && me.Role == BtmRole.Survivor);
+
+            // ---- buttons
+            if (monsterForm && s.Phase == BtmPhase.Hunt && def != null && def.ability != BtmAbility.None && BtmInput.AbilityPressed) UseAbility(def);
+            if (monster && s.Mode == BtmMode.Shapeshifter && (s.Phase == BtmPhase.Hunt || s.Phase == BtmPhase.HeadStart) && BtmInput.ShiftPressed) round.ClaimShift();
+
             UpdateHeartbeat(s, alive && me.Role == BtmRole.Survivor);
+            FallRescue(s);
             if (s.InRound) Place(s); // catches a missed state change
+        }
+
+        void UseAbility(MonsterDefinition def)
+        {
+            if (round.AbilityCooldownLeft > 0f) { BtmUi.Buzz(false, 0.2f, 0.05f); return; }
+            if (def.ability == BtmAbility.WebShot)
+            {
+                var hand = Loco.rightHandVisual ? Loco.rightHandVisual : Loco.rightController;
+                Vector3 dir = Loco.rightController ? Loco.rightController.forward : Loco.head.forward;
+                round.ClaimAbility(hand.position + dir * 0.15f * PlayerSize.Current, dir);
+                BtmUi.Buzz(false, 0.8f, 0.15f);
+            }
+            else
+            {
+                round.ClaimAbility(Loco.head.position, Vector3.down);
+                BtmUi.Buzz(null, 0.7f, 0.25f);
+            }
         }
 
         void SetMode(Control want, bool force)
@@ -250,14 +332,15 @@ namespace SnowmanImprection.BeTheMonster
                     break;
                 case Control.Joystick:
                     Loco.enabled = false;
-                    joy.Configure(round ? round.RoundMonster : null);
+                    joy.Configure(round ? round.MonsterOf(BtmPlayers.LocalId) : null);
                     joy.enabled = true;
                     break;
                 case Control.Knocked:
+                case Control.Crippled:
                     Loco.enabled = false;
                     joy.enabled = false;
                     body.isKinematic = false;
-                    SetVelocity(pendingPush);
+                    SetVelocity(want == Control.Knocked ? pendingPush : Vector3.zero);
                     pendingPush = Vector3.zero;
                     break;
                 case Control.Held:
@@ -269,17 +352,56 @@ namespace SnowmanImprection.BeTheMonster
                     break;
             }
             LocomotionOverride.DesktopWalkingBlocked = want != Control.Gorilla;
-            ApplyGorillaBoost();
             if (was == Control.Held && want != Control.Held && hud) hud.Flash(new Color(1f, 1f, 1f, 0.25f));
         }
 
-        void ApplyGorillaBoost()
+        /// No arms: you drop to the ground and stay there (gravity only, no sliding off).
+        void Settle()
+        {
+            if (body.isKinematic) return;
+#if UNITY_6000_0_OR_NEWER
+            var v = body.linearVelocity;
+#else
+            var v = body.velocity;
+#endif
+            v.x *= 0.85f; v.z *= 0.85f;
+            SetVelocity(v);
+        }
+
+        float slow = 1f;
+        void ApplyGorillaBoost(MonsterDefinition def, bool survivor)
         {
             if (!gorilla || !gotBase) return;
-            var def = IsMonster ? round.RoundMonster : null;
-            float boost = def != null && def.movement == MonsterMovement.GorillaArms ? Mathf.Max(0.5f, def.jumpBoost) : 1f;
-            gorilla.maxJumpSpeed = baseJump * boost;
-            gorilla.jumpMultiplier = baseJumpMul * Mathf.Sqrt(boost);
+            float jump = 1f, mul = 1f;
+            if (def != null && def.movement == MonsterMovement.GorillaArms)
+            {
+                jump = Mathf.Max(0.5f, def.jumpBoost);
+                mul = Mathf.Sqrt(jump) * Mathf.Max(0.5f, def.speedBoost);
+            }
+            // ice patches slow survivors
+            float want = 1f;
+            if (survivor && Mode == Control.Gorilla) want = BtmAbilities.SlowAt(FeetPosition());
+            slow = Mathf.MoveTowards(slow, want, Time.deltaTime * (want < slow ? 6f : 1.5f));
+            gorilla.maxJumpSpeed = baseJump * jump * slow;
+            gorilla.jumpMultiplier = baseJumpMul * mul * Mathf.Lerp(1f, slow, 0.6f);
+            if (slow < 0.99f && !body.isKinematic)
+            {
+#if UNITY_6000_0_OR_NEWER
+                var v = body.linearVelocity;
+#else
+                var v = body.velocity;
+#endif
+                float k = Mathf.Exp(-(1f - slow) * 3f * Time.deltaTime);
+                v.x *= k; v.z *= k;
+                SetVelocity(v);
+            }
+        }
+
+        Vector3 FeetPosition()
+        {
+            Vector3 h = Loco.head.position;
+            if (Physics.Raycast(h, Vector3.down, out var hit, 3.5f * PlayerSize.Current, Loco.climbableLayers, QueryTriggerInteraction.Ignore)) return hit.point;
+            return h - Vector3.up * 1.6f * PlayerSize.Current;
         }
 
         void SetVelocity(Vector3 v)
@@ -304,38 +426,118 @@ namespace SnowmanImprection.BeTheMonster
             body.position = transform.position;
         }
 
-        // ================================================================== monster look (yours)
-        void UpdateMonsterLook(bool monster)
+        // ================================================================== lost arms
+        /// A torn-off arm stops being a hand for the arm locomotion: its "hand" is pinned inside your
+        /// shoulder, so it can't touch, push or climb anything.
+        void SetDeadArms(byte arms)
         {
-            int type = monster ? round.State.MonsterType : -1;
-            if (monster == monsterLook && type == shownMonster) return;
-            monsterLook = monster; shownMonster = type;
+            if (!gorilla || arms == deadArms) return;
+            deadArms = arms;
+            if (!deadLeft) deadLeft = DeadAnchor("Dead Hand L", -1f);
+            if (!deadRight) deadRight = DeadAnchor("Dead Hand R", 1f);
+            if (liveLeft) gorilla.leftHandTransform = (arms & 1) != 0 ? deadLeft : liveLeft;
+            if (liveRight) gorilla.rightHandTransform = (arms & 2) != 0 ? deadRight : liveRight;
+            if (Loco.enabled) Loco.ResetMomentum();
+            gorilla.InitializeValues();
+        }
+
+        Transform DeadAnchor(string name, float side)
+        {
+            var t = new GameObject(name).transform;
+            t.SetParent(Loco.head, false);
+            float s = 1f / Mathf.Max(1e-4f, Loco.head.lossyScale.x) * PlayerSize.Current;
+            t.localPosition = new Vector3(side * 0.08f, -0.18f, -0.02f) * s; // inside the body: never reaches a surface
+            return t;
+        }
+
+        // ================================================================== falling out of the world
+        void FallRescue(BtmRoundState s)
+        {
+            if (teleporting || Mode == Control.Held) return;
+            float size = PlayerSize.Current;
+            Vector3 head = Loco.head.position;
+            if (Time.time >= nextSafeCheck)
+            {
+                nextSafeCheck = Time.time + 0.25f;
+                // standing (or holding on) somewhere solid: remember it
+                bool touching = Loco.AnyTouching || (joy.enabled && joy.Grounded);
+                if ((touching || Physics.Raycast(head, Vector3.down, 2.4f * size, Loco.climbableLayers, QueryTriggerInteraction.Ignore))
+                    && !Physics.CheckSphere(head, 0.05f * size, Loco.climbableLayers, QueryTriggerInteraction.Ignore))
+                { lastSafe = transform.position; haveSafe = true; }
+            }
+            var map = InArena ? round.RoundMap : null;
+            bool below = map ? head.y < map.bounds.min.y - 4f * size : false;
+            bool fell = haveSafe && head.y < lastSafe.y - fallRescueDepth * size &&
+                        !Physics.Raycast(head, Vector3.down, 200f * size, Loco.climbableLayers, QueryTriggerInteraction.Ignore);
+            if (!below && !fell && head.y > -300f * size) return;
+            Transform to = null;
+            if (haveSafe && !below) { Rescue(lastSafe); return; }
+            if (map && me != null && me.InRound) to = map.Spawn(me.Role == BtmRole.Monster && s.Mode != BtmMode.Shapeshifter, me.Spawn);
+            else to = round.LobbySpawnFor(BtmPlayers.LocalId);
+            if (to) { TeleportHead(to.position, to.eulerAngles.y); SetVelocity(Vector3.zero); }
+        }
+
+        void Rescue(Vector3 root)
+        {
+            Debug.Log("[BeTheMonster] Fell out of the map; putting you back where you last stood.");
+            bool kin = body.isKinematic;
+            Loco.Teleport(root + Vector3.up * 0.3f * PlayerSize.Current, transform.rotation);
+            body.isKinematic = kin;
+            if (joy && joy.enabled) joy.ResetMotion();
+            if (hud) hud.Flash(new Color(0f, 0f, 0f, 0.6f));
+        }
+
+        // ================================================================== monster look (yours)
+        void UpdateMonsterLook(int type, MonsterDefinition def)
+        {
+            if (type == shownMonster) return;
+            shownMonster = type;
+            bool monster = type >= 0 && def != null;
             if (avatar)
             {
                 foreach (var rend in avatar.GetComponentsInChildren<Renderer>(true)) rend.enabled = !monster;
                 if (!monster) avatar.ApplyLocalVisibility();
             }
+            if (myMonster) Destroy(myMonster.gameObject);
             if (leftClaw) Destroy(leftClaw.gameObject);
             if (rightClaw) Destroy(rightClaw.gameObject);
-            leftClaw = rightClaw = null;
+            myMonster = null; leftClaw = rightClaw = null;
             if (!monster) return;
-            var def = round.RoundMonster;
-            if (def == null) return;
-            leftClaw = MonsterClaws.Build(def, Loco.leftHandVisual ? Loco.leftHandVisual : Loco.leftController, true, true);
-            rightClaw = MonsterClaws.Build(def, Loco.rightHandVisual ? Loco.rightHandVisual : Loco.rightController, false, true);
+            var lh = Loco.leftHandVisual ? Loco.leftHandVisual : Loco.leftController;
+            var rh = Loco.rightHandVisual ? Loco.rightHandVisual : Loco.rightController;
+            if (def.model)
+            {
+                myMonster = MonsterAvatarView.Create(def, BtmPlayers.LocalId, true, Loco.head, lh, rh, () => BtmInput.LeftGrip, () => BtmInput.RightGrip);
+                return;
+            }
+            leftClaw = MonsterClaws.Build(def, lh, true, true);
+            rightClaw = MonsterClaws.Build(def, rh, false, true);
+        }
+
+        bool flashlightBlocked;
+        void UpdateFlashlight(bool monster)
+        {
+            if (!flashlight || monster == flashlightBlocked) return;
+            flashlightBlocked = monster;
+            if (monster) { flashlight.On = false; flashlight.enabled = false; } // the button shapeshifts instead
+            else flashlight.enabled = true;
         }
 
         // ================================================================== heartbeat (survivors)
         void UpdateHeartbeat(BtmRoundState s, bool survivor)
         {
             float want = 0f;
-            if (survivor && s.Phase == BtmPhase.Hunt && BtmPlayers.TryGetPose(s.MonsterId, out var mh, out _, out _))
+            if (survivor && s.Phase == BtmPhase.Hunt)
             {
                 float range = 20f * PlayerSize.Current;
-                float d = Vector3.Distance(mh, Loco.head.position);
-                want = Mathf.Clamp01(1f - d / range);
+                foreach (var p in s.Players)
+                {
+                    if (p.Role != BtmRole.Monster || p.Disguised || !BtmPlayers.TryGetPose(p.Id, out var mh, out _, out _)) continue;
+                    float d = Vector3.Distance(mh, Loco.head.position);
+                    want = Mathf.Max(want, Mathf.Clamp01(1f - d / range));
+                }
             }
-            heartbeat.volume = Mathf.MoveTowards(heartbeat.volume, want * 0.8f, Time.deltaTime);
+            heartbeat.volume = Mathf.MoveTowards(heartbeat.volume, want * 0.6f, Time.deltaTime);
             heartbeat.pitch = 0.9f + want * 0.5f;
             if (heartbeat.volume > 0.01f && !heartbeat.isPlaying && heartbeat.clip) heartbeat.Play();
             else if (heartbeat.volume <= 0.01f && heartbeat.isPlaying) heartbeat.Stop();

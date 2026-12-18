@@ -4,6 +4,8 @@
 // the looping ambience (cross-faded) and the random one-shots around you (birds and branches in the forest,
 // drips and falling rocks in the cave, distant clanks in the facility). It also runs the Foundation's red
 // emergency beacons, which spin up with an alarm when the hunt begins and when a blast door is broken.
+// Night vision: while you're the monster (NightVision, set by BtmLocalPlayer) the dark is lifted: brighter,
+// greener ambient light and thinner fog, faded in over a second (BtmHud adds the green tint).
 
 using SnowmanImprection.Audio;
 using SnowmanImprection.Player;
@@ -23,6 +25,14 @@ namespace SnowmanImprection.BeTheMonster
         public Light[] beacons = new Light[0];
         public float beaconIdleSpeed = 40f, beaconAlarmSpeed = 360f;
         public float beaconIdleIntensity = 2f, beaconAlarmIntensity = 9f;
+
+        /// You're the monster: see in the dark.
+        public static bool NightVision;
+        [Header("Night vision (the monster)")]
+        public Color nightVisionAmbient = new Color(0.3f, 0.48f, 0.3f);
+        [Range(0f, 1f)] public float nightVisionFog = 0.3f;
+        float nv;
+        Color baseSky, baseEquator, baseGround, baseFog; float baseDensity; bool baseFogOn;
 
         Transform head;
         Camera cam;
@@ -98,33 +108,52 @@ namespace SnowmanImprection.BeTheMonster
                 l.transform.Rotate(0f, speed * Time.deltaTime, 0f, Space.World);
                 l.intensity = Mathf.MoveTowards(l.intensity, intensity, Time.deltaTime * 10f);
             }
-            alarm.volume = Mathf.MoveTowards(alarm.volume, alarmOn ? 0.35f : 0f, Time.deltaTime * 0.8f);
+            alarm.volume = Mathf.MoveTowards(alarm.volume, alarmOn ? 0.25f : 0f, Time.deltaTime * 0.8f);
+
+            // night vision
+            float want = NightVision ? 1f : 0f;
+            if (!Mathf.Approximately(nv, want) || NightVision)
+            {
+                nv = Mathf.MoveTowards(nv, want, Time.deltaTime);
+                ApplyLight();
+            }
             if (alarm.volume > 0f && !alarm.isPlaying && alarm.clip) alarm.Play();
             else if (alarm.volume <= 0f && alarm.isPlaying) alarm.Stop();
         }
 
         float targetVolume;
 
+        void ApplyLight()
+        {
+            RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Trilight;
+            Color nvc = nightVisionAmbient;
+            RenderSettings.ambientSkyColor = Color.Lerp(baseSky, nvc * 1.2f, nv);
+            RenderSettings.ambientEquatorColor = Color.Lerp(baseEquator, nvc, nv);
+            RenderSettings.ambientGroundColor = Color.Lerp(baseGround, nvc * 0.7f, nv);
+            RenderSettings.ambientLight = RenderSettings.ambientEquatorColor;
+            RenderSettings.fog = baseFogOn;
+            RenderSettings.fogMode = FogMode.ExponentialSquared;
+            RenderSettings.fogColor = Color.Lerp(baseFog, new Color(0.04f, 0.09f, 0.04f), nv);
+            RenderSettings.fogDensity = baseDensity * Mathf.Lerp(1f, nightVisionFog, nv);
+        }
+
         void Apply(BtmMap map, bool instant)
         {
             started = true;
             current = map;
-            RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat;
             if (map)
             {
-                RenderSettings.ambientLight = map.ambientLight;
-                RenderSettings.fog = map.fog;
-                RenderSettings.fogMode = FogMode.ExponentialSquared;
-                RenderSettings.fogColor = map.fogColor;
-                RenderSettings.fogDensity = map.fogDensity;
+                baseSky = map.ambientSky; baseEquator = map.ambientLight; baseGround = map.ambientGround;
+                baseFogOn = map.fog; baseFog = map.fogColor; baseDensity = map.fogDensity;
                 if (cam) { cam.farClipPlane = map.viewDistance; cam.backgroundColor = map.fog ? map.fogColor : Color.black; }
             }
             else
             {
-                RenderSettings.ambientLight = lobbyAmbient;
-                RenderSettings.fog = false;
+                baseSky = lobbyAmbient * 1.3f; baseEquator = lobbyAmbient; baseGround = lobbyAmbient * 0.6f;
+                baseFogOn = false; baseFog = lobbyBackground; baseDensity = 0f;
                 if (cam) { cam.farClipPlane = lobbyViewDistance; cam.backgroundColor = lobbyBackground; }
             }
+            ApplyLight();
             string loop = map ? map.ambienceLoop : lobbyLoop;
             var clip = string.IsNullOrEmpty(loop) ? null : GameSounds.Get(loop);
             if (a.clip != clip)
@@ -141,8 +170,10 @@ namespace SnowmanImprection.BeTheMonster
         /// Applies a map's look right now without changing what's playing (the selector's preview camera).
         public static void ApplyLook(BtmMap map, Camera c)
         {
-            RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat;
-            RenderSettings.ambientLight = map.ambientLight;
+            RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Trilight;
+            RenderSettings.ambientSkyColor = map.ambientSky;
+            RenderSettings.ambientEquatorColor = map.ambientLight;
+            RenderSettings.ambientGroundColor = map.ambientGround;
             RenderSettings.fog = map.fog;
             RenderSettings.fogMode = FogMode.ExponentialSquared;
             RenderSettings.fogColor = map.fogColor;
