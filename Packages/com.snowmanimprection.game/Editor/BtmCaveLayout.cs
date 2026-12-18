@@ -17,41 +17,41 @@ namespace SnowmanImprection.EditorTools
 
         public static readonly Room[] CaveRooms =
         {
-            new() { name = "ENTRY", c = new Vector2(-95, -95), floor = 0, r = 22, tall = 0.8f },
-            new() { name = "CRYSTAL HALL", c = new Vector2(0, -70), floor = -2, r = 30, tall = 0.9f },
-            new() { name = "CHASM", c = new Vector2(0, 10), floor = 0, r = 38, tall = 0.75f },
-            new() { name = "LAKE", c = new Vector2(-80, 42), floor = -6, r = 28, tall = 0.7f },
-            new() { name = "FUNGUS", c = new Vector2(75, -50), floor = 8, r = 20, tall = 0.8f },
-            new() { name = "GALLERY", c = new Vector2(40, 72), floor = 22, r = 20, tall = 0.7f },
-            new() { name = "LAIR", c = new Vector2(95, 95), floor = 0, r = 22, tall = 0.8f },
-            new() { name = "SPIRE", c = new Vector2(-30, 100), floor = 6, r = 18, tall = 1.3f },
-            new() { name = "DEAD END", c = new Vector2(-12, 66), floor = 4, r = 7, tall = 0.8f },
-            new() { name = "DEAD END 2", c = new Vector2(62, -112), floor = 0, r = 7, tall = 0.8f },
+            new() { name = "ENTRY", c = new Vector2(-66.5f, -66.5f), floor = 0, r = 17.6f, tall = 0.8f },
+            new() { name = "CRYSTAL HALL", c = new Vector2(0, -49), floor = -2, r = 24, tall = 0.9f },
+            new() { name = "CHASM", c = new Vector2(0, 7), floor = 0, r = 30.4f, tall = 0.75f },
+            new() { name = "LAKE", c = new Vector2(-56, 29.4f), floor = -6, r = 22.4f, tall = 0.7f },
+            new() { name = "FUNGUS", c = new Vector2(52.5f, -35), floor = 8, r = 16, tall = 0.8f },
+            new() { name = "GALLERY", c = new Vector2(28, 50.4f), floor = 22, r = 16, tall = 0.7f },
+            new() { name = "LAIR", c = new Vector2(66.5f, 66.5f), floor = 0, r = 17.6f, tall = 0.8f },
+            new() { name = "SPIRE", c = new Vector2(-21, 70), floor = 6, r = 14.4f, tall = 1.3f },
+            new() { name = "DEAD END", c = new Vector2(-8.4f, 46.2f), floor = 4, r = 5.6f, tall = 0.8f },
+            new() { name = "DEAD END 2", c = new Vector2(43.4f, -78.4f), floor = 0, r = 5.6f, tall = 0.8f },
         };
 
         public static readonly Tunnel[] CaveTunnels =
         {
-            new() { r = 7, pts = new[] { new Vector3(-95, 4, -95), new Vector3(-50, 4, -82), new Vector3(0, 2, -70) } },           // entry - crystal
-            new() { r = 6, pts = new[] { new Vector3(-95, 4, -95), new Vector3(-102, 2, -30), new Vector3(-80, -3, 42) } },       // entry - lake
-            new() { r = 3.6f, pts = new[] { new Vector3(-82, 2, -80), new Vector3(-50, 2, -45), new Vector3(-22, 2, -8) } },     // narrow shortcut
-            new() { r = 8, pts = new[] { new Vector3(0, 2, -70), new Vector3(0, 4, 10) } },                                       // crystal - chasm
-            new() { r = 6, pts = new[] { new Vector3(0, 2, -70), new Vector3(40, 6, -66), new Vector3(75, 11, -50) } },          // crystal - fungus ramp
-            new() { r = 6, pts = new[] { new Vector3(75, 11, -50), new Vector3(112, 7, 10), new Vector3(95, 4, 95) } },          // fungus - lair
-            new() { r = 7, pts = new[] { new Vector3(0, 4, 10), new Vector3(50, 4, 52), new Vector3(95, 4, 95) } },              // chasm - lair
-            new() { r = 6, pts = new[] { new Vector3(0, 4, 10), new Vector3(-40, 1, 26), new Vector3(-80, -3, 42) } },           // chasm - lake (stream)
-            new() { r = 5, pts = new[] { new Vector3(-80, -3, 42), new Vector3(-62, 4, 80), new Vector3(-30, 9, 100) } },        // lake - spire
-            new() { r = 5, pts = new[] { new Vector3(-30, 9, 100), new Vector3(5, 16, 92), new Vector3(40, 25, 72) } },          // spire - gallery ramp
-            new() { r = 5, pts = new[] { new Vector3(40, 25, 72), new Vector3(75, 14, 86), new Vector3(95, 4, 95) } },           // gallery - lair
-            new() { r = 6, pts = new[] { new Vector3(28, 4, 50), new Vector3(36, 26, 66) } },                                    // the shaft (climb)
-            new() { r = 3.3f, pts = new[] { new Vector3(82, 11, -36), new Vector3(62, 18, 25), new Vector3(46, 24, 60) } },      // hidden crawlway
-            new() { r = 4, pts = new[] { new Vector3(-14, 4, 34), new Vector3(-12, 6, 66) } },                                   // dead end
-            new() { r = 4, pts = new[] { new Vector3(16, 0, -84), new Vector3(62, 1, -112) } },                                  // dead end 2
-            new() { r = 4.5f, pts = new[] { new Vector3(10, -14, 20), new Vector3(30, 2, 38) } },                                // ramp out of the pit
+            new() { r = 7, pts = new[] { new Vector3(-66.5f, 4, -66.5f), new Vector3(-35, 4, -57.4f), new Vector3(0, 2, -49) } },           // entry - crystal
+            new() { r = 6, pts = new[] { new Vector3(-66.5f, 4, -66.5f), new Vector3(-71.4f, 2, -21), new Vector3(-56, -3, 29.4f) } },       // entry - lake
+            new() { r = 3.6f, pts = new[] { new Vector3(-57.4f, 2, -56), new Vector3(-35, 2, -31.5f), new Vector3(-15.4f, 2, -5.6f) } },     // narrow shortcut
+            new() { r = 8, pts = new[] { new Vector3(0, 2, -49), new Vector3(0, 4, 7) } },                                       // crystal - chasm
+            new() { r = 6, pts = new[] { new Vector3(0, 2, -49), new Vector3(28, 6, -46.2f), new Vector3(52.5f, 11, -35) } },          // crystal - fungus ramp
+            new() { r = 6, pts = new[] { new Vector3(52.5f, 11, -35), new Vector3(78.4f, 7, 7), new Vector3(66.5f, 4, 66.5f) } },          // fungus - lair
+            new() { r = 7, pts = new[] { new Vector3(0, 4, 7), new Vector3(35, 4, 36.4f), new Vector3(66.5f, 4, 66.5f) } },              // chasm - lair
+            new() { r = 6, pts = new[] { new Vector3(0, 4, 7), new Vector3(-28, 1, 18.2f), new Vector3(-56, -3, 29.4f) } },           // chasm - lake (stream)
+            new() { r = 5, pts = new[] { new Vector3(-56, -3, 29.4f), new Vector3(-43.4f, 4, 56), new Vector3(-21, 9, 70) } },        // lake - spire
+            new() { r = 5, pts = new[] { new Vector3(-21, 9, 70), new Vector3(3.5f, 16, 64.4f), new Vector3(28, 25, 50.4f) } },          // spire - gallery ramp
+            new() { r = 5, pts = new[] { new Vector3(28, 25, 50.4f), new Vector3(52.5f, 14, 60.2f), new Vector3(66.5f, 4, 66.5f) } },           // gallery - lair
+            new() { r = 6, pts = new[] { new Vector3(19.6f, 4, 35), new Vector3(25.2f, 26, 46.2f) } },                                    // the shaft (climb)
+            new() { r = 3.3f, pts = new[] { new Vector3(57.4f, 11, -25.2f), new Vector3(43.4f, 18, 17.5f), new Vector3(32.2f, 24, 42) } },      // hidden crawlway
+            new() { r = 4, pts = new[] { new Vector3(-9.8f, 4, 23.8f), new Vector3(-8.4f, 6, 46.2f) } },                                   // dead end
+            new() { r = 4, pts = new[] { new Vector3(11.2f, 0, -58.8f), new Vector3(43.4f, 1, -78.4f) } },                                  // dead end 2
+            new() { r = 4.5f, pts = new[] { new Vector3(2, -14, 2), new Vector3(21, 2, 26.6f) } },                                // ramp out of the pit
         };
 
-        public static readonly Vector3 CavePit = new Vector3(0, -18, 10);
-        public const float CavePitR = 14f, CaveWaterY = -13f;
-        public static readonly Vector3 CaveLake = new Vector3(-80, -6, 45);
+        public static readonly Vector3 CavePit = new Vector3(0, -18, 7);
+        public const float CavePitR = 11.5f, CaveWaterY = -13f;
+        public static readonly Vector3 CaveLake = new Vector3(-56f, -6f, 31.5f);
 
         public static float CaveSdf(Vector3 p)
         {
@@ -80,7 +80,7 @@ namespace SnowmanImprection.EditorTools
             // the pit in the Chasm and the lake basin
             var pq = new Vector3((p.x - CavePit.x) / CavePitR, (p.y - 0f) / 18f, (p.z - CavePit.z) / CavePitR);
             d = BtmMeshGen.SmoothMin(d, (pq.magnitude - 1f) * CavePitR, 3f);
-            var lq = new Vector3((p.x - CaveLake.x) / 18f, (p.y - CaveLake.y) / 6f, (p.z - CaveLake.z) / 18f);
+            var lq = new Vector3((p.x - CaveLake.x) / 15f, (p.y - CaveLake.y) / 6f, (p.z - CaveLake.z) / 15f);
             d = BtmMeshGen.SmoothMin(d, (lq.magnitude - 1f) * 6f, 3f);
             // rough rock: big lumps and small bumps (less on floors so they stay walkable)
             float n = BtmMeshGen.Fbm(p.x / 14f, p.y / 9f, p.z / 14f, 3, 77) * 1.5f + BtmMeshGen.Fbm(p.x / 4f, p.y / 4f, p.z / 4f, 2, 78) * 0.4f;

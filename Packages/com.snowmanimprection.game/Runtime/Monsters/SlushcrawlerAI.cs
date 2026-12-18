@@ -43,7 +43,7 @@ namespace SnowmanImprection.Monsters
 
         [Header("Chasing")]
         [Tooltip("Crawl speed while chasing (m/s). The Crawl clip looks right at 0.83; faster plays it faster.")]
-        [Min(0.1f)] public float chaseSpeed = 1.8f;
+        [Min(0.1f)] public float chaseSpeed = 2.5f;
         [Tooltip("Stops chasing after this long without seeing its target, and goes to search where it last saw them.")]
         [Min(0f)] public float giveUpAfter = 6f;
         [Tooltip("Stops chasing anyone further than this.")]
@@ -63,7 +63,7 @@ namespace SnowmanImprection.Monsters
         [Min(0f)] public float safeZoneRadius = 8f;
 
         [Header("Wandering")]
-        [Min(0.05f)] public float wanderSpeed = 0.6f;
+        [Min(0.05f)] public float wanderSpeed = 0.8f;
         [Tooltip("Wanders within this distance of where it spawned.")]
         [Min(1f)] public float wanderRadius = 14f;
         [Min(0f)] public float pauseMin = 2f;

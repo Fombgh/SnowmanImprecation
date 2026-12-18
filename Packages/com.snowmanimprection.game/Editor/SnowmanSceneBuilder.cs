@@ -188,6 +188,10 @@ namespace SnowmanImprection.EditorTools
             var (player, respawn, settings) = BuildPlayerAndNetwork(spawnPos, spawnYaw, playerLayer);
             new GameObject("Game Mode").AddComponent<GameModeScene>().mode = GameMode.Survival;
 
+            // ---- Survival look: new textures, light + fog per area, the pine forest, webs in the mines,
+            //      and FloorRescue on the player (SnowmanSceneBuilder.Survival.cs)
+            BuildSurvivalExtras(map, moon, player);
+
             // ---- lobby computer
             BuildComputer(compMarker, spawnPos);
 
@@ -246,6 +250,24 @@ namespace SnowmanImprection.EditorTools
                 if (!z) continue;
                 AddSlushcrawler(z, respawn);
                 z.name = "Slushcrawler (Deep 3) " + (++deep3Zombie);
+                var zs = z.GetComponent<SnowmanImprection.Monsters.SlushcrawlerSpread>();
+                if (zs) zs.zombieTemplate = slushTemplate;
+            }
+            // More zombies in the snowy forest: at the other two forest monster spawns and on open snow far from the tower
+            var forestSpots = new List<Transform>();
+            foreach (var n in new[] { "MonsterSpawn_Forest_0", "MonsterSpawn_Forest_2" })
+            {
+                var t = map ? FindDeep(map, n) : null;
+                if (t && t != slushSpawn) forestSpots.Add(t);
+            }
+            forestSpots.AddRange(ForestZombieSpots(map, 3));
+            int forestZombie = 0;
+            foreach (var spot in forestSpots)
+            {
+                var z = PlaceMonster(monsters, Find("Slushcrawler_Quest", null), spot);
+                if (!z) continue;
+                AddSlushcrawler(z, respawn);
+                z.name = "Slushcrawler (Forest) " + (++forestZombie);
                 var zs = z.GetComponent<SnowmanImprection.Monsters.SlushcrawlerSpread>();
                 if (zs) zs.zombieTemplate = slushTemplate;
             }
@@ -446,7 +468,7 @@ namespace SnowmanImprection.EditorTools
 
         /// The lobby computer model (Lobby Computer sample) on the map's computer desk, running Snowman OS.
         /// Falls back to the old primitive keyboard if the sample isn't there.
-        static void BuildComputer(Transform marker, Vector3 spawnPos)
+        static void BuildComputer(Transform marker, Vector3 spawnPos, bool withShop = true)
         {
             var path = Find("LobbyComputer", "Model");
             var asset = path != null ? AssetDatabase.LoadAssetAtPath<GameObject>(path) : null;
@@ -497,7 +519,21 @@ namespace SnowmanImprection.EditorTools
             if (!mat) { Directory.CreateDirectory(OutDir + "/Materials"); mat = SnowmanOS.UnlitMaterial(); AssetDatabase.CreateAsset(mat, matPath); }
             os.uiMaterial = mat; // keeps the unlit shader in builds
 
-            BuildShopBox(facing, screenTarget, deskTop, os);
+            MakeComputerSolid(root);
+            if (withShop) BuildShopBox(facing, screenTarget, deskTop, os);
+        }
+
+        /// Box colliders on the computer's big parts (monitor, speakers, tower...), so it's a solid object you
+        /// can lean on and that blocks hands. The keyboard stays as it is: its keys are pressed by touch.
+        static void MakeComputerSolid(Transform root)
+        {
+            foreach (var r in root.GetComponentsInChildren<MeshRenderer>(true))
+            {
+                var n = r.name;
+                if (n.Contains("Key") || n.Contains("key") || n == "Screen" || r.GetComponent<Collider>()) continue;
+                var box = r.gameObject.AddComponent<BoxCollider>(); // fits the mesh bounds
+                if (box.size.x * box.size.y * box.size.z < 1e-6f) Object.DestroyImmediate(box);
+            }
         }
 
         /// The shop box (Lobby Computer sample), standing on the floor to the LEFT of the computer desk
@@ -531,8 +567,14 @@ namespace SnowmanImprection.EditorTools
             foreach (var t in go.GetComponentsInChildren<Transform>(true)) GameObjectUtility.SetStaticEditorFlags(t.gameObject, (StaticEditorFlags)0);
 
             var shop = go.AddComponent<ShopBox>();
-            shop.items = new[] { new ShopBox.Item { name = "PICKAXE", price = 0, description = "BREAKS ICE AND ROCK", prefab = PickaxePrefab() } };
+            shop.items = new[]
+            {
+                new ShopBox.Item { name = "PICKAXE", price = 0, description = "BREAKS ICE AND ROCK", prefab = PickaxePrefab() },
+                new ShopBox.Item { name = "TORCH", price = 0, description = "LIGHTS UP THE DARK CAVES", prefab = TorchPrefab() },
+            };
             os.shopBox = shop;
+            // its own screen with item buttons, so you don't need the computer's SHOP tab
+            BuildDispenserScreen(go, facing, os);
         }
 
         /// Assets/SnowmanImprection/Pickaxe.prefab: the pickaxe model with a Rigidbody and Grabbable.
@@ -733,9 +775,11 @@ namespace SnowmanImprection.EditorTools
             if (!monster) return;
             var dd = monster.AddComponent<DamageDealer>();
             dd.damagePerHit = 50f;
+            dd.instantKill = true; // one slam kills
             dd.sourceName = "Slushcrawler";
             var atk = monster.AddComponent<SnowmanImprection.Monsters.SlushcrawlerAttack>();
             atk.damage = 50f;
+            atk.oneShot = true;
             atk.dealer = dd;
             var js = monster.AddComponent<SnowmanImprection.Monsters.SlushcrawlerJumpscare>();
             js.scareModel = AssetDatabase.LoadAssetAtPath<GameObject>(AssetDatabase.GetAssetPath(PrefabUtility.GetCorrespondingObjectFromSource(monster)));
@@ -819,6 +863,8 @@ namespace SnowmanImprection.EditorTools
             monster.AddComponent<NetEntity>();
             var ai = monster.AddComponent<SnowmanImprection.Monsters.BroodpincerAI>();
             ai.level = SpiderLevel(spawn);
+            // every now and then it spins a sticky web that slows whoever touches it (and spits them at you in a chase)
+            monster.AddComponent<SnowmanImprection.Monsters.BroodpincerWebSpinner>().webMaterial = WebMaterial();
 
             // 150 health (the pickaxe does 10). No Death clip in the model, so BroodpincerDeath drops it onto its
             // back and curls its legs in. Pickaxe hits make it flinch and leave small bloody holes.

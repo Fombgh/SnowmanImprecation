@@ -1,12 +1,12 @@
 // Snowman Imprection - Be the Monster: effects
-// Everything here is pooled: a handful of particle systems and silhouette pieces are made once and reused,
+// Everything here is pooled: a handful of particle systems are made once and reused,
 // so a busy round creates nothing while playing.
 //   Punch     a burst of snow (and ice for Hoarclaw) where the punch landed, plus the hit sound
-//   Finishers stylised, not gory: the survivor turns into a dark snowman silhouette that comes apart
-//             LIMB  one stick arm is torn away and the rest slumps into the snow
-//             HEAD  the head snowball pops off spinning and the body sinks
-//             BODY  the snowman splits in two and both halves are flung apart
-//             with dark mist, a frost burst and the matching sound. The pieces shrink away after a while.
+//   Finishers the survivor is torn apart (BtmGore: gibs, blood sprays, fountains, pools, splashes and
+//             stains on everyone close by)
+//             LIMB  an arm is torn off (they live on without it; with no arms left they're torn in two)
+//             HEAD  the head is ripped off and flies, the neck pumps blood
+//             BODY  slammed into the ground: the snowman splits in half and bursts
 //   Doors     sparks on each hit, a dust cloud when one falls
 
 using SnowmanImprection.Audio;
@@ -18,15 +18,8 @@ namespace SnowmanImprection.BeTheMonster
     {
         static Transform root;
         static ParticleSystem[] snow, mist, sparks, dust;
-        static Piece[] pieces;
-        static int nSnow, nMist, nSparks, nDust, nPiece;
-        static Material particleMat, silhouette;
-
-        class Piece
-        {
-            public GameObject go; public Rigidbody rb; public float until, life;
-            public Vector3 baseScale;
-        }
+        static int nSnow, nMist, nSparks, nDust;
+        static Material particleMat;
 
         static void Ensure()
         {
@@ -36,29 +29,12 @@ namespace SnowmanImprection.BeTheMonster
             if (!sh) sh = Shader.Find("Universal Render Pipeline/Particles/Unlit");
             if (!sh) sh = Shader.Find("Sprites/Default");
             particleMat = new Material(sh) { name = "Btm_Particles" };
-            silhouette = BtmUi.Flat(new Color(0.05f, 0.045f, 0.06f));
             snow = Pool(6, "Snow Burst", new Color(0.95f, 0.97f, 1f), 0.5f, 5f, 0.12f, 30, 0.6f);
             mist = Pool(4, "Dark Mist", new Color(0.08f, 0.06f, 0.1f, 0.85f), 1.6f, 1.2f, 0.6f, 40, -0.05f);
             sparks = Pool(5, "Sparks", new Color(1f, 0.7f, 0.25f), 0.35f, 9f, 0.04f, 25, 1.5f);
             dust = Pool(2, "Dust", new Color(0.45f, 0.43f, 0.4f, 0.8f), 2.2f, 2f, 0.9f, 50, -0.02f);
-            pieces = new Piece[10];
-            for (int i = 0; i < pieces.Length; i++)
-            {
-                var go = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-                go.name = "Silhouette Piece";
-                go.layer = 2; // can't be climbed
-                go.transform.SetParent(root, false);
-                go.GetComponent<Renderer>().sharedMaterial = silhouette;
-                go.AddComponent<CapsuleCollider>().enabled = false;
-                var rb = go.AddComponent<Rigidbody>();
-                rb.interpolation = RigidbodyInterpolation.Interpolate;
-                rb.collisionDetectionMode = CollisionDetectionMode.Continuous;
-                rb.mass = 0.5f; rb.drag = 0.4f; rb.angularDrag = 0.6f;
-                go.SetActive(false);
-                pieces[i] = new Piece { go = go, rb = rb };
-            }
             var keeper = root.gameObject.AddComponent<FxKeeper>();
-            keeper.tick = Tick;
+            keeper.tick = null;
         }
 
         static ParticleSystem[] Pool(int n, string name, Color c, float life, float speed, float size, int count, float gravity)
@@ -113,7 +89,8 @@ namespace SnowmanImprection.BeTheMonster
         {
             Ensure();
             Emit(snow, ref nSnow, at, dir, size);
-            GameSounds.PlayAt(GameSounds.Pick("Btm_Punch"), at, 1f, 3f * size, 40f * size, Random.Range(0.92f, 1.08f));
+            BtmGore.Spray(at, dir.sqrMagnitude > 1e-4f ? dir : Vector3.up, size * 0.6f, 0.3f);
+            GameSounds.PlayAt(GameSounds.Pick("Btm_Punch"), at, 0.8f, 3f * size, 35f * size, Random.Range(0.92f, 1.08f));
         }
 
         public static void Sparks(Vector3 at, Vector3 dir, float size) { Ensure(); Emit(sparks, ref nSparks, at, dir, size); }
@@ -133,85 +110,66 @@ namespace SnowmanImprection.BeTheMonster
             if (dir.sqrMagnitude < 0.01f) dir = Vector3.up;
             dir.Normalize();
             Vector3 down = Vector3.down * size;
-            Vector3 headC = head, midC = head + down * 0.45f, baseC = head + down * 0.95f;
-            Emit(mist, ref nMist, midC, Vector3.up, size);
-            Emit(snow, ref nSnow, midC, dir, size * 1.4f);
+            Vector3 headC = head, neck = head + down * 0.2f, midC = head + down * 0.45f, baseC = head + down * 0.95f;
+            Vector3 side = Vector3.Cross(Vector3.up, dir); if (side.sqrMagnitude < 0.01f) side = Vector3.right; side.Normalize();
             string sound = style == ElimStyle.Head ? "Btm_ElimHead" : style == ElimStyle.Limb ? "Btm_ElimLimb" : style == ElimStyle.Body ? "Btm_ElimBody" : "Btm_ElimHead";
-            GameSounds.PlayAt(GameSounds.Get(sound), midC, 1f, 4f * size, 50f * size);
+            GameSounds.PlayAt(GameSounds.Get(sound), midC, 0.9f, 4f * size, 45f * size);
+            GameSounds.PlayAt(GameSounds.Pick("Btm_Splat"), midC, 0.7f, 3f * size, 30f * size, Random.Range(0.85f, 1.05f));
+            Emit(snow, ref nSnow, midC, dir, size * 1.2f);
+            BtmGore.Spray(midC, dir + Vector3.up * 0.5f, size, 1f);
+            BtmGore.Pool(baseC, size, style == ElimStyle.Body ? 1.1f : 0.8f);
+            BtmGore.Splash(midC, dir, size, style == ElimStyle.Body ? 10 : 6);
+            BtmSnowmanDamage.StainNearby(midC, 2.6f * size, size);
             if (isLocalVictim) return; // no pieces in your own face
 
-            Vector3 side = Vector3.Cross(Vector3.up, dir); if (side.sqrMagnitude < 0.01f) side = Vector3.right; side.Normalize();
+            var yaw = Quaternion.LookRotation(Vector3.ProjectOnPlane(dir, Vector3.up).sqrMagnitude > 0.01f ? Vector3.ProjectOnPlane(dir, Vector3.up) : Vector3.forward);
             switch (style)
             {
-                case ElimStyle.Limb:
-                    Throw(PrimitiveType.Capsule, midC + side * 0.35f * size, new Vector3(0.06f, 0.32f, 0.06f) * size, (dir + side + Vector3.up * 0.6f) * 6f * size, 3.5f);
-                    Slump(headC, midC, baseC, size, true);
+                case ElimStyle.Head: // the head is torn off and flies, the neck pumps blood, the body slumps
+                    BtmGore.Throw(BtmGore.GibKind.Head, headC, yaw, (Vector3.up * 1.3f + dir * 0.8f) * 5.5f * size, size);
+                    BtmGore.Fountain(neck, Vector3.up, size, 2.6f);
+                    BtmGore.Throw(BtmGore.GibKind.TorsoTop, midC, Quaternion.identity, Random.insideUnitSphere * 0.6f * size, size);
+                    BtmGore.Throw(BtmGore.GibKind.TorsoBottom, baseC, Quaternion.Euler(180, 0, 0), Vector3.zero, size);
                     break;
-                case ElimStyle.Head:
-                    Throw(PrimitiveType.Sphere, headC, Vector3.one * 0.4f * size, (Vector3.up * 1.4f + dir * 0.6f) * 6f * size, 3.5f, spin: 18f);
-                    Slump(headC, midC, baseC, size, false, withHead: false);
+                case ElimStyle.Body: // slammed: split in half, chunks everywhere
+                case ElimStyle.Limb: // (no arms left: torn in two)
+                    BtmGore.Throw(BtmGore.GibKind.TorsoTop, midC + Vector3.up * 0.15f * size, Quaternion.identity, (Vector3.up + dir + side * 0.3f) * 4.5f * size, size);
+                    BtmGore.Throw(BtmGore.GibKind.TorsoBottom, baseC, Quaternion.Euler(180, 0, 0), (Vector3.up * 0.3f - dir) * 3f * size, size);
+                    BtmGore.Throw(BtmGore.GibKind.Head, headC, yaw, (Vector3.up * 1.2f + dir * 0.4f + side) * 5f * size, size);
+                    for (int i = 0; i < 4; i++)
+                        BtmGore.Throw(BtmGore.GibKind.Chunk, midC + Random.insideUnitSphere * 0.2f * size, Random.rotation, (Random.onUnitSphere + Vector3.up) * 5f * size, size, 4f);
+                    BtmGore.Fountain(midC, Vector3.up + dir * 0.3f, size, 1.6f);
                     break;
-                case ElimStyle.Body:
-                    Throw(PrimitiveType.Sphere, midC + Vector3.up * 0.15f * size, Vector3.one * 0.6f * size, (Vector3.up + dir) * 5f * size, 3.5f, spin: 8f);
-                    Throw(PrimitiveType.Sphere, headC, Vector3.one * 0.4f * size, (Vector3.up * 1.2f + dir * 0.4f + side) * 6f * size, 3.5f, spin: 12f);
-                    Throw(PrimitiveType.Sphere, baseC, Vector3.one * 0.78f * size, (Vector3.up * 0.4f - dir) * 4f * size, 3.5f, spin: 5f);
-                    break;
-                default: // the last punch: knocked apart in the punch's direction
-                    Throw(PrimitiveType.Sphere, headC, Vector3.one * 0.4f * size, (dir + Vector3.up * 0.8f) * 5f * size, 3f, spin: 10f);
-                    Slump(headC, midC, baseC, size, false, withHead: false);
+                default: // the last punch: the head is knocked off, the body bursts
+                    BtmGore.Throw(BtmGore.GibKind.Head, headC, yaw, (dir + Vector3.up * 0.8f) * 5f * size, size);
+                    BtmGore.Throw(BtmGore.GibKind.TorsoTop, midC, Quaternion.identity, dir * 2f * size, size);
+                    BtmGore.Throw(BtmGore.GibKind.TorsoBottom, baseC, Quaternion.Euler(180, 0, 0), Vector3.zero, size);
+                    for (int i = 0; i < 2; i++)
+                        BtmGore.Throw(BtmGore.GibKind.Chunk, midC, Random.rotation, (dir + Random.onUnitSphere * 0.6f) * 4f * size, size, 4f);
+                    BtmGore.Fountain(neck, Vector3.up, size, 1.8f);
                     break;
             }
         }
 
-        static void Slump(Vector3 head, Vector3 mid, Vector3 bas, float size, bool oneArm, bool withHead = true)
+        /// An arm torn off a survivor who lives on: the arm flies off, the shoulder pumps blood.
+        public static void LoseArm(Vector3 shoulder, Vector3 dir, float size, Transform wound, bool isLocalVictim)
         {
-            Throw(PrimitiveType.Sphere, bas, Vector3.one * 0.78f * size, Vector3.zero, 3f);
-            Throw(PrimitiveType.Sphere, mid, Vector3.one * 0.6f * size, Random.insideUnitSphere * size, 3f);
-            if (withHead) Throw(PrimitiveType.Sphere, head, Vector3.one * 0.4f * size, Random.insideUnitSphere * 1.5f * size, 3f);
-            if (oneArm) Throw(PrimitiveType.Capsule, mid - Vector3.Cross(Vector3.up, Vector3.forward) * 0.3f * size, new Vector3(0.06f, 0.3f, 0.06f) * size, Random.insideUnitSphere * size, 3f);
-        }
-
-        static void Throw(PrimitiveType shape, Vector3 at, Vector3 scale, Vector3 velocity, float life, float spin = 4f)
-        {
-            var p = pieces[nPiece]; nPiece = (nPiece + 1) % pieces.Length;
-            var mf = p.go.GetComponent<MeshFilter>();
-            mf.sharedMesh = PrimitiveMesh(shape);
-            p.go.GetComponent<SphereCollider>().enabled = shape != PrimitiveType.Capsule;
-            p.go.GetComponent<CapsuleCollider>().enabled = shape == PrimitiveType.Capsule;
-            p.go.SetActive(true);
-            p.go.transform.SetPositionAndRotation(at, Random.rotation);
-            p.go.transform.localScale = p.baseScale = scale;
-            p.rb.position = at;
-            p.rb.velocity = velocity;
-            p.rb.angularVelocity = Random.onUnitSphere * spin;
-            p.life = life; p.until = Time.time + life;
-        }
-
-        static readonly System.Collections.Generic.Dictionary<PrimitiveType, Mesh> meshes = new();
-        static Mesh PrimitiveMesh(PrimitiveType t)
-        {
-            if (meshes.TryGetValue(t, out var m) && m) return m;
-            var go = GameObject.CreatePrimitive(t);
-            m = go.GetComponent<MeshFilter>().sharedMesh;
-            Object.Destroy(go);
-            meshes[t] = m;
-            return m;
-        }
-
-        static void Tick()
-        {
-            if (pieces == null) return;
-            foreach (var p in pieces)
-            {
-                if (!p.go.activeSelf) continue;
-                float left = p.until - Time.time;
-                if (left <= 0f) { p.go.SetActive(false); continue; }
-                if (left < 0.8f) p.go.transform.localScale = p.baseScale * (left / 0.8f); // shrink away
-            }
+            Ensure();
+            if (dir.sqrMagnitude < 0.01f) dir = Vector3.up;
+            dir.Normalize();
+            GameSounds.PlayAt(GameSounds.Get("Btm_ElimLimb"), shoulder, 0.9f, 4f * size, 45f * size);
+            GameSounds.PlayAt(GameSounds.Pick("Btm_Splat"), shoulder, 0.6f, 3f * size, 30f * size);
+            BtmGore.Spray(shoulder, dir + Vector3.up * 0.3f, size, 0.8f);
+            BtmGore.Fountain(shoulder, dir, size, 2.4f, wound);
+            BtmGore.Splash(shoulder, dir, size, 4);
+            BtmGore.Pool(shoulder, size, 0.4f);
+            BtmSnowmanDamage.StainNearby(shoulder, 2f * size, size);
+            if (!isLocalVictim)
+                BtmGore.Throw(BtmGore.GibKind.Arm, shoulder + dir * 0.3f * size, Quaternion.LookRotation(dir), (dir * 1.2f + Vector3.up * 0.5f) * 5f * size, size, 8f);
         }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        static void ResetStatics() { root = null; meshes.Clear(); }
+        static void ResetStatics() { root = null; }
 
         [AddComponentMenu("")]
         class FxKeeper : MonoBehaviour

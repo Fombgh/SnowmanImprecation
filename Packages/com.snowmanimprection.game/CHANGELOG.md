@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.26.4 - 2026-12-18
+## 0.28.1 - 2026-12-18
 - **Your snowman's body turns with your head.** The body used to lag behind and only turn once your head was 60°
   off; now it always faces where you look (SnowmanAvatar: Max Neck Twist 0, Body Turn Speed 1440).
 - **Other players are solid.** Every other player's snowman has a solid head and body (two spheres on a new
@@ -14,6 +14,77 @@
   at 35% of its old loudness (GameSounds.MasterVolume, applied to the AudioListener). Voice chat is boosted back
   by the same amount, so other players sound as loud as before.
 - **Run Build Game Scene again** (it rebuilds the remote player prefab and player settings).
+
+## 0.28.0 - 2026-12-18
+Be the Monster, round 2. **Run Build Game Scene again after updating** (it rebuilds the lobby, the three maps, the
+new textures and the monsters). Details in Docs/BeTheMonster.md.
+- **No ready button, no monster reveal.** As soon as 2 or more players are in, a **voting tower** in the middle of the
+  lobby runs a 10 s **map vote**, then a 10 s **mode vote**, then a 10 s countdown: the round starts 30 s after the
+  second player arrives. Nobody is told who the monster is. (BtmVoteHub replaces the old main menu and map boards.)
+- **Three modes:** Regular; **Shapeshifter** (the monster spawns with the survivors disguised as a snowman and swaps
+  form with the flashlight button); **Infection** (whoever a monster kills gets up as a monster).
+- **Monster bodies driven by you, no canned animations** (MonsterRig): arms are two-bone IK to your hands, fingers and
+  pincers close with your grip, the body leans to keep its head at yours, Broodpincer's eight legs step by
+  themselves on the ground. You look out of its eyes.
+- **Faster monsters:** Hoarclaw launches 60% harder with 40% more top speed than a survivor; Broodpincer walks
+  4.6 m/s (was 3.1) and jumps 5.6 m/s (was 3.4), jump is now X.
+- **Abilities on A (the button below the flashlight):** Hoarclaw's **frost patch** freezes the ground around it and
+  slows survivors on the ice; Broodpincer's **web shot** fires from its right pincer, takes one heart and ragdolls the
+  survivor. Host-checked cooldowns and hits.
+- **Night vision for monsters**, and monsters have no flashlight.
+- **Pinger:** every 20 s everyone sees where people are through walls for 4 s: survivors blue for everyone, the
+  monster red for survivors.
+- **Gore:** wet sprays, mist, fountains from wounds, torn arms / heads / halves of the body with blood trails, chunks,
+  pools and splats, blood stains on everyone nearby, new wet sounds. A torn-off **arm is useless**; with **both arms
+  gone you can't move**. Punched snowmen show **visible wounds**. Other players' hearts are hidden.
+- **Fixed:** the red screen stayed after you died.
+- **Lobby:** the monster selector is now a big **glass tube** with your monster turning inside it; tables, chairs,
+  sofas, vending machines, benches, a hoop with balls to throw, a can pyramid; the computer is solid; **no shop** in
+  Be the Monster (no pickaxes in rounds). The lobby computer is solid in the main game too.
+- **Maps:** the Foundation is open rooms round a huge atrium instead of long corridors (114 x 96 m); the Forest is
+  200 m across (was 360) and the Cave about 180 m (was 260), so people are found; new 512 px textures with colour and
+  normal maps; better lighting (sky/ground ambient per map, moonlight in the Forest, crystal lights along the cave
+  tunnels, lanterns along the forest trail); thicker floors and a rescue if your head is stuck inside something or you
+  fall out of the map.
+- Round state version 2 (new fields: mode, votes, lost arms, disguise, respawns). Still `NetMsg.BeTheMonster = 9`
+  relayed as bytes, so the lobby server, LocalLobbyServer and the Pi installer don't change.
+
+## 0.27.0 - 2026-12-18
+Survival mode update. **Run Build Game Scene again after updating** (it makes the new textures, trees, webs and
+the dispenser screen, and sets up the monsters with the new settings).
+- **Dispenser screen.** The shop box (dispenser) has its own screen on a post at its front left corner: poke
+  **<** and **>** with a mitten to pick an item and **DISPENSE** to get it, no need to scroll the lobby computer down
+  to its SHOP tab (that still works too). New item: a **torch** (free) whose flickering flame lights up the caves
+  around you as you carry it.
+- **Broodpincer spider:** faster (chases at 8 m/s instead of 6.3, hunts at 2.2, roams at 1.6). Every 16-32 s while it
+  roams or hunts it stops and spins a **sticky web** on the floor (playing its WebSpit clip), and while it chases
+  someone it can see it spits one at their feet every 9 s. Touch a web with your body, head or a mitten and you're
+  slowed to a crawl (your launches are capped at 1.1 m/s) while you touch it and a moment after, with a buzz. Webs
+  fall apart after 2.5 minutes; each spider keeps at most 6. Synced: everyone sees the same webs
+  (BroodpincerWebSpinner, SpiderWeb, WebSlow).
+- **Broodpincer jumpscare fixed:** the spider came out 1.8x too big in the jumpscare (the model's scale times the
+  player size), so its head lunged past your eyes and you saw legs, insides or nothing. It now has its real size,
+  and its eyes are kept in front of you for the whole clip (`realSize` + `followFace` on the jumpscare).
+- **Slushcrawler zombie:** a bit faster (chases at 2.5 m/s instead of 1.8, wanders at 0.8) and **one slam kills**,
+  even with health upgrades (`oneShot` on SlushcrawlerAttack).
+- **More webs in the mines:** silk webs stretched across the upper corners and under the ceilings of the mines'
+  rooms (about half the upper junctions, most deep-level rooms, and lots in the spider nests, some on the floor).
+  Decoration only; only the spiders' own webs are sticky.
+- **New textures for the mines, caves and snowy forest.** Detailed seamless 512 x 512 textures with normal maps,
+  made by Build Game Scene (SurvivalTextures): layered rock with strata, cracks and iron stains for the mine walls
+  and ceilings, gravel for the floors, stone blocks, granite, timber beams, soft drifting snow with sparkles for
+  the ground, frosty cliff rock, bark and snowy pine needles. The lobby keeps its own look.
+- **Lighting and fog per area** (SurvivalAtmosphere), blended over 2 s as you walk between areas:
+  forest = brighter cold moonlight, blue sky light from above and pale snow light from below, light blue mist;
+  mines = no moonlight underground (it used to light the caves through the rock), a dim warm ambient so the rock
+  shows, thick dark dust and a soft warm glow around you so nearby walls read; boss arena and crystal cave = cold
+  purple; lobby = warm and clear.
+- **Snowy forest:** 110 more pine trees (snowy tiers, climbable trunk and crown) spread over the open snow away
+  from the tower and the mines entrance, and the map's own trees use the new bark and needles. **5 more zombies**
+  in the forest (6 in all): at the other two forest monster spawns and 3 on open snow far from the tower.
+- **Stuck in the floor:** new FloorRescue on the player. If your head ends up under a floor (a ray up from your
+  head hits the back of a surface facing up) for half a second, you're lifted onto that floor; if you fall out of
+  the map you go back to the spawn. Works with 0.26.3's stuck-hand fix.
 
 ## 0.26.3 - 2026-12-18
 - **Hands no longer get glued to the floor.** Gorilla Locomotion only let a stuck hand go when nothing was between your head and your real hand, so a hand pushed into the floor, wedged in a crevice (rocks, tree trunks, rails) or caught between two overlapping surfaces stayed stuck. Now a hand is also let go when it is inside a collider, or when your real hand has stayed more than `stuckReleaseDistance` (0.5 m, scaled by PlayerSize) away for `stuckReleaseTime` (0.3 s). It goes back to the furthest free point between your head and your hand, so it can't end up through a wall or floor. Both settings are on the GorillaLocomotion Player component.

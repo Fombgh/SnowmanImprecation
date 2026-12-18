@@ -3,7 +3,9 @@
 // them (they live in the runtime assembly, which doesn't use the Input System directly).
 //   Left stick   walk (joystick monsters)           no headset: W A S D
 //   Right stick  smooth turn (joystick monsters)    no headset: Q / E
-//   A            jump (joystick monsters)           no headset: Space
+//   X            jump (joystick monsters)           no headset: Space
+//   A            the monster's ability               no headset: R
+//   B / Y        shapeshift (the flashlight button)  no headset: F
 //   Grip         grab (the monster) / mitten         no headset: G (both hands)
 //   no headset only: 1 / 2 / 3 = limb / head / body finisher while holding a survivor (there's no way to tear
 //   two mouse hands apart)
@@ -19,7 +21,7 @@ namespace SnowmanImprection.Player
     public class BtmInputReader : MonoBehaviour
     {
         InputActionMap map;
-        InputAction leftStick, rightStick, jump, leftGrip, rightGrip;
+        InputAction leftStick, rightStick, jump, ability, shift, leftGrip, rightGrip;
         DesktopTestControls desktop;
 
         void Awake()
@@ -33,7 +35,11 @@ namespace SnowmanImprection.Player
             rightStick.AddBinding("<XRController>{RightHand}/{Primary2DAxis}");
             rightStick.AddBinding("<XRController>{RightHand}/thumbstick");
             jump = map.AddAction("Jump", InputActionType.Button);
-            foreach (var b in MittenInput.RightThumbBindings) jump.AddBinding(b); // A on Quest and Steam Frame
+            foreach (var b in MittenInput.LeftThumbBindings) jump.AddBinding(b); // X on Quest
+            ability = map.AddAction("Ability", InputActionType.Button);
+            foreach (var b in MittenInput.RightThumbBindings) ability.AddBinding(b); // A: under the flashlight button
+            shift = map.AddAction("Shift", InputActionType.Button);
+            foreach (var b in FlashlightInput.ToggleBindings) if (!b.StartsWith("<Keyboard>")) shift.AddBinding(b);
             leftGrip = map.AddAction("LeftGrip", InputActionType.Value, expectedControlLayout: "Axis");
             foreach (var b in MittenInput.LeftGripBindings) leftGrip.AddBinding(b);
             rightGrip = map.AddAction("RightGrip", InputActionType.Value, expectedControlLayout: "Axis");
@@ -49,6 +55,8 @@ namespace SnowmanImprection.Player
             BtmInput.Frame = Time.frameCount;
             Vector2 l = leftStick.ReadValue<Vector2>(), r = rightStick.ReadValue<Vector2>();
             bool j = jump.IsPressed();
+            if (ability.WasPressedThisFrame()) BtmInput.AbilityFrame = Time.frameCount;
+            if (shift.WasPressedThisFrame()) BtmInput.ShiftFrame = Time.frameCount;
             float lg = leftGrip.ReadValue<float>(), rg = rightGrip.ReadValue<float>();
 
             if (desktop && desktop.Active)
@@ -61,6 +69,8 @@ namespace SnowmanImprection.Player
                     if (kb.eKey.isPressed) r.x += 1; if (kb.qKey.isPressed) r.x -= 1;
                     j |= kb.spaceKey.isPressed;
                     if (kb.gKey.isPressed) { lg = 1f; rg = 1f; }
+                    if (kb.rKey.wasPressedThisFrame) BtmInput.AbilityFrame = Time.frameCount;
+                    if (kb.fKey.wasPressedThisFrame) BtmInput.ShiftFrame = Time.frameCount;
                     if (kb.digit1Key.wasPressedThisFrame) Finisher(ElimStyle.Limb);
                     if (kb.digit2Key.wasPressedThisFrame) Finisher(ElimStyle.Head);
                     if (kb.digit3Key.wasPressedThisFrame) Finisher(ElimStyle.Body);

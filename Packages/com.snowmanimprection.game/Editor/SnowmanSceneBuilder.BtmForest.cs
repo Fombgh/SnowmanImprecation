@@ -1,11 +1,11 @@
 // Snowman Imprection - Build Game Scene: Be the Monster map 2, FOREST
-// A big night forest, 360 x 360 m, far more open than the Foundation:
+// A night forest, 200 x 200 m (small enough that the monster finds people), far more open than the Foundation:
 //   * rolling ground with a big hill (north-east), a raised rocky plateau (west), a stream ravine,
 //     steep cliffs all round the edge (and invisible walls behind them)
-//   * about a thousand pines and dead trees in dense stands, with clearings and three trails between them
+//   * a few hundred pines and dead trees in dense stands, with clearings and three trails between them
 //   * boulders, fallen logs, bushes to hide in, three rock shelters (small caves) to duck into
 //   * SURVIVOR CAMP in the south-west (tents, a campfire): every survivor starts here, together
-//   * THE DEN in the far north-east corner, about 350 m away: the monster starts here
+//   * THE DEN in the far north-east corner, about 190 m away: the monster starts here
 // Spawns are the "Survivor Spawn" / "Monster Spawn" objects under the map: move them to change where
 // people start (BtmMap.survivorSpawns / monsterSpawns).
 // Trees have two LODs and only trunks collide (you can climb them). Everything else is static.
@@ -18,28 +18,31 @@ namespace SnowmanImprection.EditorTools
 {
     public static partial class SnowmanSceneBuilder
     {
-        const float ForestHalf = 180f;
-        static readonly Vector2 ForestCamp = new Vector2(-120f, -120f);
-        static readonly Vector2 ForestDen = new Vector2(125f, 130f);
+        const float ForestHalf = 100f;
+        /// The layout below was drawn for a 360 m forest; FS shrinks it to 200 m (heights shrink with it so slopes stay the same).
+        const float FS = 0.55f;
+        static Vector2 FV(float x, float z) => new Vector2(x * FS, z * FS);
+        static readonly Vector2 ForestCamp = FV(-120f, -120f);
+        static readonly Vector2 ForestDen = FV(125f, 130f);
 
         // clearings: centre, radius
         static readonly (Vector2 c, float r)[] ForestClearings =
         {
-            (ForestCamp, 24f), (ForestDen, 20f), (new Vector2(0f, 0f), 26f), (new Vector2(-40f, 95f), 16f),
-            (new Vector2(95f, -65f), 18f), (new Vector2(-95f, 40f), 14f),
+            (ForestCamp, 18f), (ForestDen, 16f), (FV(0f, 0f), 16f), (FV(-40f, 95f), 10f),
+            (FV(95f, -65f), 11f), (FV(-95f, 40f), 9f),
         };
 
         // trails (polylines)
         static readonly Vector2[][] ForestTrails =
         {
-            new[] { ForestCamp, new Vector2(-70f, -60f), new Vector2(-20f, -25f), Vector2.zero, new Vector2(50f, 50f), new Vector2(90f, 100f), ForestDen },
-            new[] { Vector2.zero, new Vector2(-50f, 20f), new Vector2(-95f, 40f), new Vector2(-40f, 95f) },
-            new[] { Vector2.zero, new Vector2(45f, -30f), new Vector2(95f, -65f) },
+            new[] { ForestCamp, FV(-70f, -60f), FV(-20f, -25f), Vector2.zero, FV(50f, 50f), FV(90f, 100f), ForestDen },
+            new[] { Vector2.zero, FV(-50f, 20f), FV(-95f, 40f), FV(-40f, 95f) },
+            new[] { Vector2.zero, FV(45f, -30f), FV(95f, -65f) },
         };
 
-        static readonly Vector2[] ForestStream = { new Vector2(-175f, 75f), new Vector2(-120f, 80f), new Vector2(-60f, 55f), new Vector2(-25f, 30f), new Vector2(20f, 0f), new Vector2(60f, -20f), new Vector2(120f, -10f), new Vector2(175f, 10f) };
+        static readonly Vector2[] ForestStream = { FV(-175f, 75f), FV(-120f, 80f), FV(-60f, 55f), FV(-25f, 30f), FV(20f, 0f), FV(60f, -20f), FV(120f, -10f), FV(175f, 10f) };
 
-        static readonly Vector2[] ForestShelters = { new Vector2(-60f, -25f), new Vector2(75f, 15f), new Vector2(-110f, 70f) };
+        static readonly Vector2[] ForestShelters = { FV(-60f, -25f), FV(75f, 15f), FV(-110f, 70f) };
 
         static float DistToPolyline(Vector2 p, Vector2[] line)
         {
@@ -56,15 +59,16 @@ namespace SnowmanImprection.EditorTools
 
         static float ForestRawHeight(float x, float z)
         {
+            float sd = DistToPolyline(new Vector2(x, z), ForestStream) / FS;
+            x /= FS; z /= FS; // the original 360 m layout
             float h = BtmMeshGen.Fbm(x / 90f, z / 90f, 0.3f, 3, 11) * 9f + BtmMeshGen.Fbm(x / 28f, z / 28f, 1.7f, 2, 12) * 2.2f;
             h += 20f * Mathf.Exp(-((x - 60f) * (x - 60f) + (z - 55f) * (z - 55f)) / (2f * 50f * 50f)); // the hill
             float pd = new Vector2(x + 95f, z - 40f).magnitude;
             h += 11f * (1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(34f, 58f, pd)));          // the plateau
-            float sd = DistToPolyline(new Vector2(x, z), ForestStream);
             h -= 5f * Mathf.Exp(-sd * sd / (2f * 7f * 7f));                                         // the ravine
             float e = Mathf.Max(Mathf.Abs(x), Mathf.Abs(z));
             if (e > 150f) h += (e - 150f) * (e - 150f) * 0.06f;                                       // edge cliffs
-            return h;
+            return h * FS;
         }
 
         static float ForestHeight(float x, float z)
@@ -97,7 +101,7 @@ namespace SnowmanImprection.EditorTools
 
             // ---- ground: 4 x 4 chunks
             var grass = BtmMatSample("Forest_Ground", new Color(0.42f, 0.48f, 0.4f), "T_FrostGrass", Vector2.one);
-            const int chunks = 4, cells = 36;
+            const int chunks = 4, cells = 40;
             float cw = ForestHalf * 2f / chunks;
             for (int cz = 0; cz < chunks; cz++)
                 for (int cx = 0; cx < chunks; cx++)
@@ -200,36 +204,36 @@ namespace SnowmanImprection.EditorTools
                     Quaternion.Euler(R(-12, 12), R(0, 360), R(-12, 12)), Vector3.one * size, true);
             }
 
-            for (int i = 0; i < 90; i++)
+            for (int i = 0; i < 45; i++)
             {
-                var p = new Vector2(R(-165, 165), R(-165, 165));
+                var p = new Vector2(R(-90, 90), R(-90, 90));
                 if (Open(p, 0f) && rnd.NextDouble() < 0.8) continue;
                 Rock(p, R(1.2f, 5.5f), 0.3f, rnd.NextDouble() < 0.5 ? rockMat : mossMat);
             }
             // the plateau's rocky rim and big boulders on the hill: climbing spots
-            for (int i = 0; i < 18; i++)
+            for (int i = 0; i < 12; i++)
             {
-                float a = i * Mathf.PI * 2f / 18f;
-                var p = new Vector2(-95f, 40f) + new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * R(38f, 46f);
+                float a = i * Mathf.PI * 2f / 12f;
+                var p = FV(-95f, 40f) + new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * R(38f, 46f) * FS;
                 Rock(p, R(4f, 7f), 0.35f, rockMat, "Plateau Rock");
             }
             for (int i = 0; i < 10; i++)
             {
-                var p = new Vector2(60f, 55f) + new Vector2(R(-35, 35), R(-35, 35));
+                var p = FV(60f, 55f) + new Vector2(R(-20, 20), R(-20, 20));
                 if (Open(p, 0f)) continue;
                 Rock(p, R(5f, 9f), 0.4f, mossMat, "Hill Boulder");
             }
-            for (int i = 0; i < 260; i++)
+            for (int i = 0; i < 150; i++)
             {
-                var p = new Vector2(R(-168, 168), R(-168, 168));
+                var p = new Vector2(R(-92, 92), R(-92, 92));
                 if (Open(p, -2f)) continue;
                 float s = R(1.2f, 2.4f);
                 var g = G(p.x, p.y);
                 MeshObject(props, "Bush", bushMesh, new[] { bushMat }, g + Vector3.up * s * 0.3f, Quaternion.Euler(0, R(0, 360), 0), new Vector3(s * R(1f, 1.6f), s, s * R(1f, 1.5f)), false);
             }
-            for (int i = 0; i < 40; i++)
+            for (int i = 0; i < 22; i++)
             {
-                var p = new Vector2(R(-160, 160), R(-160, 160));
+                var p = new Vector2(R(-88, 88), R(-88, 88));
                 if (Open(p, 2f)) continue;
                 var g = G(p.x, p.y);
                 var rot = Quaternion.Euler(0, R(0, 180), R(-6, 6));
@@ -330,7 +334,7 @@ namespace SnowmanImprection.EditorTools
 
             // ---- a few landmark lights so the forest isn't pitch black away from the camp
             var lantern = BtmGlow("Forest_Lantern", new Color(1f, 0.8f, 0.4f));
-            foreach (var p in new[] { new Vector2(0f, 0f), new Vector2(-40f, 95f), new Vector2(95f, -65f), new Vector2(-95f, 40f) })
+            foreach (var p in new[] { FV(0f, 0f), FV(-40f, 95f), FV(95f, -65f), FV(-95f, 40f) })
             {
                 var g = G(p.x, p.y);
                 BtmBlock(props, "Wood Post", g + Vector3.up * 1.8f, new Vector3(0.3f, 3.6f, 0.3f), logMat);
@@ -341,13 +345,37 @@ namespace SnowmanImprection.EditorTools
 
             var prev = new GameObject("Preview Point").transform;
             prev.SetParent(root, false);
-            prev.localPosition = G(-20f, -40f) + Vector3.up * 14f;
-            prev.LookAt(root.TransformPoint(G(30f, 40f) + Vector3.up * 6f));
+            prev.localPosition = G(-12f, -24f) + Vector3.up * 12f;
+            prev.LookAt(root.TransformPoint(G(16f, 22f) + Vector3.up * 5f));
             map.previewPoint = prev;
 
-            map.ambientLight = new Color(0.13f, 0.15f, 0.2f);
-            map.fog = true; map.fogColor = new Color(0.05f, 0.06f, 0.08f); map.fogDensity = 0.018f;
-            map.viewDistance = 140f;
+            // lanterns along the main trail, so you can follow it from the camp to the den
+            var trail = ForestTrails[0];
+            for (int i = 1; i + 1 < trail.Length; i++)
+            {
+                var p = Vector2.Lerp(trail[i], trail[i + 1], 0.5f) + new Vector2(3f, 0f);
+                var g = G(p.x, p.y);
+                BtmBlock(props, "Trail Post", g + Vector3.up * 1.2f, new Vector3(0.22f, 2.4f, 0.22f), logMat);
+                Deco(PrimitiveType.Cube, props, "Trail Lantern", g + new Vector3(0, 2.4f, 0), new Vector3(0.28f, 0.38f, 0.28f), lantern);
+                BtmLight(lights, "Trail Lantern Light", g + new Vector3(0, 2.6f, 0), new Color(1f, 0.72f, 0.38f), 2f, 14f);
+            }
+
+            // moonlight: a cool directional light, only on while the forest is the map (BtmAtmosphere)
+            var moon = new GameObject("Moonlight").AddComponent<Light>();
+            moon.transform.SetParent(lights, false);
+            moon.transform.localRotation = Quaternion.Euler(38f, -35f, 0f);
+            moon.type = LightType.Directional;
+            moon.color = new Color(0.55f, 0.66f, 0.95f);
+            moon.intensity = 0.4f;
+            moon.shadows = LightShadows.None;
+            moon.enabled = false;
+            map.sun = moon;
+
+            map.ambientSky = new Color(0.17f, 0.2f, 0.29f);
+            map.ambientLight = new Color(0.12f, 0.14f, 0.18f);
+            map.ambientGround = new Color(0.05f, 0.065f, 0.05f);
+            map.fog = true; map.fogColor = new Color(0.06f, 0.075f, 0.1f); map.fogDensity = 0.014f;
+            map.viewDistance = 130f;
             map.ambienceLoop = "Forest_AmbienceFallback"; map.ambienceVolume = 0.55f;
             map.randomSoundSets = new[] { "Forest_Bird", "Forest_Branch" }; map.randomSoundGap = new Vector2(4f, 11f);
             FinishMap(map, AudioReverbPreset.Forest);

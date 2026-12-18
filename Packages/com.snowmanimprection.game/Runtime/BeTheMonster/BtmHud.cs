@@ -1,10 +1,13 @@
 // Snowman Imprection - Be the Monster: what you see and hear about the round
 // On the Player rig (Build Game Scene adds it). Kept small so it doesn't cover your view:
-//   * a watch on your left wrist: your role, hits left (hearts), the timer and survivors left
+//   * a watch on your left wrist: your role, your hearts (only you see them), the timer, survivors left, your
+//     ability's cooldown and the next ping
 //   * a status line low in your view during a round (timer and survivors)
 //   * announcements that float in front of you and drift after your view slowly (no head-locked text):
-//     round starting, your role, the hunt begins, who was caught, who won
-//   * a red edge vignette that grows with the hits you've taken and pulses when you're knocked down
+//     the vote, your role (nobody is told who the monster is), the hunt begins, kills, who won
+//   * a red edge vignette that grows with the hits you've taken and pulses when you're knocked down (only
+//     while you're alive in a round: it's gone once you're out)
+//   * night vision (green) while you're the monster, web over your eyes when a web knocks you down
 //   * fades to black when you're moved between the lobby and a map, and the dimmed den countdown for the
 //     monster during the head start
 // It also plays the round's effects and sounds (punches, finishers, grabs, countdown beeps, stings).
@@ -26,8 +29,9 @@ namespace SnowmanImprection.BeTheMonster
 
         Transform cam, wristRoot, panel;
         TextMesh title, subtitle, status, wrist, den;
-        Renderer fade, vignette;
-        Material fadeMat, vignetteMat;
+        Renderer fade, vignette, tint, webScreen;
+        Material fadeMat, vignetteMat, tintMat, webMat;
+        float webUntil, nvLevel;
         float fadeAlpha, flashAlpha, titleUntil, titleShown;
         Color flashColor, titleColor = Color.white;
         float vignetteLevel, vignettePulse;
@@ -50,6 +54,10 @@ namespace SnowmanImprection.BeTheMonster
                 round.OnEliminated += Eliminated;
                 round.OnGrabbed += Grabbed;
                 round.OnReleased += Released;
+                round.OnWebHit += WebHit;
+                round.OnLimbLost += LimbLost;
+                round.OnAbility += Ability;
+                round.OnShift += Shifted;
             }
             fadeAlpha = 1f; // fade in when the scene starts (covers the map preview pictures being taken)
             StartCoroutine(FadeTo(0f, 1.2f));
@@ -63,6 +71,10 @@ namespace SnowmanImprection.BeTheMonster
             round.OnEliminated -= Eliminated;
             round.OnGrabbed -= Grabbed;
             round.OnReleased -= Released;
+            round.OnWebHit -= WebHit;
+            round.OnLimbLost -= LimbLost;
+            round.OnAbility -= Ability;
+            round.OnShift -= Shifted;
         }
 
         // ================================================================== building
@@ -95,6 +107,63 @@ namespace SnowmanImprection.BeTheMonster
             vignette.sharedMaterial = vignetteMat;
             vignette.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             vignette.enabled = false;
+
+            // night vision tint and web-over-your-eyes, between the vignette and the fade
+            var t = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            t.name = "Btm Night Vision";
+            Destroy(t.GetComponent<Collider>());
+            t.layer = cam.gameObject.layer;
+            t.transform.SetParent(cam, false);
+            t.transform.localPosition = new Vector3(0, 0, d * 1.04f);
+            t.transform.localScale = Vector3.one * d * 6f;
+            tintMat = BtmUi.Fade(new Color(0.2f, 1f, 0.3f, 0f), 3999);
+            tint = t.GetComponent<Renderer>();
+            tint.sharedMaterial = tintMat;
+            tint.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            tint.enabled = false;
+
+            var w = new GameObject("Btm Web Screen");
+            w.layer = cam.gameObject.layer;
+            w.transform.SetParent(cam, false);
+            w.transform.localPosition = new Vector3(0, 0, d * 1.03f);
+            w.transform.localScale = Vector3.one * d;
+            w.AddComponent<MeshFilter>().sharedMesh = WebMesh();
+            webScreen = w.AddComponent<MeshRenderer>();
+            webMat = BtmUi.Fade(new Color(0.95f, 0.95f, 0.97f, 0f), 4000);
+            webScreen.sharedMaterial = webMat;
+            webScreen.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            webScreen.enabled = false;
+        }
+
+        /// Strands of web across your view (thin quads from the edges, some across the middle).
+        static Mesh WebMesh()
+        {
+            var rnd = new System.Random(7);
+            var v = new System.Collections.Generic.List<Vector3>(); var tri = new System.Collections.Generic.List<int>(); var col = new System.Collections.Generic.List<Color>();
+            void Strand(Vector2 a, Vector2 b, float w)
+            {
+                Vector2 n = new Vector2(-(b - a).y, (b - a).x).normalized * w;
+                int i = v.Count;
+                v.Add(a - n); v.Add(a + n); v.Add(b + n); v.Add(b - n);
+                col.Add(Color.white); col.Add(Color.white); col.Add(new Color(1, 1, 1, 0.6f)); col.Add(new Color(1, 1, 1, 0.6f));
+                tri.AddRange(new[] { i, i + 1, i + 2, i, i + 2, i + 3 });
+            }
+            for (int k = 0; k < 16; k++)
+            {
+                float a = (float)rnd.NextDouble() * Mathf.PI * 2f, b = a + ((float)rnd.NextDouble() - 0.5f) * 2.4f;
+                Strand(new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * 3f, new Vector2(Mathf.Cos(b), Mathf.Sin(b)) * ((float)rnd.NextDouble() * 1.2f), 0.012f + (float)rnd.NextDouble() * 0.02f);
+            }
+            for (int ring = 1; ring <= 3; ring++)
+                for (int k = 0; k < 10; k++)
+                {
+                    float a = k * Mathf.PI * 2f / 10f, b = (k + 1) * Mathf.PI * 2f / 10f, r = ring * 0.55f;
+                    Strand(new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * r, new Vector2(Mathf.Cos(b), Mathf.Sin(b)) * r * 1.05f, 0.008f);
+                }
+            var m = new Mesh { name = "Btm Web Screen" };
+            m.SetVertices(v); m.SetColors(col); m.SetTriangles(tri, 0);
+            m.RecalculateBounds();
+            m.bounds = new Bounds(Vector3.zero, Vector3.one * 100f);
+            return m;
         }
 
         /// A flat ring: clear inside, solid at the edge (vertex alpha), so only the edge of your view tints.
@@ -181,46 +250,73 @@ namespace SnowmanImprection.BeTheMonster
         // ================================================================== round events
         void StateChanged(BtmRoundState old, BtmRoundState s)
         {
-            if (old.Phase == s.Phase && old.RoundId == s.RoundId) return;
             var me = s.Find(BtmPlayers.LocalId);
-            var def = round.RoundMonster;
-            string monsterName = def != null ? def.displayName.ToUpperInvariant() : "THE MONSTER";
+            // infected: you became a monster mid-round
+            if (old.Phase == s.Phase && old.RoundId == s.RoundId)
+            {
+                var was = old.Find(BtmPlayers.LocalId);
+                if (was != null && me != null && was.Role == BtmRole.Survivor && me.Role == BtmRole.Monster)
+                {
+                    var d = round.MonsterOf(BtmPlayers.LocalId);
+                    Announce("YOU ARE " + (d != null ? d.displayName.ToUpperInvariant() : "A MONSTER"), "Infect the rest of them", d != null ? d.accent : Color.red, 4f);
+                }
+                return;
+            }
+            var def = round.MonsterOf(BtmPlayers.LocalId);
+            string modeName = ModeName(s.Mode);
             switch (s.Phase)
             {
-                case BtmPhase.Countdown:
-                    if (me != null && me.Ready) Announce("GET READY", "The round starts in " + Mathf.CeilToInt(round.PhaseSecondsLeft) + " seconds", new Color(1f, 0.85f, 0.4f), 2.5f);
+                case BtmPhase.VoteMap:
+                    Announce("VOTE FOR THE MAP", "At the voting board in the middle of the lobby", new Color(1f, 0.85f, 0.4f), 3f);
+                    GameSounds.PlayAt(GameSounds.Get("Btm_Countdown"), cam.position, 0.4f, 1f, 10f);
+                    break;
+                case BtmPhase.VoteMode:
+                    var vm = round.RoundMap;
+                    Announce("VOTE FOR THE MODE", (vm ? vm.displayName.ToUpperInvariant() + " won the map vote. " : "") + "Regular, Shapeshifter or Infection", new Color(1f, 0.85f, 0.4f), 3f);
+                    GameSounds.PlayAt(GameSounds.Get("Btm_Countdown"), cam.position, 0.4f, 1f, 10f);
+                    break;
+                case BtmPhase.Starting:
+                    Announce(modeName, ModeHint(s.Mode), new Color(1f, 0.6f, 0.3f), 4f);
                     break;
                 case BtmPhase.HeadStart:
                     var map = round.RoundMap;
-                    string where = map ? map.displayName.ToUpperInvariant() : "";
+                    string where = (map ? map.displayName.ToUpperInvariant() : "") + "  -  " + modeName;
                     if (me != null && me.Role == BtmRole.Monster)
-                        Announce("YOU ARE " + monsterName, where + "  -  " + MonsterRoster.MovementLabel(def != null ? def.movement : MonsterMovement.GorillaArms) +
-                                 "\nPunch 3 times, or grab and finish them", def != null ? def.accent : Color.red, 5f);
+                    {
+                        string how = s.Mode == BtmMode.Shapeshifter ? "You look like a snowman. Press the flashlight button to change." :
+                            "A: " + AbilityName(def) + ".  Punch 3 times, or grab and tear them apart";
+                        Announce("YOU ARE " + (def != null ? def.displayName.ToUpperInvariant() : "THE MONSTER"), where + "\n" + how, def != null ? def.accent : Color.red, 6f);
+                    }
                     else if (me != null && me.Role == BtmRole.Survivor)
-                        Announce("YOU ARE A SURVIVOR", where + "  -  Hide! " + BtmPlayers.NameOf(s.MonsterId) + " is " + monsterName +
-                                 "\nand gets out in " + Mathf.CeilToInt(round.PhaseSecondsLeft) + " seconds", new Color(0.5f, 0.85f, 1f), 5f);
-                    else Announce("ROUND STARTED", BtmPlayers.NameOf(s.MonsterId) + " is " + monsterName + " on " + where + "\nPress PLAY to join the next round", Color.white, 4f);
-                    GameSounds.PlayAt(GameSounds.Get("Btm_Alarm"), cam.position, 0.5f, 1f, 10f);
+                        Announce("YOU ARE A SURVIVOR", where + "\n" + (s.Mode == BtmMode.Shapeshifter ? "One of you is not what they seem" : "Hide! The monster gets out in " + Mathf.CeilToInt(round.PhaseSecondsLeft) + " seconds"),
+                            new Color(0.5f, 0.85f, 1f), 5f);
+                    else Announce("ROUND STARTED", where + "\nYou'll play in the next round", Color.white, 4f);
+                    GameSounds.PlayAt(GameSounds.Get("Btm_Alarm"), cam.position, 0.35f, 1f, 10f);
                     break;
                 case BtmPhase.Hunt:
                     if (me != null && me.Role == BtmRole.Monster) Announce("HUNT", "Find them before the timer runs out", def != null ? def.accent : Color.red, 2.5f);
-                    else if (me != null && me.Role == BtmRole.Survivor) Announce("THE MONSTER IS LOOSE", "Survive for " + BtmUi.Clock(round.PhaseSecondsLeft), new Color(1f, 0.3f, 0.25f), 3f);
-                    GameSounds.PlayAt(GameSounds.Get("Btm_HuntStart"), cam.position, 0.8f, 1f, 10f);
+                    else if (me != null && me.Role == BtmRole.Survivor) Announce(s.Mode == BtmMode.Shapeshifter ? "IT'S AMONG YOU" : "THE MONSTER IS LOOSE", "Survive for " + BtmUi.Clock(round.PhaseSecondsLeft), new Color(1f, 0.3f, 0.25f), 3f);
+                    GameSounds.PlayAt(GameSounds.Get("Btm_HuntStart"), cam.position, 0.6f, 1f, 10f);
                     break;
                 case BtmPhase.RoundOver:
                     bool monsterWon = s.Winner == BtmWinner.Monster;
-                    string why = s.Reason == BtmEndReason.AllCaught ? "Every survivor was caught" :
+                    string why = s.Reason == BtmEndReason.AllCaught ? (s.Mode == BtmMode.Infection ? "Everyone was infected" : "Every survivor was killed") :
                         s.Reason == BtmEndReason.TimeUp ? (s.SurvivorsAlive == 1 ? "1 survivor made it" : s.SurvivorsAlive + " survivors made it") :
                         s.Reason == BtmEndReason.MonsterLeft ? "The monster left" : "The survivors left";
                     Announce(monsterWon ? "THE MONSTER WINS" : "THE SURVIVORS ESCAPED", why, monsterWon ? new Color(1f, 0.2f, 0.15f) : new Color(0.45f, 1f, 0.6f), 6f);
-                    GameSounds.PlayAt(GameSounds.Get(monsterWon ? "Btm_WinMonster" : "Btm_WinSurvivors"), cam.position, 0.9f, 1f, 10f);
+                    GameSounds.PlayAt(GameSounds.Get(monsterWon ? "Btm_WinMonster" : "Btm_WinSurvivors"), cam.position, 0.6f, 1f, 10f);
                     break;
             }
         }
 
+        public static string ModeName(BtmMode m) => m == BtmMode.Shapeshifter ? "SHAPESHIFTER" : m == BtmMode.Infection ? "INFECTION" : "REGULAR";
+        public static string ModeHint(BtmMode m) => m == BtmMode.Shapeshifter ? "The monster starts with you, disguised as a snowman" :
+            m == BtmMode.Infection ? "Everyone the monster kills becomes a monster too" : "One monster hunts everyone else";
+        static string AbilityName(MonsterDefinition d) => d == null ? "ability" : d.ability == BtmAbility.FrostPatch ? "freeze the ground" : d.ability == BtmAbility.WebShot ? "shoot a web" : "ability";
+
         void Punched(uint victim, Vector3 point, Vector3 push, int hits, bool elim, uint by)
         {
-            BtmFx.Punch(point, push, PlayerSize.Current, round.RoundMonster);
+            BtmFx.Punch(point, push, PlayerSize.Current, round.MonsterOf(by));
             if (victim != BtmPlayers.LocalId) return;
             vignettePulse = 1f;
             Flash(new Color(0.8f, 0f, 0f, 0.35f));
@@ -234,11 +330,43 @@ namespace SnowmanImprection.BeTheMonster
             Vector3 head = at;
             if (BtmPlayers.TryGetPose(victim, out var h, out _, out _)) head = h;
             BtmFx.Eliminate(head, style, dir, PlayerSize.Current, mine);
-            if (mine) { Flash(new Color(0f, 0f, 0f, 0.7f)); return; }
-            string how = style == ElimStyle.Limb ? "torn apart" : style == ElimStyle.Head ? "beheaded" : style == ElimStyle.Body ? "smashed" : "caught";
+            if (mine) { Flash(new Color(0.5f, 0f, 0f, 0.8f)); return; }
+            string how = style == ElimStyle.Limb ? "torn in two" : style == ElimStyle.Head ? "beheaded" : style == ElimStyle.Body ? "smashed" : "killed";
+            if (round.State.Mode == BtmMode.Infection) how = "infected";
             int alive = round.State.SurvivorsAlive;
             Announce(BtmPlayers.NameOf(victim).ToUpperInvariant() + " WAS " + how.ToUpperInvariant(),
                 alive == 1 ? "1 survivor left" : alive + " survivors left", new Color(1f, 0.45f, 0.35f), 2.5f);
+        }
+
+        void WebHit(uint victim, Vector3 point, Vector3 push, int hits, bool elim, uint by)
+        {
+            BtmAbilities.WebLanded(by, point);
+            if (victim != BtmPlayers.LocalId || elim) return;
+            webUntil = Time.time + round.settings.webKnockSeconds;
+            vignettePulse = 1f;
+            int left = round.settings.maxHits - hits;
+            Announce("WEBBED!", left == 1 ? "One more hit and you're dead" : left + " hits left", new Color(0.9f, 0.9f, 1f), 2f);
+        }
+
+        void LimbLost(uint victim, bool left, Vector3 at, Vector3 dir, uint by)
+        {
+            if (victim != BtmPlayers.LocalId) return;
+            Flash(new Color(0.7f, 0f, 0f, 0.6f));
+            vignettePulse = 1f;
+            var me = round.State.Find(victim);
+            bool none = me != null && me.Armless;
+            Announce(none ? "BOTH ARMS GONE" : "YOUR " + (left ? "LEFT" : "RIGHT") + " ARM IS GONE", none ? "You can't move any more" : "That hand is useless now", new Color(1f, 0.2f, 0.15f), 3f);
+        }
+
+        void Ability(uint by, BtmAbility ability, Vector3 at, Vector3 dir) => BtmAbilities.Play(by, ability, at, dir);
+
+        void Shifted(uint by, bool disguised)
+        {
+            if (!BtmPlayers.TryGetPose(by, out var h, out _, out _)) return;
+            float size = PlayerSize.Current;
+            BtmFx.Dust(h - Vector3.up * 0.6f * size, size * 0.6f);
+            GameSounds.PlayAt(GameSounds.Get("Btm_Shift"), h, by == BtmPlayers.LocalId ? 0.4f : 0.7f, 3f * size, 25f * size);
+            if (by == BtmPlayers.LocalId) Announce(disguised ? "DISGUISED" : "MONSTER FORM", disguised ? "You look like a snowman. You can't attack." : "Hunt!", new Color(1f, 0.6f, 0.3f), 1.5f);
         }
 
         void Grabbed(uint victim, uint monster, int hand)
@@ -266,19 +394,29 @@ namespace SnowmanImprection.BeTheMonster
             flashAlpha = Mathf.MoveTowards(flashAlpha, 0f, Time.deltaTime * 0.9f);
             float a = Mathf.Max(fadeAlpha, flashAlpha);
             Color fc = fadeAlpha >= flashAlpha ? Color.black : flashColor;
-            bool denWait = me != null && me.Role == BtmRole.Monster && s.Phase == BtmPhase.HeadStart;
+            bool denWait = me != null && me.Role == BtmRole.Monster && s.Phase == BtmPhase.HeadStart && s.Mode != BtmMode.Shapeshifter;
             if (denWait && fadeAlpha < 0.55f) { a = Mathf.Max(a, 0.55f); fc = Color.black; }
             fc.a = a;
             BtmUi.SetColor(fadeMat, fc);
             fade.enabled = a > 0.002f;
 
-            int hits = me != null && me.Role == BtmRole.Survivor && s.InRound ? me.Hits : 0;
-            bool knocked = me != null && Time.time < me.KnockedUntil;
+            bool aliveSurvivor = me != null && me.AliveSurvivor && s.InRound;
+            int hits = aliveSurvivor ? me.Hits : 0; // out of the round = no red (it used to stay on after dying)
+            bool knocked = aliveSurvivor && Time.time < me.KnockedUntil;
+            if (!aliveSurvivor && !(me != null && me.Role == BtmRole.Monster && s.InRound)) vignettePulse = Mathf.Min(vignettePulse, Mathf.MoveTowards(vignettePulse, 0f, Time.deltaTime * 2f));
             vignettePulse = Mathf.MoveTowards(vignettePulse, knocked ? 0.6f : 0f, Time.deltaTime * 1.2f);
             vignetteLevel = Mathf.MoveTowards(vignetteLevel, hits * 0.22f, Time.deltaTime);
             float va = Mathf.Clamp01(vignetteLevel + vignettePulse * (0.6f + 0.4f * Mathf.Sin(Time.time * 9f)));
             BtmUi.SetColor(vignetteMat, new Color(0.7f, 0f, 0.02f, va));
             vignette.enabled = va > 0.01f;
+
+            bool nvOn = me != null && me.Role == BtmRole.Monster && s.InRound;
+            nvLevel = Mathf.MoveTowards(nvLevel, nvOn ? 1f : 0f, Time.deltaTime);
+            BtmUi.SetColor(tintMat, new Color(0.15f, 1f, 0.25f, nvLevel * 0.1f));
+            tint.enabled = nvLevel > 0.001f;
+            float wa = Mathf.Clamp01((webUntil - Time.time) * 1.5f) * (aliveSurvivor ? 0.75f : 0f);
+            BtmUi.SetColor(webMat, new Color(0.95f, 0.95f, 0.97f, wa));
+            webScreen.enabled = wa > 0.01f;
 
             // ---- floating panel follows your view lazily
             Vector3 fwd = Vector3.ProjectOnPlane(cam.forward, Vector3.up).normalized;
@@ -308,7 +446,7 @@ namespace SnowmanImprection.BeTheMonster
             if (status.text != line) status.text = line;
 
             // countdown beeps for the last 5 seconds
-            if (s.Phase == BtmPhase.Countdown || (denWait && s.Phase == BtmPhase.HeadStart))
+            if (s.Phase == BtmPhase.Starting || (denWait && s.Phase == BtmPhase.HeadStart))
             {
                 int sec = Mathf.CeilToInt(round.PhaseSecondsLeft);
                 if (sec != lastBeep && sec <= 5 && sec > 0) GameSounds.PlayAt(GameSounds.Get("Btm_Countdown"), cam.position, 0.6f, 1f, 10f, sec == 1 ? 1.5f : 1f);
@@ -335,14 +473,28 @@ namespace SnowmanImprection.BeTheMonster
             if (me == null) return "BE THE MONSTER\nconnecting...";
             if (!s.InRound)
             {
-                string st = s.Phase == BtmPhase.Countdown ? "STARTS IN " + Mathf.CeilToInt(round.PhaseSecondsLeft) : "LOBBY";
-                return st + "\n" + (me.Ready ? "READY" : "press PLAY") + "\n" + s.ReadyCount + "/" + s.Players.Count + " ready";
+                int n = s.Players.Count;
+                string st = s.Phase == BtmPhase.VoteMap ? "MAP VOTE " + Mathf.CeilToInt(round.PhaseSecondsLeft) :
+                            s.Phase == BtmPhase.VoteMode ? "MODE VOTE " + Mathf.CeilToInt(round.PhaseSecondsLeft) :
+                            s.Phase == BtmPhase.Starting ? "STARTS IN " + Mathf.CeilToInt(round.PhaseSecondsLeft) : "LOBBY";
+                return st + "\n" + n + " PLAYER" + (n == 1 ? "" : "S") + "\n" + (n < round.settings.minPlayers && !(Application.isEditor && round.settings.allowSoloInEditor) ? "need " + round.settings.minPlayers : "");
             }
-            string role = me.Role == BtmRole.Monster ? (round.RoundMonster != null ? round.RoundMonster.displayName.ToUpperInvariant() : "MONSTER")
-                : me.Role == BtmRole.Survivor ? (me.Eliminated ? "CAUGHT" : "SURVIVOR") : "WATCHING";
+            var def = round.MonsterOf(BtmPlayers.LocalId);
+            string role = me.Role == BtmRole.Monster ? (me.Disguised ? "DISGUISED" : def != null ? def.displayName.ToUpperInvariant() : "MONSTER")
+                : me.Role == BtmRole.Survivor ? (me.Eliminated ? "DEAD" : "SURVIVOR") : "WATCHING";
             string second = me.Role == BtmRole.Survivor && !me.Eliminated ? Hearts(round.settings.maxHits - me.Hits, round.settings.maxHits)
-                : me.Role == BtmRole.Monster ? (s.Phase == BtmPhase.HeadStart ? "IN THE DEN" : "HUNTING") : "";
-            return role + "\n" + second + "\n" + BtmUi.Clock(round.PhaseSecondsLeft) + "  " + s.SurvivorsAlive + " left";
+                : me.Role == BtmRole.Monster ? AbilityLine(s, me, def) : "";
+            var pinger = GetComponent<BtmPinger>();
+            string ping = s.Phase == BtmPhase.Hunt && pinger ? "  PING " + Mathf.CeilToInt(pinger.NextPingIn) : "";
+            return role + "\n" + second + "\n" + BtmUi.Clock(round.PhaseSecondsLeft) + "  " + s.SurvivorsAlive + " left" + ping;
+        }
+
+        string AbilityLine(BtmRoundState s, BtmPlayerEntry me, MonsterDefinition def)
+        {
+            if (s.Phase == BtmPhase.HeadStart && s.Mode != BtmMode.Shapeshifter) return "IN THE DEN";
+            if (me.Disguised || def == null || def.ability == BtmAbility.None) return s.Mode == BtmMode.Shapeshifter ? "B: CHANGE" : "HUNTING";
+            float cd = round.AbilityCooldownLeft;
+            return "A: " + (cd > 0f ? Mathf.CeilToInt(cd) + "s" : "READY");
         }
     }
 }

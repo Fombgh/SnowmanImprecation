@@ -1,5 +1,5 @@
 // Snowman Imprection - Build Game Scene: Be the Monster map 3, CAVE
-// An underground cave system about 260 x 260 m and 80 m deep, carved from a distance field (chambers are
+// An underground cave system about 180 x 180 m and 80 m deep, carved from a distance field (chambers are
 // flattened ellipsoids, tunnels are capsules with flat floors, joined smoothly) and meshed with surface
 // nets, so walls are one continuous climbable rock surface:
 //   ENTRY CAVERN (survivors start, lanterns) - south-west
@@ -37,8 +37,8 @@ namespace SnowmanImprection.EditorTools
             // ---- the rock: surface nets over the distance field, in chunks
             var rockMat = BtmMatSample("Cave_Rock", new Color(0.42f, 0.4f, 0.42f), "T_MineRock", Vector2.one);
             const float cell = 2.5f;
-            var gridOrigin = new Vector3(-132f, -32f, -132f);
-            int nx = 107, ny = 35, nz = 107;
+            var gridOrigin = new Vector3(-94f, -32f, -94f);
+            int nx = 76, ny = 35, nz = 76;
             var parts = BtmMeshGen.SurfaceNets(BtmCaveLayout.CaveSdf, gridOrigin, cell, nx, ny, nz, 24, 7f);
             for (int i = 0; i < parts.Count; i++)
                 MeshObject(walls, "Cave Rock Wall " + i, BtmMesh(parts[i], "Cave_Rock_" + i), new[] { rockMat }, Vector3.zero, Quaternion.identity, Vector3.one, true);
@@ -178,7 +178,7 @@ namespace SnowmanImprection.EditorTools
             }
 
             // ---- LAKE GROTTO: the lake, a cold light; the stream runs down to it from the Chasm
-            Deco(PrimitiveType.Cylinder, props, "Lake Water", new Vector3(BtmCaveLayout.CaveLake.x, BtmCaveLayout.CaveLake.y - 2.5f, BtmCaveLayout.CaveLake.z), new Vector3(40f, 0.05f, 40f), water);
+            Deco(PrimitiveType.Cylinder, props, "Lake Water", new Vector3(BtmCaveLayout.CaveLake.x, BtmCaveLayout.CaveLake.y - 2.5f, BtmCaveLayout.CaveLake.z), new Vector3(33f, 0.05f, 33f), water);
             BtmLight(lights, "Lake Light", new Vector3(BtmCaveLayout.CaveLake.x, BtmCaveLayout.CaveLake.y + 6f, BtmCaveLayout.CaveLake.z), new Color(0.3f, 0.8f, 0.9f), 4f, 36f);
             var stream = BtmCaveLayout.CaveTunnels[7];
             for (int i = 0; i + 1 < stream.pts.Length; i++)
@@ -192,7 +192,7 @@ namespace SnowmanImprection.EditorTools
                     Deco(PrimitiveType.Cube, props, "Stream Water", f + Vector3.up * 0.25f, new Vector3(2.2f, 0.04f, 6.5f), water, Quaternion.LookRotation(dir));
                 }
             }
-            foreach (var (pos, name) in new[] { (new Vector3(BtmCaveLayout.CaveLake.x, BtmCaveLayout.CaveLake.y, BtmCaveLayout.CaveLake.z), "Lake Sound"), (new Vector3(-40, 0, 26), "Stream Sound"), (new Vector3(BtmCaveLayout.CavePit.x, BtmCaveLayout.CaveWaterY, BtmCaveLayout.CavePit.z), "Pit Sound") })
+            foreach (var (pos, name) in new[] { (new Vector3(BtmCaveLayout.CaveLake.x, BtmCaveLayout.CaveLake.y, BtmCaveLayout.CaveLake.z), "Lake Sound"), (new Vector3(-28, 0, 18), "Stream Sound"), (new Vector3(BtmCaveLayout.CavePit.x, BtmCaveLayout.CaveWaterY, BtmCaveLayout.CavePit.z), "Pit Sound") })
             {
                 var go = new GameObject(name);
                 go.transform.SetParent(props, false);
@@ -251,9 +251,26 @@ namespace SnowmanImprection.EditorTools
             prev.LookAt(root.TransformPoint(new Vector3(BtmCaveLayout.CavePit.x, chasm.floor - 2f, BtmCaveLayout.CavePit.z)));
             map.previewPoint = prev;
 
-            map.ambientLight = new Color(0.05f, 0.055f, 0.07f);
-            map.fog = true; map.fogColor = new Color(0.015f, 0.018f, 0.025f); map.fogDensity = 0.02f;
-            map.viewDistance = 120f;
+            // ---- glowing crystal clusters halfway along every tunnel: light to move by, and landmarks
+            int tunnelNo = 0;
+            foreach (var t in BtmCaveLayout.CaveTunnels)
+            {
+                var mid = t.pts.Length > 2 ? t.pts[1] : (t.pts[0] + t.pts[1]) * 0.5f;
+                if (BtmCaveLayout.CaveSdf(mid) > -1f) continue;
+                var f = BtmCaveLayout.CaveHit(mid, Vector3.down, 30f);
+                var side = Vector3.Cross((t.pts[t.pts.Length - 1] - t.pts[0]).normalized, Vector3.up).normalized;
+                var wallAt = BtmCaveLayout.CaveHit(f + Vector3.up * 0.8f, (tunnelNo % 2 == 0 ? side : -side), 20f);
+                var m = tunnelNo % 3 == 0 ? purple : blue;
+                for (int k = 0; k < 4; k++) Crystal(wallAt + new Vector3(R(-0.8f, 0.8f), R(-0.6f, 0.2f), R(-0.8f, 0.8f)), R(0.6f, 1.4f), m, Vector3.up);
+                BtmLight(lights, "Tunnel Crystal Light " + tunnelNo, wallAt + Vector3.up * 1.6f, tunnelNo % 3 == 0 ? new Color(0.7f, 0.45f, 1f) : new Color(0.4f, 0.75f, 1f), 2.2f, 14f);
+                tunnelNo++;
+            }
+
+            map.ambientSky = new Color(0.07f, 0.075f, 0.1f);
+            map.ambientLight = new Color(0.065f, 0.07f, 0.09f);
+            map.ambientGround = new Color(0.04f, 0.04f, 0.05f);
+            map.fog = true; map.fogColor = new Color(0.02f, 0.025f, 0.035f); map.fogDensity = 0.016f;
+            map.viewDistance = 110f;
             map.ambienceLoop = "Cave_Ambience"; map.ambienceVolume = 0.5f;
             map.randomSoundSets = new[] { "Cave_Drip", "Cave_Rock" }; map.randomSoundGap = new Vector2(3f, 9f);
             FinishMap(map, AudioReverbPreset.Cave);
