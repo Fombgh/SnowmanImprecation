@@ -71,7 +71,7 @@ namespace SnowmanImprection.World
             if (!moon) moon = RenderSettings.sun;
             now = Copy(forest);
             mask = Physics.DefaultRaycastLayers;
-            foreach (var n in new[] { "Player", "Monster" }) { int l = LayerMask.NameToLayer(n); if (l >= 0) mask &= ~(1 << l); }
+            foreach (var n in new[] { "Player", "PlayerBody", "Monster" }) { int l = LayerMask.NameToLayer(n); if (l >= 0) mask &= ~(1 << l); }
             RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Trilight;
             RenderSettings.fog = true;
             RenderSettings.fogMode = FogMode.ExponentialSquared;

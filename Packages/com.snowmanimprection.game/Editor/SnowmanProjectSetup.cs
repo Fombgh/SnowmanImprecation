@@ -6,7 +6,7 @@
 //     and for Android (Quest 2, 3, 3S), loaded when Play starts.
 //   * OpenXR controller profiles: Oculus Touch, Meta Quest Touch Pro / Plus, Valve Index, HTC Vive,
 //     Khronos Simple, and Steam Frame if Valve's OpenXR package is installed. Meta Quest Support on Android.
-//   * Layers Player, Monster and BossOnly. BossOnly (the boss-pen bars and invisible walls) blocks
+//   * Layers Player, Monster, BossOnly and PlayerBody (other players' solid snowmen). BossOnly (the boss-pen bars and invisible walls) blocks
 //     players but lets monsters through.
 //   * What OpenXR checks before it starts in Play mode: Lock Input to Game View, Linear colour space.
 //   * Steam Frame: Play mode goes through SteamVR, and Valve's OpenXR Utilities (Steam Frame
@@ -32,6 +32,8 @@ namespace SnowmanImprection.EditorTools
         public const string PlayerLayer = "Player";
         public const string MonsterLayer = "Monster";
         public const string BossOnlyLayer = "BossOnly";
+        /// Other players' solid snowman heads/bodies (SnowmanAvatar). Climbable, but monster AI ignores it.
+        public const string PlayerBodyLayer = "PlayerBody";
 
         const string OpenXRLoaderType = "UnityEngine.XR.OpenXR.OpenXRLoader";
 
@@ -109,6 +111,7 @@ namespace SnowmanImprection.EditorTools
             EnsureLayer(PlayerLayer, r);
             int monster = EnsureLayer(MonsterLayer, r);
             int bossOnly = EnsureLayer(BossOnlyLayer, r);
+            EnsureLayer(PlayerBodyLayer, r);
             if (monster > 0 && bossOnly > 0 && !Physics.GetIgnoreLayerCollision(monster, bossOnly))
             {
                 Physics.IgnoreLayerCollision(monster, bossOnly, true);

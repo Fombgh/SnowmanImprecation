@@ -79,7 +79,7 @@ namespace SnowmanImprection.Monsters
             // find the floor below its body (it may be on a wall or the ceiling)
             Vector3 from = (hips ? hips.position : transform.position) + Vector3.up * 0.2f;
             int mask = Physics.DefaultRaycastLayers;
-            foreach (var n in new[] { "Player", "Monster", "BossOnly" }) { int l = LayerMask.NameToLayer(n); if (l >= 0) mask &= ~(1 << l); }
+            foreach (var n in new[] { "Player", "PlayerBody", "Monster", "BossOnly" }) { int l = LayerMask.NameToLayer(n); if (l >= 0) mask &= ~(1 << l); }
             Vector3 floor = Physics.Raycast(from, Vector3.down, out var hit, 40f, mask, QueryTriggerInteraction.Ignore) ? hit.point : transform.position;
 
             // on its back: up = world down, body resting on the floor

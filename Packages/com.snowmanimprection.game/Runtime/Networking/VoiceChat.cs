@@ -248,6 +248,17 @@ namespace SnowmanImprection.Net
             }
         }
 
+        // The game's master volume (GameSounds.MasterVolume, on the AudioListener) turns everything down;
+        // voices get that loudness back here so only the game's own sounds got quieter. Loud peaks are
+        // rounded off softly instead of clipping.
+        static readonly float VoiceGain = 1f / SnowmanImprection.Audio.GameSounds.MasterVolume;
+        static float Boost(float x)
+        {
+            float y = x * VoiceGain;
+            float a = y < 0f ? -y : y;
+            return a <= 0.6f ? y : Math.Sign(y) * (0.6f + 0.4f * (float)Math.Tanh((a - 0.6f) / 0.4f));
+        }
+
         // audio thread
         void Fill(RemoteVoice r, float[] data)
         {
@@ -256,7 +267,7 @@ namespace SnowmanImprection.Net
                 if (!r.Started && r.Count >= PlayRate * 6 / 100) r.Started = true; // 60 ms jitter buffer
                 for (int i = 0; i < data.Length; i++)
                 {
-                    if (r.Started && r.Count > 0) { data[i] = r.Ring[r.Read]; r.Read = (r.Read + 1) % r.Ring.Length; r.Count--; }
+                    if (r.Started && r.Count > 0) { data[i] = Boost(r.Ring[r.Read]); r.Read = (r.Read + 1) % r.Ring.Length; r.Count--; }
                     else { data[i] = 0f; r.Started = false; }
                 }
             }

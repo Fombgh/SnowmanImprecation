@@ -126,6 +126,7 @@ namespace SnowmanImprection.BeTheMonster
             if (!avatar) return;
             if (SnowmanNetwork.Instance && SnowmanNetwork.Instance.IsBlocked(PeerId)) visible = false; // blocked stays hidden
             foreach (var rend in avatar.GetComponentsInChildren<Renderer>(true)) rend.enabled = visible;
+            avatar.SetBodyCollision(visible); // a hidden snowman (monster, eliminated, blocked) can't be bumped or stood on
         }
 
         void ShowMonster(int type)

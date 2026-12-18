@@ -18,8 +18,16 @@ namespace SnowmanImprection.Audio
         static AudioSource[] pool;
         static int next;
 
+        /// Overall game loudness (0..1). Everything the game plays goes through Unity's AudioListener, so this
+        /// turns every sound effect, ambience, monster and jumpscare down together. Voice chat is boosted back
+        /// by the same amount in VoiceChat, so other players sound as loud as before.
+        public const float MasterVolume = 0.35f;
+
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetStatics() { clips.Clear(); sets.Clear(); pool = null; next = 0; }
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
+        static void ApplyMasterVolume() => AudioListener.volume = MasterVolume;
 
         /// One clip by name (e.g. "Shop_Generate"). Null if it isn't there.
         public static AudioClip Get(string name)

@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.28.1 - 2026-12-18
+- **Your snowman's body turns with your head.** The body used to lag behind and only turn once your head was 60°
+  off; now it always faces where you look (SnowmanAvatar: Max Neck Twist 0, Body Turn Speed 1440).
+- **Other players are solid.** Every other player's snowman has a solid head and body (two spheres on a new
+  PlayerBody layer that follow the model), so you bump into them, can climb on them and stand on their heads.
+  They turn off while that snowman is hidden (they're the monster, eliminated or blocked). Monster AI, monster
+  sight, nav mesh baking and the ambience ignore the PlayerBody layer, so nothing else changes for them.
+  Set Up Project For VR / Build Game Scene adds the layer.
+- **Faster running.** Gorilla arm launches are stronger: top speed 6.5 → 7.8 m/s, launch multiplier 1.1 → 1.25.
+  Be the Monster's gorilla-arm monsters scale on top of this, so they stay faster than survivors.
+- **Much quieter game.** Everything the game plays (sound effects, ambience, monsters, jumpscares, heartbeat) is
+  at 35% of its old loudness (GameSounds.MasterVolume, applied to the AudioListener). Voice chat is boosted back
+  by the same amount, so other players sound as loud as before.
+- **Run Build Game Scene again** (it rebuilds the remote player prefab and player settings).
+
 ## 0.28.0 - 2026-12-18
 Be the Monster, round 2. **Run Build Game Scene again after updating** (it rebuilds the lobby, the three maps, the
 new textures and the monsters). Details in Docs/BeTheMonster.md.

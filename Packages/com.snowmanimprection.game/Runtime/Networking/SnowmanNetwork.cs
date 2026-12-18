@@ -287,6 +287,7 @@ namespace SnowmanImprection.Net
         void ApplyBlock(RoomPeer p)
         {
             if (p.Avatar) foreach (var r in p.Avatar.GetComponentsInChildren<Renderer>(true)) r.enabled = !p.Blocked;
+            if (p.Avatar && p.Avatar.avatar) p.Avatar.avatar.SetBodyCollision(!p.Blocked);
             if (VoiceChat.Instance) VoiceChat.Instance.SetPlayerMuted(p.Id, p.Blocked);
         }
 
