@@ -43,7 +43,7 @@ namespace SnowmanImprection.Monsters
         public static LayerMask DefaultBlockers()
         {
             int mask = Physics.DefaultRaycastLayers;
-            foreach (var n in new[] { "Player", "Monster", "BossOnly" })
+            foreach (var n in new[] { "Player", "PlayerBody", "Monster", "BossOnly" })
             {
                 int l = LayerMask.NameToLayer(n);
                 if (l >= 0) mask &= ~(1 << l);

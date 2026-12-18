@@ -126,6 +126,7 @@ namespace SnowmanImprection.EditorTools
             int playerLayer = SnowmanProjectSetup.EnsureLayer(SnowmanProjectSetup.PlayerLayer);
             int monsterLayer = SnowmanProjectSetup.EnsureLayer(SnowmanProjectSetup.MonsterLayer);
             int bossOnlyLayer = SnowmanProjectSetup.EnsureLayer(SnowmanProjectSetup.BossOnlyLayer);
+            SnowmanProjectSetup.EnsureLayer(SnowmanProjectSetup.PlayerBodyLayer);
 
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
 
@@ -940,8 +941,8 @@ namespace SnowmanImprection.EditorTools
             g.maxArmLength = 1.5f;
             g.unStickDistance = 1f;
             g.velocityLimit = 0.4f;
-            g.maxJumpSpeed = 6.5f;
-            g.jumpMultiplier = 1.1f;
+            g.maxJumpSpeed = 7.8f;   // was 6.5: survivors run faster (Be the Monster monsters scale on top of this)
+            g.jumpMultiplier = 1.25f; // was 1.1
             g.minimumRaycastDistance = 0.05f;
             g.defaultSlideFactor = 0.03f;
             g.defaultPrecision = 0.995f;

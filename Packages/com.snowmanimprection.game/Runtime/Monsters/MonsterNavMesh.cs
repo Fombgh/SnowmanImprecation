@@ -32,7 +32,7 @@ namespace SnowmanImprection.Monsters
         [Tooltip("Tallest step it can climb (metres).")]
         [Min(0f)] public float stepHeight = 0.5f;
         [Tooltip("Layers that are never walkable (in addition to triggers).")]
-        public string[] ignoreLayers = { "Player", "Monster", "BossOnly", "Ignore Raycast", "UI" };
+        public string[] ignoreLayers = { "Player", "PlayerBody", "Monster", "BossOnly", "Ignore Raycast", "UI" };
         [Tooltip("Area to bake. Zero size = around every collider in the scene.")]
         public Bounds bounds;
 

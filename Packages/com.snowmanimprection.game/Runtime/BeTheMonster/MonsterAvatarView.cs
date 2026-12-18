@@ -40,7 +40,7 @@ namespace SnowmanImprection.BeTheMonster
 
         void Build()
         {
-            groundMask = ~((1 << 2) | (1 << Mathf.Max(0, LayerMask.NameToLayer("Player"))));
+            groundMask = ~((1 << 2) | (1 << Mathf.Max(0, LayerMask.NameToLayer("Player"))) | (1 << Mathf.Max(0, LayerMask.NameToLayer("PlayerBody"))));
             round = BtmRound.Instance;
             if (round) { round.OnPunched += Punched; round.OnGrabbed += Grabbed; round.OnDoorImpact += DoorHit; lastPhase = round.State.Phase; }
             float size = PlayerSize.Current;

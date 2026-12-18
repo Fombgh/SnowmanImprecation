@@ -28,9 +28,14 @@ namespace SnowmanImprection.Player
         [Tooltip("Your own head is hidden (only its shadow is drawn) so the hat and nose don't block your view.")]
         public bool isLocalPlayer = true;
         [Tooltip("How fast the body turns to face where the head looks (degrees/second).")]
-        public float bodyTurnSpeed = 220f;
-        [Tooltip("Head can turn this far before the body is dragged along.")]
-        public float maxNeckTwist = 60f;
+        public float bodyTurnSpeed = 1440f;
+        [Tooltip("Head can turn this far before the body is dragged along. 0 = the body always turns with the head.")]
+        public float maxNeckTwist = 0f;
+
+        [Header("Body collision (other players' snowmen)")]
+        [Tooltip("Remote snowmen get solid head and body spheres (layer PlayerBody) so you can bump into them, " +
+                 "climb them and stand on their heads. Your own snowman never gets them.")]
+        public bool solidBody = true;
         [Tooltip("How much the body swings back behind the head when you look down (1 = fully, like a stiff snowman tipping " +
                  "over, so you never see your own body). Only the model moves; colliders and hitboxes are not touched.")]
         [Range(0f, 1f)] public float bodyFollowsLookDown = 1f;
@@ -68,6 +73,21 @@ namespace SnowmanImprection.Player
         Vector3 bodyFromEye; // in the yaw frame
         readonly Side left = new Side(), right = new Side();
         bool ready;
+        SphereCollider headCol, bodyCol;
+        bool collisionOn = true;
+
+        /// Real sizes from SourceArt/SnowmanPlayer/build_player.py (head radius 0.21 m, body radius 1.28 x that,
+        /// head centre to eye point 0.139 m); the eye distance measures the model's scale at runtime.
+        const float HeadRadius = 0.21f, BodyRadius = 0.269f, HeadToEye = 0.139f;
+        public const string BodyLayerName = "PlayerBody";
+
+        /// Turns this snowman's solid head/body on or off (off while it is hidden: a monster, eliminated, blocked).
+        public void SetBodyCollision(bool on)
+        {
+            collisionOn = on;
+            if (headCol) headCol.enabled = on;
+            if (bodyCol) bodyCol.enabled = on;
+        }
 
         public void SetMittens(float leftFingers, float leftThumb, float rightFingers, float rightThumb)
         {
@@ -189,6 +209,38 @@ namespace SnowmanImprection.Player
                 smr.updateWhenOffscreen = true; // bones move far from the import bounds
             ApplyLocalVisibility();
             ready = true;
+            if (solidBody && !isLocalPlayer) MakeBodyColliders();
+        }
+
+        void MakeBodyColliders()
+        {
+            // world size: model scale measured from the rest pose (works whatever scale the FBX imported at)
+            float k = eye && eye.name == "EyeCenter" ? Vector3.Distance(head.position, eye.position) / HeadToEye : transform.lossyScale.x;
+            if (k < 1e-3f) k = transform.lossyScale.x;
+            int layer = LayerMask.NameToLayer(BodyLayerName);
+            headCol = MakeSphere("HeadCollider", HeadRadius * k, layer);
+            bodyCol = MakeSphere("BodyCollider", BodyRadius * k, layer);
+            SetBodyCollision(collisionOn);
+            PlaceColliders();
+        }
+
+        SphereCollider MakeSphere(string name, float worldRadius, int layer)
+        {
+            // not a child of the snowman (its bones get scaled and tipped); follows the bones in LateUpdate
+            var go = new GameObject(name);
+            go.transform.SetParent(transform.parent ? transform.parent : transform, false);
+            if (layer >= 0) go.layer = layer;
+            var rb = go.AddComponent<Rigidbody>();
+            rb.isKinematic = true; rb.useGravity = false;
+            var c = go.AddComponent<SphereCollider>();
+            c.radius = worldRadius / Mathf.Max(1e-4f, go.transform.lossyScale.x);
+            return c;
+        }
+
+        void PlaceColliders()
+        {
+            if (headCol) headCol.transform.SetPositionAndRotation(head.position, Quaternion.identity);
+            if (bodyCol) bodyCol.transform.SetPositionAndRotation(body.position, Quaternion.identity);
         }
 
         void SetupSide(Side s, string sfx, Quaternion inv)
@@ -263,6 +315,7 @@ namespace SnowmanImprection.Player
             ApplyCurl(right.fingers, rf); ApplyCurl(right.thumb, rt);
 
             StretchArm(left); StretchArm(right);
+            PlaceColliders();
         }
 
         void PoseHand(Side s, Transform src, bool isLeft)

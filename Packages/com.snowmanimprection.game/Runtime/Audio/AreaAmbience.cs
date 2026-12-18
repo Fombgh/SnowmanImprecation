@@ -80,7 +80,7 @@ namespace SnowmanImprection.Audio
             src.volume = 0f;
             src.priority = 32;
             mask = Physics.DefaultRaycastLayers;
-            foreach (var n in new[] { "Player", "Monster" }) { int l = LayerMask.NameToLayer(n); if (l >= 0) mask &= ~(1 << l); }
+            foreach (var n in new[] { "Player", "PlayerBody", "Monster" }) { int l = LayerMask.NameToLayer(n); if (l >= 0) mask &= ~(1 << l); }
         }
 
         void Update()
