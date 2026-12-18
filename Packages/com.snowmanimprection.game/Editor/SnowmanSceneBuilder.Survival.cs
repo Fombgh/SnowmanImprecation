@@ -456,6 +456,8 @@ namespace SnowmanImprection.EditorTools
             g.holdRotation = new Vector3(20f, 0f, 0f);
             var torch = root.AddComponent<HandTorch>();
             torch.flameLight = l; torch.flame = flame.transform;
+            // shared with everyone in the room, and can go on your back
+            root.AddComponent<SnowmanImprection.Net.NetItem>().kind = "Torch";
             var prefab = PrefabUtility.SaveAsPrefabAsset(root, prefabPath);
             Object.DestroyImmediate(root);
             return prefab;

@@ -600,6 +600,8 @@ namespace SnowmanImprection.EditorTools
             g.grip = FindDeep(go.transform, "Pickaxe_Grip");
             // a weapon: 10 damage per swing that lands on a monster (PickaxeWeapon finds the prong tips itself)
             go.AddComponent<PickaxeWeapon>().damage = 10f;
+            // shared with everyone in the room, and can go on your back
+            go.AddComponent<SnowmanImprection.Net.NetItem>().kind = "Pickaxe";
             var prefab = PrefabUtility.SaveAsPrefabAsset(go, prefabPath);
             Object.DestroyImmediate(go);
             return prefab;

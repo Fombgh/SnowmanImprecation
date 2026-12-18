@@ -1,5 +1,31 @@
 # Changelog
 
+## 0.30.0 - 2026-12-18
+- **Shop TV with SHOP and SELL tabs.** The dispenser's small screen is now a big TV on a stand to the LEFT of the
+  shop box. Poke the tabs at the top with a mitten. Your coins show in the top right.
+  - SHOP: < and > pick the item, DISPENSE makes it in the box (items with a price now cost coins).
+  - SELL: OPEN DOOR slides the box's door up. Put ores and tools inside and let go; the TV shows what's inside and
+    what it's worth. SELL & CLOSE shuts the door and pays you (it also sells by itself after 60 s open).
+    SELL POCKET ORE sells the ore you already collected. Held or back-stashed tools are never sold. Sold tools
+    disappear for everyone (NetItem.DestroyEverywhere).
+  - Prices (Shop Box component): carbon 2, iron 5, gold 12 coins each. A tool pays its Sell Price; -1 = half its
+    shop price, so the free pickaxe and torch pay 0 (stops free-tool coin farming). Change them in the inspector.
+- New Wallet (coins, saved on the headset like the ore counts). The computer's SHOP tab uses it too.
+- **Run Build Game Scene again** to move the screen.
+
+## 0.29.0 - 2026-12-18
+- **Tools are shared with everyone in the room.** The pickaxe and the torch (NetItem on their prefabs) are no
+  longer only on your headset: when you take one out of the shop box, everyone gets it. Everyone sees it in your
+  mitten, on your back or lying where you dropped it, and anyone can pick it up when it's lying around (or still
+  in the box). Whoever grabbed it last runs it. If two players grab it at the same moment, one wins and the other
+  hand lets go. Late joiners get every item, and when a player leaves, what they had drops where they were.
+  Tools held or stashed by another player can't be taken off them.
+- **Back stash.** Let go of a tool with your hand behind your shoulder and it clips onto your back (left hand over
+  the left shoulder, right hand over the right, so two tools fit). Reach over your shoulder and grab to take it
+  back. Other players see the tools on your back. (SnowmanAvatar.BackAnchor; Grabbable gains Locked, LastHand and
+  grabRadiusBonus.)
+- New network message 10 (Item). **Run Build Game Scene again** (it rebuilds the pickaxe and torch prefabs with NetItem).
+
 ## 0.28.2 - 2026-12-18
 - **Mine walls are natural stone and rock, not bricks.** The mines' tunnel and room walls used the new "stone
   blocks" texture, which looked like a brick wall. They now use a new CaveStone texture: lumpy rocks of different

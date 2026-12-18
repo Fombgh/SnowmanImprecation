@@ -88,11 +88,10 @@ namespace SnowmanImprection.Mining
             }
         }
 
-        /// Sold in the shop box: gone for good (no pickup).
-        public void RemoveSold()
+        /// Sold in the shop box: the ore field forgets it (the shop then destroys the object).
+        public void ForgetSold()
         {
             if (field) field.ItemExpired(this);
-            Destroy(gameObject);
         }
 
         // ------------------------------------------------------------------ "+1 Gold ore" text

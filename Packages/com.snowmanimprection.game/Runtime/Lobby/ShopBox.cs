@@ -6,11 +6,11 @@
 // The door is two panels inside the front wall: the lower one (ShopBox_Door) rises, picks up the upper
 // one (ShopBox_Door2) and both stop inside the housing above the opening, below the roof.
 // Parts are found by name: ShopBox_Door, ShopBox_Door2, ShopBox_ItemSpawn, ShopBox_Lamp, ShopBox_ReadyLight.
-// Each player gets their own item (it isn't shared over the network yet).
+// The item is shared with everyone in the room (NetItem on the prefab), so anyone can take it out.
 //
 // Selling (the shop TV's SELL tab): OpenForSelling() slides the door up and leaves it open. Put ores and
 // tools inside (let go of them in the compartment), then SellAndClose() shuts the door, takes everything
-// inside and pays coins into the Wallet. Ore prices are below; a tool pays its sellPrice.
+// inside (for everyone in the room, NetItem.DestroyEverywhere) and pays coins into your Wallet.
 
 using System.Collections;
 using System.Collections.Generic;
@@ -148,7 +148,7 @@ namespace SnowmanImprection.Lobby
 
             // wait until it's taken (grabbed and carried out) or gone
             var grab = waiting ? waiting.GetComponent<Grabbable>() : null;
-            while (waiting && !(grab && grab.IsHeld && Vector3.Distance(waiting.transform.position, itemSpawn.position) > 1f))
+            while (waiting && !(grab && (grab.IsHeld || grab.Locked) && Vector3.Distance(waiting.transform.position, itemSpawn.position) > 1f))
                 yield return null;
             if (waiting && waiting.GetComponent<Rigidbody>() is { } r2 && !grab) r2.isKinematic = false;
             waiting = null;
@@ -200,8 +200,8 @@ namespace SnowmanImprection.Lobby
             foreach (var (go, value) in ItemsInside())
             {
                 coins += value; pieces++;
-                if (go.GetComponent<OreItem>() is { } ore) ore.RemoveSold();
-                else Destroy(go);
+                if (go.GetComponent<OreItem>() is { } ore) ore.ForgetSold();
+                SnowmanImprection.Net.NetItem.DestroyEverywhere(go); // plain Destroy when it isn't networked
             }
             if (pieces > 0)
             {
@@ -246,7 +246,13 @@ namespace SnowmanImprection.Lobby
             inside.Clear();
             if (!body) { var t = Find("ShopBox_Body"); if (t) { body = t.GetComponent<Renderer>(); bodyMesh = t.GetComponent<MeshFilter>()?.sharedMesh; } }
             var seen = new HashSet<GameObject>();
-            foreach (var g in FindObjectsOfType<Grabbable>()) Consider(g.gameObject, g.IsHeld, seen);
+            foreach (var g in FindObjectsOfType<Grabbable>())
+            {
+                var ni = g.GetComponent<SnowmanImprection.Net.NetItem>();
+                // not while someone holds it or wears it on their back
+                bool busy = g.IsHeld || (ni && ni.Current != SnowmanImprection.Net.NetItem.Mode.Free);
+                Consider(g.gameObject, busy, seen);
+            }
             foreach (var o in FindObjectsOfType<OreItem>()) Consider(o.gameObject, o.GetComponent<Grabbable>() is { IsHeld: true }, seen);
             return inside;
         }
