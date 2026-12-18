@@ -260,7 +260,7 @@ namespace SnowmanImprection.EditorTools
                 var t = map ? FindDeep(map, n) : null;
                 if (t && t != slushSpawn) forestSpots.Add(t);
             }
-            forestSpots.AddRange(ForestZombieSpots(map, 3));
+            forestSpots.AddRange(ForestZombieSpots(map, 3 + 10)); // Anthony (0.32.0): 10 more zombies in the forest
             int forestZombie = 0;
             foreach (var spot in forestSpots)
             {
@@ -271,6 +271,8 @@ namespace SnowmanImprection.EditorTools
                 var zs = z.GetComponent<SnowmanImprection.Monsters.SlushcrawlerSpread>();
                 if (zs) zs.zombieTemplate = slushTemplate;
             }
+            // ---- killed monsters come back at their spawn after a while, once no player is near (MonsterRespawner)
+            BuildMonsterRespawner(monsters);
             SetLayer(monsters.gameObject, monsterLayer);
 
             // ---- ores on the deep mine walls (pickaxe breaks them, they drop ore items and grow back after 5 min)
@@ -757,6 +759,34 @@ namespace SnowmanImprection.EditorTools
             var spots = map ? map.GetComponentsInChildren<Transform>(true).Where(t => t.name.StartsWith("SpiderSpawn_")).OrderBy(t => t.name).ToList() : new List<Transform>();
             if (spots.Count == 0) spots.Add(map ? FindDeep(map, "MonsterSpawn_Forest_2") : null);
             return spots;
+        }
+
+        /// Every monster that can be killed (has MonsterHealth) gets a respawn slot: an inactive copy of it as it
+        /// is now (fresh, at its spawn), which MonsterRespawner clones when the monster has been dead a while and
+        /// no player is near the spawn. Zombies spawned by infection aren't in the scene yet, so they never respawn.
+        static void BuildMonsterRespawner(Transform monsters)
+        {
+            var live = new List<GameObject>();
+            foreach (Transform c in monsters)
+                if (c.gameObject.activeSelf && c.GetComponent<SnowmanImprection.Monsters.MonsterHealth>()) live.Add(c.gameObject);
+            if (live.Count == 0) return;
+            var holder = new GameObject("Monster Respawn Templates (inactive)");
+            holder.transform.SetParent(monsters, false);
+            holder.SetActive(false); // nothing under here ever wakes up; copies are made from it
+            var go = new GameObject("Monster Respawner");
+            go.transform.SetParent(monsters, false);
+            go.AddComponent<NetEntity>();
+            var r = go.AddComponent<SnowmanImprection.Monsters.MonsterRespawner>();
+            var slots = new List<SnowmanImprection.Monsters.MonsterRespawner.Slot>();
+            foreach (var m in live)
+            {
+                var copy = Object.Instantiate(m, m.transform.position, m.transform.rotation, holder.transform);
+                copy.name = m.name;
+                copy.SetActive(false); // so a runtime clone starts asleep and gets its network id before it wakes
+                slots.Add(new SnowmanImprection.Monsters.MonsterRespawner.Slot { monster = m, template = copy });
+            }
+            r.slots = slots.ToArray();
+            Debug.Log($"[Snowman] {slots.Count} monsters will respawn when killed.");
         }
 
         static GameObject PlaceMonster(Transform parent, string assetPath, Transform at)

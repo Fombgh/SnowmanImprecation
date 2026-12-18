@@ -305,6 +305,8 @@ namespace SnowmanImprection.EditorTools
             var avoid = map.GetComponentsInChildren<Transform>(true).Where(t => t.name.StartsWith("MonsterSpawn_Forest")).Select(t => t.position).ToList();
             var spawn = FindDeep(map, "PlayerSpawn");
             var spots = ForestSpots(map, count * 6, 30f, 1f, avoid, 25f, 777);
+            if (spots.Count < count) spots = ForestSpots(map, count * 6, 18f, 1f, avoid, 18f, 777); // not enough room 30 m apart
+            if (spots.Count < count) Debug.LogWarning($"[Snowman] Only found room for {spots.Count} of {count} forest zombies.");
             // furthest from the tower first, so the area round the tower stays a little safer
             if (spawn) spots = spots.OrderByDescending(s => Flat(s.pos - spawn.position).magnitude).ToList();
             var parent = new GameObject("Forest Zombie Spots").transform;
