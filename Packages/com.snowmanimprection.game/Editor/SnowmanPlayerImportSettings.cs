@@ -1,5 +1,7 @@
 // Snowman Imprection - import settings for the "Snowman Player" sample: *_Normal textures become
 // normal maps and the textures tile (first import only), and the model keeps all its bones (always).
+// The meshes stay readable: Be the Monster dents snowmen where they're punched, bulges their eyes when they talk
+// and cuts them into pieces (BtmSnowmanMesh, BtmCarnage), which needs the vertices on the CPU.
 
 using UnityEditor;
 
@@ -7,6 +9,9 @@ namespace SnowmanImprection.EditorTools
 {
     class SnowmanPlayerImportSettings : AssetPostprocessor
     {
+        // a new number makes Unity import the model again with the settings below (readable meshes since 0.33.0)
+        public override uint GetVersion() => 2;
+
         static bool InPlayer(string path) => path.Replace('\\', '/').Contains("/SnowmanPlayer/");
 
         // Every time (not just the first import): Unity's "Strip Bones" would delete the helper bones
@@ -16,6 +21,7 @@ namespace SnowmanImprection.EditorTools
             if (!InPlayer(assetPath)) return;
             var m = (ModelImporter)assetImporter;
             m.optimizeBones = false;
+            m.isReadable = true;
             m.optimizeGameObjects = false;
             m.importNormals = ModelImporterNormals.Import;
             m.animationType = ModelImporterAnimationType.Generic;

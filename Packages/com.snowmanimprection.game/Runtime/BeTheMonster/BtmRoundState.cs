@@ -118,6 +118,8 @@ namespace SnowmanImprection.BeTheMonster
         public bool InRound => Phase == BtmPhase.HeadStart || Phase == BtmPhase.Hunt || Phase == BtmPhase.RoundOver;
         /// The lobby's vote and start countdown (30 s in all).
         public bool Voting => Phase == BtmPhase.VoteMap || Phase == BtmPhase.VoteMode || Phase == BtmPhase.Starting;
+        /// Players with a part in this round (the monster(s) and survivors, eliminated or not).
+        public int PlayersInRound { get { int n = 0; foreach (var p in Players) if (p.Role != BtmRole.None) n++; return n; } }
         public int SurvivorsTotal { get { int n = 0; foreach (var p in Players) if (p.Role == BtmRole.Survivor) n++; return n; } }
         public int SurvivorsAlive { get { int n = 0; foreach (var p in Players) if (p.AliveSurvivor) n++; return n; } }
 

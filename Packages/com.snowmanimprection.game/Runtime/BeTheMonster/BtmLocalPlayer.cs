@@ -46,6 +46,7 @@ namespace SnowmanImprection.BeTheMonster
         public bool IsMonsterForm => IsMonster && !me.Disguised;
         public MonsterDefinition MyMonster => IsMonster ? round.MonsterOf(BtmPlayers.LocalId) : null;
         public bool InArena { get; private set; }
+        public SnowmanAvatar Avatar => avatar;
 
         BtmRound round;
         BtmPlayerEntry me;
@@ -110,6 +111,8 @@ namespace SnowmanImprection.BeTheMonster
             if (Instance == this) Instance = null;
             LocomotionOverride.DesktopWalkingBlocked = false;
             BtmAtmosphere.NightVision = false;
+            IgnoreSurvivorBodies(false);
+            BtmWebRope.For(BtmPlayers.LocalId).Hide();
             SetDeadArms(0);
             if (round)
             {
@@ -134,7 +137,7 @@ namespace SnowmanImprection.BeTheMonster
             bool voting = s.Phase == BtmPhase.VoteMap;
             if (voting && !wasVoting) { BtmPrefs.MapVote = 255; BtmPrefs.ModeVote = 255; prefsDirty = true; }
             wasVoting = voting;
-            if (old.RoundId != s.RoundId || (!s.InRound && old.InRound)) { BtmGore.ClearAll(); BtmAbilities.ClearAll(); }
+            if (old.RoundId != s.RoundId || (!s.InRound && old.InRound)) { BtmGore.ClearAll(); BtmAbilities.ClearAll(); BtmCarnage.ClearAll(); }
             Place(s);
         }
 
@@ -292,12 +295,105 @@ namespace SnowmanImprection.BeTheMonster
             ApplyGorillaBoost(monsterForm ? def : null, alive && me.Role == BtmRole.Survivor);
 
             // ---- buttons
-            if (monsterForm && s.Phase == BtmPhase.Hunt && def != null && def.ability != BtmAbility.None && BtmInput.AbilityPressed) UseAbility(def);
+            if (monsterForm && s.Phase == BtmPhase.Hunt && def != null && def.ability != BtmAbility.None) AbilityButton(def);
+            else { abilityDownAt = -1f; if (joy.Roping) joy.StopRope(); }
+            IgnoreSurvivorBodies(monsterForm || Mode == Control.Held);
+            UpdateRopeAndCrawl(monsterForm);
             if (monster && s.Mode == BtmMode.Shapeshifter && (s.Phase == BtmPhase.Hunt || s.Phase == BtmPhase.HeadStart) && BtmInput.ShiftPressed) round.ClaimShift();
 
             UpdateHeartbeat(s, alive && me.Role == BtmRole.Survivor);
             FallRescue(s);
             if (s.InRound) Place(s); // catches a missed state change
+        }
+
+        // ================================================================== ability button: tap / hold
+        float abilityDownAt = -1f;
+        const float HoldSeconds = 0.25f;
+
+        /// Frost: press. Web: a tap (let go within a quarter second) throws the web ball; holding shoots a rope.
+        void AbilityButton(MonsterDefinition def)
+        {
+            if (def.ability != BtmAbility.WebShot || Mode != Control.Joystick)
+            {
+                if (BtmInput.AbilityPressed) UseAbility(def);
+                return;
+            }
+            if (BtmInput.AbilityPressed) abilityDownAt = Time.time;
+            if (abilityDownAt < 0f) return;
+            if (BtmInput.AbilityHeld)
+            {
+                if (!joy.Roping && Time.time - abilityDownAt >= HoldSeconds) { ShootRope(); if (!joy.Roping) abilityDownAt = -1f; }
+                return;
+            }
+            // let go
+            if (joy.Roping) joy.StopRope();
+            else if (Time.time - abilityDownAt < HoldSeconds) UseAbility(def);
+            abilityDownAt = -1f;
+        }
+
+        void ShootRope()
+        {
+            float size = PlayerSize.Current;
+            var hand = Loco.rightHandVisual ? Loco.rightHandVisual : Loco.rightController;
+            Vector3 dir = Loco.rightController ? Loco.rightController.forward : Loco.head.forward;
+            Vector3 from = hand ? hand.position : Loco.head.position;
+            if (Physics.SphereCast(from, 0.08f * size, dir, out var hit, 45f * size, Loco.climbableLayers, QueryTriggerInteraction.Ignore))
+            {
+                joy.StartRope(hit.point);
+                BtmWebRope.Splat(hit.point, hit.normal, size);
+                GameSounds.PlayAt(GameSounds.Get("Btm_WebShoot"), from, 0.7f, 2f * size, 25f * size);
+                BtmUi.Buzz(false, 0.9f, 0.12f);
+            }
+            else BtmUi.Buzz(false, 0.2f, 0.05f); // nothing in reach to stick to
+        }
+
+        /// Rope line + wall-crawl pose for your own monster, and tell everyone when either changes.
+        byte sentMove; float nextMoveSend;
+        void UpdateRopeAndCrawl(bool monsterForm)
+        {
+            bool joyOn = monsterForm && joy.enabled;
+            byte flags = (byte)((joyOn && joy.Roping ? 1 : 0) | (joyOn && joy.Crawling ? 2 : 0));
+            if (flags != sentMove || ((flags & 1) != 0 && Time.time > nextMoveSend))
+            {
+                sentMove = flags;
+                nextMoveSend = Time.time + 1.5f;
+                round.ClaimMove(flags, joy.RopeAnchor);
+            }
+            var hand = Loco.rightHandVisual ? Loco.rightHandVisual : Loco.rightController;
+            var rope = BtmWebRope.For(BtmPlayers.LocalId);
+            if ((flags & 1) != 0 && hand)
+            {
+                Vector3 start = hand.position;
+                if (myMonster && myMonster.Rig && myMonster.Rig.HandBone(false)) start = myMonster.Rig.HandBone(false).position;
+                rope.Show(start, joy.RopeAnchor, PlayerSize.Current);
+            }
+            else rope.Hide();
+            if (myMonster && myMonster.Rig) myMonster.Rig.SurfaceUp = (flags & 2) != 0 ? joy.CrawlNormal : Vector3.zero;
+        }
+
+        /// A monster (and a survivor being carried) doesn't touch survivors' solid bodies: they'd fight its hands
+        /// and the held survivor in its claw (the shaking when you pick someone up). Survivors still stand on each other.
+        bool ignoringBodies; int bodyLayer = -2, savedClimb, savedGorilla;
+        void IgnoreSurvivorBodies(bool on)
+        {
+            if (on == ignoringBodies) return;
+            if (bodyLayer == -2) bodyLayer = LayerMask.NameToLayer(SnowmanAvatar.BodyLayerName);
+            if (bodyLayer < 0) return;
+            ignoringBodies = on;
+            int bit = 1 << bodyLayer;
+            if (on)
+            {
+                savedClimb = Loco.climbableLayers; Loco.climbableLayers = Loco.climbableLayers & ~bit;
+                if (gorilla) { savedGorilla = gorilla.locomotionEnabledLayers; gorilla.locomotionEnabledLayers = gorilla.locomotionEnabledLayers & ~bit; }
+            }
+            else
+            {
+                Loco.climbableLayers = Loco.climbableLayers | (savedClimb & bit);
+                if (gorilla) gorilla.locomotionEnabledLayers = gorilla.locomotionEnabledLayers | (savedGorilla & bit);
+            }
+            int mine = gameObject.layer;
+            foreach (var c in GetComponentsInChildren<Collider>(true)) if (c.gameObject.layer != bodyLayer) Physics.IgnoreLayerCollision(c.gameObject.layer, bodyLayer, on);
+            if (mine >= 0 && mine != bodyLayer) Physics.IgnoreLayerCollision(mine, bodyLayer, on);
         }
 
         void UseAbility(MonsterDefinition def)
@@ -422,6 +518,9 @@ namespace SnowmanImprection.BeTheMonster
             Vector3 target = hand + Vector3.up * heldHeadAbove * PlayerSize.Current;
             Vector3 delta = target - Loco.head.position;
             if (delta.sqrMagnitude > 25f * PlayerSize.Current * PlayerSize.Current) delta = delta.normalized * 5f * PlayerSize.Current; // a big jump = lag spike: catch up over a few frames
+            // glide after the hand instead of snapping to every network update (no jitter), but stay close
+            float k = 1f - Mathf.Exp(-22f * Time.deltaTime);
+            if (delta.sqrMagnitude < 0.6f * 0.6f * PlayerSize.Current * PlayerSize.Current) delta *= k;
             transform.position += delta;
             body.position = transform.position;
         }
@@ -452,10 +551,12 @@ namespace SnowmanImprection.BeTheMonster
 
         // ================================================================== falling out of the world
         float stuckFor;
+        Vector3 lastHead; bool haveLastHead;
         void FallRescue(BtmRoundState s)
         {
-            if (teleporting || Mode == Control.Held) return;
+            if (teleporting || Mode == Control.Held) { haveLastHead = false; return; }
             float size = PlayerSize.Current;
+            AntiTunnel(size);
             Vector3 head = Loco.head.position;
             if (Time.time >= nextSafeCheck)
             {
@@ -480,6 +581,37 @@ namespace SnowmanImprection.BeTheMonster
             if (map && me != null && me.InRound) to = map.Spawn(me.Role == BtmRole.Monster && s.Mode != BtmMode.Shapeshifter, me.Spawn);
             else to = round.LobbySpawnFor(BtmPlayers.LocalId);
             if (to) { TeleportHead(to.position, to.eulerAngles.y); SetVelocity(Vector3.zero); }
+        }
+
+        /// Fast monsters can move further in one frame than a floor or wall is thick. The head's path since last
+        /// frame is swept; if it crossed a surface, you're put back on the near side of it and your speed into it
+        /// is taken away. (The arm locomotion checks this too, but not at Hoarclaw's speeds.)
+        void AntiTunnel(float size)
+        {
+            Vector3 head = Loco.head.position;
+            if (!haveLastHead) { lastHead = head; haveLastHead = true; return; }
+            Vector3 d = head - lastHead;
+            float len = d.magnitude;
+            Vector3 from = lastHead;
+            lastHead = head;
+            if (len < 0.12f * size || len > 6f * size) return; // still, or a teleport
+            float r = 0.08f * size;
+            if (Physics.CheckSphere(from, r * 0.5f, Loco.climbableLayers, QueryTriggerInteraction.Ignore)) return; // started inside: FallRescue handles it
+            if (!Physics.SphereCast(from, r, d / len, out var hit, len, Loco.climbableLayers, QueryTriggerInteraction.Ignore)) return;
+            Vector3 safe = from + d / len * Mathf.Max(0f, hit.distance - 0.02f * size) + hit.normal * 0.03f * size;
+            transform.position += safe - head;
+            body.position = transform.position;
+            lastHead = safe;
+            if (!body.isKinematic)
+            {
+#if UNITY_6000_0_OR_NEWER
+                var v = body.linearVelocity;
+#else
+                var v = body.velocity;
+#endif
+                float into = Vector3.Dot(v, hit.normal);
+                if (into < 0f) SetVelocity(v - hit.normal * into);
+            }
         }
 
         void Rescue(Vector3 root)

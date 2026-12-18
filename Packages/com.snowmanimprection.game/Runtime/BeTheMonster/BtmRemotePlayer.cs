@@ -26,7 +26,7 @@ namespace SnowmanImprection.BeTheMonster
         MonsterAvatarView monsterView;
         MonsterClaws leftClaw, rightClaw;
         int shownMonster = -1;
-        bool hidden;
+        bool hidden, bodySolid = true;
         float hideUntil;
         Transform stars;
         BtmRound round;
@@ -55,6 +55,7 @@ namespace SnowmanImprection.BeTheMonster
             SetSnowmanVisible(true);
             if (avatar) { var d = avatar.GetComponent<BtmSnowmanDamage>(); if (d) Destroy(d); }
             if (stars) Destroy(stars.gameObject);
+            if (ropeShown) BtmWebRope.For(PeerId).Hide();
         }
 
         void Eliminated(uint victim, ElimStyle style, Vector3 at, Vector3 dir, uint by)
@@ -83,6 +84,27 @@ namespace SnowmanImprection.BeTheMonster
             // ---- monster look
             int type = IsMonsterNow(out _) ? e.MonsterType : -1;
             if (type != shownMonster) ShowMonster(type);
+
+            // ---- web rope and wall crawl (Broodpincer)
+            byte moveFlags = 0; Vector3 anchor = default;
+            if (type >= 0 && round.MonsterMoves.TryGetValue(PeerId, out var mv)) { moveFlags = mv.flags; anchor = mv.anchor; }
+            var rope = (moveFlags & 1) != 0 || ropeShown ? BtmWebRope.For(PeerId) : null;
+            if ((moveFlags & 1) != 0 && np.rightHand)
+            {
+                Vector3 start = monsterView && monsterView.Rig && monsterView.Rig.HandBone(false) ? monsterView.Rig.HandBone(false).position : np.rightHand.position;
+                rope.Show(start, anchor, size);
+                ropeShown = true;
+            }
+            else if (ropeShown) { rope.Hide(); ropeShown = false; }
+            if (monsterView && monsterView.Rig)
+            {
+                if ((moveFlags & 2) != 0 && np.head)
+                {   // crawling: lie on the nearest surface to their head
+                    if (Time.time >= nextSurfaceProbe) { nextSurfaceProbe = Time.time + 0.1f; surfaceUp = NearestSurface(np.head.position, 1.6f * size); }
+                    monsterView.Rig.SurfaceUp = surfaceUp;
+                }
+                else monsterView.Rig.SurfaceUp = Vector3.zero;
+            }
 
             // ---- held: sit in the monster's hand
             if (e != null && e.HeldBy != 0 && e.AliveSurvivor && np.head &&
@@ -118,6 +140,30 @@ namespace SnowmanImprection.BeTheMonster
             bool hide = Time.time < hideUntil || type >= 0;
             if (hide != hidden) SetSnowmanVisible(!hide);
 
+            // ---- a held, knocked or webbed snowman isn't solid: its body sits in the monster's claw, and solid
+            // spheres there fight the monster's own hands and body (the "spazzing" when you pick someone up)
+            bool solid = !hidden && (e == null || (e.HeldBy == 0 && !knocked));
+            if (solid != bodySolid) { bodySolid = solid; if (avatar) avatar.SetBodyCollision(solid); }
+
+        }
+
+        bool ropeShown;
+        float nextSurfaceProbe;
+        Vector3 surfaceUp;
+        static readonly Vector3[] probes = { Vector3.down, Vector3.up, Vector3.forward, Vector3.back, Vector3.left, Vector3.right };
+        static int surfaceMask;
+
+        static Vector3 NearestSurface(Vector3 from, float reach)
+        {
+            if (surfaceMask == 0)
+            {
+                surfaceMask = ~(1 << 2);
+                foreach (var n in new[] { "Player", "PlayerBody", "Monster" }) { int l = LayerMask.NameToLayer(n); if (l >= 0) surfaceMask &= ~(1 << l); }
+            }
+            float best = float.MaxValue; Vector3 normal = Vector3.zero;
+            foreach (var d in probes)
+                if (Physics.Raycast(from, d, out var h, reach, surfaceMask, QueryTriggerInteraction.Ignore) && h.distance < best) { best = h.distance; normal = h.normal; }
+            return normal;
         }
 
         void SetSnowmanVisible(bool visible)
@@ -126,6 +172,7 @@ namespace SnowmanImprection.BeTheMonster
             if (!avatar) return;
             if (SnowmanNetwork.Instance && SnowmanNetwork.Instance.IsBlocked(PeerId)) visible = false; // blocked stays hidden
             foreach (var rend in avatar.GetComponentsInChildren<Renderer>(true)) rend.enabled = visible;
+            bodySolid = visible;
             avatar.SetBodyCollision(visible); // a hidden snowman (monster, eliminated, blocked) can't be bumped or stood on
         }
 

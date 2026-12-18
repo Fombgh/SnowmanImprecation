@@ -9,7 +9,10 @@
 //   * Spider rigs (Broodpincer): eight legs plant their feet on the ground and step by themselves, in two
 //     alternating groups, when the body moves away from them (raycasts, so they climb steps and slopes)
 //   * tails, abdomens and palps sway, and a crown bone can spin
-// On your own headset the head (and any "hide locally" bones) is shrunk away so you look out of the monster.
+// On your own headset you ARE the monster, first person: the parts around your eyes (head, neck, chest, shoulders:
+// MonsterDefinition.localCollapseBones) are folded away to a point below you, so only what you'd really see of
+// your own body is drawn: your arms reaching out to your hands, and your body and legs when you look down.
+// The arms also stretch a little so the monster's hands are always where your real hands are.
 // Bone names come from the MonsterDefinition, so a new monster only needs its names filled in.
 
 using System.Collections.Generic;
@@ -62,6 +65,9 @@ namespace SnowmanImprection.BeTheMonster
         public bool Grounded => grounded;
         public Transform Chest => spine ? spine : model;
         public Transform HandBone(bool l) => (l ? left : right)?.end;
+        Transform collapse; // your own headset: the folded-away parts all sit on this (scale 0) point
+        /// Wall crawl: the body lies flat against this surface (up = the surface's normal). Zero = normal standing.
+        public Vector3 SurfaceUp;
 
         /// Sets the rig up on `modelRoot` (the model copy, with no animation components). local = your own headset.
         public void Setup(MonsterDefinition d, Transform modelRoot, bool isLocal)
@@ -112,6 +118,34 @@ namespace SnowmanImprection.BeTheMonster
             foreach (var n in Split(def.swayBones)) foreach (var t in FindAll(n)) { sway.Add(t); swayRest.Add(t.localRotation); }
             spin = Find(def.spinBone);
             lastRoot = transform.position;
+            if (local) SetupFirstPerson();
+        }
+
+        /// Your own headset: every skinned mesh that uses a "collapse" bone gets its own bone list where those bones
+        /// are swapped for one scale-0 point below your eyes. Only the mesh is changed, not the skeleton, so the arms
+        /// (children of the chest) still move normally. Whole meshes named in localHideMeshes (eyes, skull) are hidden.
+        void SetupFirstPerson()
+        {
+            collapse = new GameObject("First Person Fold Point").transform;
+            collapse.SetParent(model, false);
+            collapse.localScale = Vector3.zero;
+            var fold = new HashSet<Transform>();
+            foreach (var n in Split(def.localCollapseBones)) foreach (var t in FindAll(n)) fold.Add(t);
+            if (head) fold.Add(head);
+            // never fold the arms (or anything under them)
+            foreach (var a in new[] { left, right })
+                if (a != null) foreach (var t in a.upper.GetComponentsInChildren<Transform>(true)) fold.Remove(t);
+            foreach (var smr in model.GetComponentsInChildren<SkinnedMeshRenderer>(true))
+            {
+                bool hideMesh = false;
+                foreach (var n in Split(def.localHideMeshes)) if (smr.name.Contains(n)) hideMesh = true;
+                if (hideMesh) { smr.enabled = false; continue; }
+                var b = smr.bones;
+                bool changed = false;
+                for (int i = 0; i < b.Length; i++) if (b[i] && fold.Contains(b[i])) { b[i] = collapse; changed = true; }
+                if (changed) { smr.bones = b; smr.updateWhenOffscreen = true; }
+                smr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; // no own-body shadow popping
+            }
         }
 
         static int LayerBit(string n) { int l = LayerMask.NameToLayer(n); return l >= 0 ? 1 << l : 0; }
@@ -176,6 +210,26 @@ namespace SnowmanImprection.BeTheMonster
             }
             Quaternion bodyRot = Quaternion.Euler(0, yaw, 0);
             Quaternion modelRot = bodyRot * Quaternion.FromToRotation(restFwdModel, Vector3.forward);
+            if (SurfaceUp.sqrMagnitude > 0.5f && Vector3.Angle(SurfaceUp, Vector3.up) > 20f)
+            {   // wall crawl: lie flat on the wall, belly to it, facing where you look along it
+                Vector3 n = SurfaceUp.normalized;
+                Vector3 f = Vector3.ProjectOnPlane(headRot * Vector3.forward, n);
+                if (f.sqrMagnitude < 1e-4f) f = Vector3.ProjectOnPlane(Vector3.up, n);
+                Quaternion surf = Quaternion.LookRotation(f.normalized, n);
+                modelRot = surf * Quaternion.FromToRotation(restFwdModel, Vector3.forward);
+                scale = eyeH / restEyeHeight;
+                model.localScale = Vector3.one * scale;
+                Vector3 rootW = headPos - modelRot * (eyeModel * scale) + n * (restEyeHeight * scale * 0.55f);
+                grounded = true;
+                transform.SetPositionAndRotation(rootW, Quaternion.identity);
+                model.SetPositionAndRotation(rootW, modelRot);
+                DriveArm(left, leftHand, leftGrip, modelRot);
+                DriveArm(right, rightHand, rightGrip, modelRot);
+                Vector3 mv = rootW - lastRoot; lastRoot = rootW;
+                DriveLegsOn(modelRot, n, size, dt, mv);
+                if (local && collapse) collapse.position = headPos - n * eyeH * 0.4f;
+                return;
+            }
 
             // ---- stand on the ground under the eye (or hang under the head in the air)
             Vector3 eyeOffset = modelRot * (eyeModel * scale);
@@ -227,10 +281,10 @@ namespace SnowmanImprection.BeTheMonster
             }
             if (spin) spin.localRotation = spin.localRotation * Quaternion.Euler(0f, tt * 40f % 360f, 0f);
 
-            // ---- your own view: no head in your eyes
+            // ---- your own view: no head, neck or chest in your eyes (they fold to a point below you)
             if (local)
             {
-                if (head) head.localScale = Vector3.zero;
+                if (collapse) collapse.position = headPos - Vector3.up * eyeH * 0.55f - (bodyRot * Vector3.forward) * 0.15f * size;
                 foreach (var n in Split(def.hideLocally)) foreach (var t in FindAll(n)) t.localScale = Vector3.zero;
             }
         }
@@ -239,6 +293,13 @@ namespace SnowmanImprection.BeTheMonster
         {
             if (a == null || !target) return;
             Vector3 pole = modelRot * a.poleModel;
+            if (local)
+            {   // your hand is further than the arm reaches: the shoulder slides out towards it (a little stretch)
+                float reach = ((a.lower.position - a.upper.position).magnitude + (a.end.position - a.lower.position).magnitude) * 0.98f;
+                Vector3 to = target.position - a.upper.position;
+                float extra = to.magnitude - reach;
+                if (extra > 0f) a.upper.position += to.normalized * Mathf.Min(extra, reach * 0.6f);
+            }
             TwoBone(a.upper, a.lower, a.end, target.position, pole);
             // the hand points where the controller points
             Vector3 aim = a.end.rotation * a.endAimLocal;
@@ -309,6 +370,38 @@ namespace SnowmanImprection.BeTheMonster
                     if (l.t >= 1f) { l.planted = l.to; foot = l.to; Stepped(l.to, size); }
                 }
                 TwoBone(l.upper, l.lower, l.foot, foot + Vector3.up * l.ankleHeight * scale, modelRot * l.poleModel);
+            }
+        }
+
+        /// Wall crawl: the same stepping, but the feet plant on the wall (raycasts along -normal).
+        void DriveLegsOn(Quaternion modelRot, Vector3 n, float size, float dt, Vector3 moved)
+        {
+            if (legs.Count == 0) return;
+            float stepLen = legSpan * scale * 0.42f;
+            const float stepTime = 0.12f;
+            bool stepping0 = false, stepping1 = false;
+            foreach (var l in legs) if (l.t < 1f) { if (l.group == 0) stepping0 = true; else stepping1 = true; }
+            foreach (var l in legs)
+            {
+                Vector3 home = model.position + modelRot * new Vector3(l.restFootModel.x, 0f, l.restFootModel.z) * scale;
+                Vector3 ground = home;
+                if (Physics.Raycast(home + n * EyeHeightWorld * 0.6f, -n, out var h, EyeHeightWorld * 1.4f, groundMask, QueryTriggerInteraction.Ignore)) ground = h.point;
+                if (!l.ready) { l.planted = ground; l.t = 1f; l.ready = true; }
+                bool groupBusy = l.group == 0 ? stepping1 : stepping0;
+                if (l.t >= 1f && !groupBusy && Vector3.Distance(l.planted, ground) > stepLen)
+                {
+                    l.from = l.planted; l.to = ground; l.t = 0f;
+                    if (l.group == 0) stepping0 = true; else stepping1 = true;
+                }
+                Vector3 foot = l.planted;
+                if (l.t < 1f)
+                {
+                    l.t = Mathf.Min(1f, l.t + dt / stepTime);
+                    float s = l.t * l.t * (3f - 2f * l.t);
+                    foot = Vector3.Lerp(l.from, l.to, s) + n * Mathf.Sin(l.t * Mathf.PI) * stepLen * 0.45f;
+                    if (l.t >= 1f) { l.planted = l.to; foot = l.to; Stepped(l.to, size); }
+                }
+                TwoBone(l.upper, l.lower, l.foot, foot + n * l.ankleHeight * scale, modelRot * l.poleModel);
             }
         }
 

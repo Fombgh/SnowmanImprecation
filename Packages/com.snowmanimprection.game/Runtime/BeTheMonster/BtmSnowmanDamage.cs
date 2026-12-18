@@ -1,8 +1,11 @@
 // Snowman Imprection - Be the Monster: damage you can see on a snowman
 // BtmRound puts this on every snowman (yours and the other players') in the Be the Monster scene. It runs
 // after SnowmanAvatar has posed the snowman each frame and shows what the round did to them:
-//   * punches leave wounds where they landed: a dented, cracked crater in the snow with blood in it, which
-//     moves with the body (more hits, more wounds)
+//   * punches cave the snowman in where they landed: the snow itself is dented (BtmSnowmanMesh), deeper with
+//     every hit, no stickers or cracks floating in front of anyone
+//   * both arms gone for 20 seconds: they grow back (the round decides; this shows them springing back out
+//     of the shoulders in a puff of snow)
+//   * the coal eyes bulge with how loud they talk (BtmSnowmanMesh)
 //   * a torn-off arm is gone (stick and mitten), with a bloody stump at the shoulder
 //   * blood from any gore close by stains them (BtmFx calls StainNearby), and stays for the round
 //   * a web hit leaves sticky web on them while they're down
@@ -46,7 +49,12 @@ namespace SnowmanImprection.BeTheMonster
                 round.OnPunched += Punched; round.OnWebHit += WebHit; round.OnLimbLost += LimbLost; round.OnStateChanged += StateChanged;
             }
             if (!all.Contains(this)) all.Add(this);
+            mesh = BtmSnowmanMesh.For(GetComponent<SnowmanAvatar>(), id, id == BtmPlayers.LocalId);
         }
+
+        BtmSnowmanMesh mesh;
+        readonly float[] regrowAt = { -9f, -9f };
+        const float RegrowSeconds = 0.9f;
 
         void OnDestroy()
         {
@@ -60,13 +68,13 @@ namespace SnowmanImprection.BeTheMonster
         void Punched(uint victim, Vector3 point, Vector3 push, int hits, bool elim, uint by)
         {
             if (victim != PlayerId || elim) return;
-            Wound(point, PlayerSize.Current);
+            Wound(point, PlayerSize.Current, push);
         }
 
         void WebHit(uint victim, Vector3 point, Vector3 push, int hits, bool elim, uint by)
         {
             if (victim != PlayerId || elim) return;
-            Wound(point, PlayerSize.Current * 0.7f);
+            Wound(point, PlayerSize.Current * 0.7f, push);
             webUntil = Time.time + (round ? round.settings.webKnockSeconds : 3f);
             if (!web && body)
             {
@@ -88,7 +96,7 @@ namespace SnowmanImprection.BeTheMonster
             if (victim != PlayerId) return;
             var arm = left ? armL : armR;
             Vector3 shoulder = arm ? arm.position : (head ? head.position : transform.position) + Vector3.down * 0.4f * PlayerSize.Current;
-            BtmFx.LoseArm(shoulder, dir, PlayerSize.Current, body, PlayerId == BtmPlayers.LocalId);
+            BtmFx.LoseArm(shoulder, dir, PlayerSize.Current, body, PlayerId == BtmPlayers.LocalId, PlayerId, left, by);
         }
 
         void StateChanged(BtmRoundState old, BtmRoundState s)
@@ -99,61 +107,15 @@ namespace SnowmanImprection.BeTheMonster
         }
 
         // ------------------------------------------------------------------ marks
-        /// A punch wound at the body surface nearest `point`.
-        void Wound(Vector3 point, float size)
+        /// A punch caves the snow in where it landed (harder punches, deeper dents).
+        void Wound(Vector3 point, float size, Vector3 push = default)
         {
             if (!body) return;
-            Transform on = body;
-            Vector3 eye = head ? head.position : body.position + Vector3.up * 0.5f * size;
-            Vector3[] centers = { eye - Vector3.up * 0.02f * size, eye - Vector3.up * 0.42f * size, eye - Vector3.up * 0.92f * size };
-            float[] radius = { 0.2f, 0.3f, 0.39f };
-            int best = 1; float bd = float.MaxValue;
-            for (int i = 0; i < 3; i++)
-            {
-                float d = Mathf.Abs(Vector3.Distance(point, centers[i]) - radius[i] * size);
-                if (d < bd) { bd = d; best = i; }
-            }
-            if (best == 0 && head) on = head;
-            Vector3 n = point - centers[best];
-            if (n.sqrMagnitude < 1e-6f) n = Vector3.forward;
-            n.Normalize();
-            Vector3 at = centers[best] + n * radius[best] * size * 0.97f;
-
-            var w = new GameObject("Wound");
-            w.layer = 2;
-            w.transform.SetPositionAndRotation(at, Quaternion.LookRotation(n) * Quaternion.Euler(0, 0, Random.Range(0f, 360f)));
-            w.transform.SetParent(on, true);
-            var inv = new Vector3(1f / Mathf.Max(1e-4f, on.lossyScale.x), 1f / Mathf.Max(1e-4f, on.lossyScale.y), 1f / Mathf.Max(1e-4f, on.lossyScale.z));
-            void Bit(PrimitiveType t, Vector3 p, Vector3 sc, Vector3 euler, Material m)
-            {
-                var b = GameObject.CreatePrimitive(t);
-                Object.Destroy(b.GetComponent<Collider>());
-                b.layer = 2;
-                b.transform.SetParent(w.transform, false);
-                b.transform.localPosition = Vector3.Scale(p * size, inv);
-                b.transform.localRotation = Quaternion.Euler(euler);
-                b.transform.localScale = Vector3.Scale(sc * size, inv);
-                var r = b.GetComponent<Renderer>();
-                r.sharedMaterial = m;
-                r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            }
-            var dark = BtmGore.Get(BtmGore.Mat.Dark);
-            // crater rim (grey packed snow), the hole, blood in it, cracks out from it, a drip running down
-            Bit(PrimitiveType.Sphere, Vector3.zero, new Vector3(0.17f, 0.15f, 0.04f), Vector3.zero, BtmUi.Flat(new Color(0.55f, 0.58f, 0.66f)));
-            Bit(PrimitiveType.Sphere, new Vector3(0, 0, 0.006f), new Vector3(0.11f, 0.1f, 0.03f), Vector3.zero, BtmGore.Get(BtmGore.Mat.Flesh));
-            Bit(PrimitiveType.Sphere, new Vector3(0.01f, -0.01f, 0.012f), new Vector3(0.07f, 0.06f, 0.02f), Vector3.zero, BtmGore.Get(BtmGore.Mat.Blood));
-            for (int i = 0; i < 4; i++)
-            {
-                float a = i * 90f + Random.Range(-30f, 30f);
-                var dir = Quaternion.Euler(0, 0, a) * Vector3.right;
-                Bit(PrimitiveType.Cube, dir * 0.11f, new Vector3(0.09f + Random.value * 0.05f, 0.007f, 0.006f), new Vector3(0, 0, a), dark);
-            }
-            // the drip runs straight down the body (world down, in the wound's space)
-            Vector3 downLocal = Quaternion.Inverse(w.transform.rotation) * Vector3.down;
-            Vector3 dripPos = downLocal * 0.09f;
-            Bit(PrimitiveType.Capsule, new Vector3(dripPos.x, dripPos.y, 0.004f), new Vector3(0.018f, 0.06f, 0.012f), new Vector3(0, 0, Mathf.Atan2(downLocal.y, downLocal.x) * Mathf.Rad2Deg + 90f), BtmGore.Get(BtmGore.Mat.Blood));
-            marks.Add(w);
-            if (marks.Count > 14) { if (marks[0]) Destroy(marks[0]); marks.RemoveAt(0); }
+            Vector3 c = head ? head.position - Vector3.up * 0.45f * PlayerSize.Current : body.position;
+            if (push.sqrMagnitude < 1e-4f) push = c - point;
+            float strength = Mathf.Clamp01(push.magnitude / (6f * PlayerSize.Current));
+            if (mesh) mesh.Dent(point, push, Mathf.Max(0.35f, strength) * Mathf.Clamp01(size / PlayerSize.Current));
+            BtmFx.SnowPuff(point, -push.normalized, 0.5f * PlayerSize.Current); // packed snow knocked loose
         }
 
         /// Blood from gore at `at` lands on everyone within `radius` (snowmen and monsters).
@@ -199,6 +161,7 @@ namespace SnowmanImprection.BeTheMonster
             if (stumpR) Destroy(stumpR);
             if (web) Destroy(web);
             stumpL = stumpR = web = null;
+            if (mesh) mesh.Restore();
         }
 
         void RestoreArms()
@@ -220,6 +183,21 @@ namespace SnowmanImprection.BeTheMonster
             if ((arms & 2) != 0) { if (armR) armR.localScale = Vector3.zero; if (handR) handR.localScale = Vector3.zero; }
             if (arms != shownArms)
             {
+                // an arm came back (both were gone for 20 s): it springs out of the shoulder
+                for (int k = 0; k < 2; k++)
+                {
+                    int bit = 1 << k;
+                    if ((shownArms & bit) != 0 && (arms & bit) == 0 && s.InRound)
+                    {
+                        regrowAt[k] = Time.time;
+                        var a = k == 0 ? armL : armR;
+                        if (a)
+                        {
+                            BtmFx.SnowPuff(a.position, a.position - (head ? head.position : body.position), size);
+                            Audio.GameSounds.PlayAt(Audio.GameSounds.Get("Btm_Frost"), a.position, 0.5f, 2f * size, 20f * size, 1.4f);
+                        }
+                    }
+                }
                 if ((shownArms & 1) != 0 && (arms & 1) == 0 && handL) handL.localScale = handLScale;
                 if ((shownArms & 2) != 0 && (arms & 2) == 0 && handR) handR.localScale = handRScale;
                 if ((arms & 1) != 0 && !stumpL && body) stumpL = BtmGore.Stump(body, armL ? armL.position : body.position, armL && head ? armL.position - (head.position - Vector3.up * 0.45f * size) : Vector3.left, size);
@@ -229,6 +207,16 @@ namespace SnowmanImprection.BeTheMonster
                 shownArms = arms;
             }
             if (web && Time.time > webUntil) { Destroy(web); web = null; }
+            // regrowing arms: an elastic pop from nothing (overshoots a little, settles)
+            for (int k = 0; k < 2; k++)
+            {
+                float t = (Time.time - regrowAt[k]) / RegrowSeconds;
+                if (t < 0f || t > 1.2f) continue;
+                float g = t >= 1f ? 1f : Mathf.Max(0f, 1f - Mathf.Exp(-5f * t) * Mathf.Cos(t * 11f));
+                var a = k == 0 ? armL : armR; var h = k == 0 ? handL : handR;
+                if (a) a.localScale *= g;
+                if (h) h.localScale = (k == 0 ? handLScale : handRScale) * g;
+            }
         }
 
         Transform Find(string n) => FindDeep(transform, n);

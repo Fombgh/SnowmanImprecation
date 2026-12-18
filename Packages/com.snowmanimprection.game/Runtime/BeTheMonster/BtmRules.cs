@@ -27,8 +27,16 @@ namespace SnowmanImprection.BeTheMonster
         public float mapVoteSeconds = 10f, modeVoteSeconds = 10f, startingSeconds = 10f;
         [UnityEngine.Tooltip("Seconds the monster is held in its den while the survivors run and hide.")]
         public float headStartSeconds = 15f;
-        [UnityEngine.Tooltip("Length of the hunt. Survivors win if anyone is still standing when it ends.")]
+        [UnityEngine.Tooltip("Length of the hunt with a big group (Big Round Players or more). Survivors win if anyone is still standing when it ends.")]
         public float roundSeconds = 240f;
+        [UnityEngine.Tooltip("Length of the hunt with fewer than Big Round Players players.")]
+        public float smallRoundSeconds = 120f;
+        public int bigRoundPlayers = 5;
+        [UnityEngine.Tooltip("A survivor with both arms torn off grows them back after this many seconds.")]
+        public float armRegrowSeconds = 20f;
+
+        /// How long the hunt lasts for this many players in the round: under 5, 2 minutes; 5 or more, 4 minutes.
+        public float HuntSeconds(int players) => players >= bigRoundPlayers ? roundSeconds : smallRoundSeconds;
         [UnityEngine.Tooltip("Seconds the result is shown before everyone goes back to the lobby.")]
         public float roundOverSeconds = 8f;
         [UnityEngine.Tooltip("Hearts a survivor has: each punch or web hit takes one.")]
@@ -72,7 +80,7 @@ namespace SnowmanImprection.BeTheMonster
 
         readonly Random rng;
         readonly Dictionary<string, byte> sinceByPid = new();
-        readonly Dictionary<uint, float> nextAbility = new(), nextShift = new(), webFiredAt = new();
+        readonly Dictionary<uint, float> nextAbility = new(), nextShift = new(), webFiredAt = new(), armlessSince = new();
         readonly HashSet<uint> webHit = new();
         float[] nextDoorToggle = Array.Empty<float>(), nextDoorHit = Array.Empty<float>();
 
@@ -109,11 +117,12 @@ namespace SnowmanImprection.BeTheMonster
                     break;
                 case BtmPhase.HeadStart:
                     if (CheckEnd(now, false)) { changed = true; break; }
-                    if (now >= S.PhaseEndsAt) { SetPhase(BtmPhase.Hunt, now + Cfg.roundSeconds); changed = true; }
+                    if (now >= S.PhaseEndsAt) { SetPhase(BtmPhase.Hunt, now + Cfg.HuntSeconds(S.PlayersInRound)); changed = true; }
                     break;
                 case BtmPhase.Hunt:
                     foreach (var p in S.Players)
                         if (p.HeldBy != 0 && now >= p.HeldUntil) { p.HeldBy = 0; released?.Add(p.Id); changed = true; }
+                    if (RegrowArms(now)) changed = true;
                     if (CheckEnd(now, true)) changed = true;
                     break;
                 case BtmPhase.RoundOver:
@@ -121,6 +130,22 @@ namespace SnowmanImprection.BeTheMonster
                     break;
             }
             if (changed) S.Seq++;
+            return changed;
+        }
+
+        /// Both arms gone for armRegrowSeconds: they grow back.
+        bool RegrowArms(float now)
+        {
+            bool changed = false;
+            foreach (var p in S.Players)
+            {
+                if (!p.AliveSurvivor || !p.Armless) { armlessSince.Remove(p.Id); continue; }
+                if (!armlessSince.TryGetValue(p.Id, out var since)) { armlessSince[p.Id] = now; continue; }
+                if (now - since < Cfg.armRegrowSeconds) continue;
+                p.LostArms = 0;
+                armlessSince.Remove(p.Id);
+                changed = true;
+            }
             return changed;
         }
 
@@ -208,7 +233,7 @@ namespace SnowmanImprection.BeTheMonster
             S.LastMonsterId = monsterId;
             S.RoundId++;
             S.Winner = BtmWinner.None; S.Reason = BtmEndReason.None;
-            nextAbility.Clear(); nextShift.Clear(); webFiredAt.Clear(); webHit.Clear();
+            nextAbility.Clear(); nextShift.Clear(); webFiredAt.Clear(); webHit.Clear(); armlessSince.Clear();
 
             // survivors are spread over the spawn points in a random order (a shapeshifter takes one too)
             var order = new List<byte>();
