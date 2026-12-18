@@ -4,6 +4,18 @@
 - **Hands no longer get glued to the floor.** Gorilla Locomotion only let a stuck hand go when nothing was between your head and your real hand, so a hand pushed into the floor, wedged in a crevice (rocks, tree trunks, rails) or caught between two overlapping surfaces stayed stuck. Now a hand is also let go when it is inside a collider, or when your real hand has stayed more than `stuckReleaseDistance` (0.5 m, scaled by PlayerSize) away for `stuckReleaseTime` (0.3 s). It goes back to the furthest free point between your head and your hand, so it can't end up through a wall or floor. Both settings are on the GorillaLocomotion Player component.
 - Map v6: the snow ground poked 12 cm up through the floor of the mines entrance tunnel, which made a hand trap right at the entrance. The ground under the tunnel is lowered.
 
+- **Fix: in some rooms one player couldn't see another** (A sees C, but C doesn't see A), while everyone else
+  looked fine. Three causes in the headset-to-headset links (PeerMesh):
+  - A link counted as "direct" as soon as the other headset's packet arrived, even if that headset's router
+    blocked our packets back. Now it only goes direct once a punch has gone both ways (an ack came back);
+    otherwise both sides use the lobby server's relay.
+  - A direct link that stops working later (router reset, Wi-Fi change) now falls back to the relay after
+    3 seconds instead of silently sending into nothing.
+  - A player who went quiet for 10 seconds (headset off, Wi-Fi drop) was removed for good on that headset
+    only. Now the link reconnects by itself; only the lobby server removes players who really left.
+- Reliable messages (mic state, colours, events) keep retrying for 15 seconds instead of 25 quick tries.
+- No server or protocol change; works with players on older builds.
+
 ## 0.26.1 - 2026-12-18
 - **Fix: builds failed to load the Be the Monster scene** ("level1 is corrupted! Position out of bounds"). The three
   lobby boards were three MonoBehaviours in one file (BtmMenus.cs); Unity only finds a scene component's script in a
