@@ -31,7 +31,7 @@ namespace SnowmanImprection.Mining
         float spin;
         bool landed, everGrabbed;
         // another headset holds it / threw it: follow its stream
-        bool remote; Vector3 netPos; Quaternion netRot = Quaternion.identity;
+        bool remote; float lastNet; Vector3 netPos; Quaternion netRot = Quaternion.identity;
         // we hold it or threw it: send where it is
         bool streaming; float nextSend, restTimer, streamUntil;
 
@@ -123,6 +123,8 @@ namespace SnowmanImprection.Mining
             {
                 float k = 1f - Mathf.Exp(-18f * Time.deltaTime);
                 transform.SetPositionAndRotation(Vector3.Lerp(transform.position, netPos, k), Quaternion.Slerp(transform.rotation, netRot, k));
+                // the holder left or went quiet: leave it where it is so it can be picked up again
+                if (Time.time - lastNet > 8f) RemoteRest(netPos, netRot);
             }
 
             if (streaming) Stream();
@@ -180,7 +182,7 @@ namespace SnowmanImprection.Mining
                 grab.Release();
             }
             streaming = false;
-            remote = true; netPos = transform.position; netRot = transform.rotation;
+            remote = true; lastNet = Time.time; netPos = transform.position; netRot = transform.rotation;
             landed = true;
             if (grab) grab.Locked = true;
             if (rb) { rb.isKinematic = true; }
@@ -189,7 +191,7 @@ namespace SnowmanImprection.Mining
         internal void RemotePose(Vector3 p, Quaternion r)
         {
             if (!remote) return;
-            netPos = p; netRot = r;
+            netPos = p; netRot = r; lastNet = Time.time;
         }
 
         internal void RemoteRest(Vector3 p, Quaternion r)
