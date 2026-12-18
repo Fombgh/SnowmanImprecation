@@ -101,7 +101,7 @@ namespace SnowmanImprection.Mining
             grab = gameObject.AddComponent<Grabbable>();
             grab.holdRotation = Vector3.zero;
             grab.grabRadius = 0.15f;
-            grab.canGrab = false; // not while it's popping out of the rock
+            grab.Locked = true; // not while it's popping out of the rock
             grab.OnGrabbed += _ => LocalGrabbed();
             grab.OnReleased += _ => LocalReleased();
         }
@@ -115,7 +115,7 @@ namespace SnowmanImprection.Mining
                 Vector3 p = Vector3.Lerp(from, to, k);
                 p.y += Mathf.Sin(k * Mathf.PI) * 0.35f;
                 transform.position = p;
-                if (k >= 1f) { landed = true; if (!remote) grab.canGrab = true; }
+                if (k >= 1f) { landed = true; if (!remote) grab.Locked = false; }
             }
             if (!everGrabbed && !remote) transform.Rotate(0f, spin * Time.deltaTime, 0f, Space.World);
 
@@ -182,7 +182,7 @@ namespace SnowmanImprection.Mining
             streaming = false;
             remote = true; netPos = transform.position; netRot = transform.rotation;
             landed = true;
-            if (grab) grab.canGrab = false;
+            if (grab) grab.Locked = true;
             if (rb) { rb.isKinematic = true; }
         }
 
@@ -198,7 +198,7 @@ namespace SnowmanImprection.Mining
             if (grab && grab.IsHeld) return;
             transform.SetPositionAndRotation(p, r);
             if (rb) { rb.isKinematic = true; rb.position = p; rb.rotation = r; }
-            if (grab) grab.canGrab = true;
+            if (grab) grab.Locked = false;
             dieAt = Time.time + lifetime;
         }
 

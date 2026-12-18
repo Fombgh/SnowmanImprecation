@@ -6,7 +6,7 @@
 // The door is two panels inside the front wall: the lower one (ShopBox_Door) rises, picks up the upper
 // one (ShopBox_Door2) and both stop inside the housing above the opening, below the roof.
 // Parts are found by name: ShopBox_Door, ShopBox_Door2, ShopBox_ItemSpawn, ShopBox_Lamp, ShopBox_ReadyLight.
-// Each player gets their own item (it isn't shared over the network yet).
+// The item is shared with everyone in the room (NetItem on the prefab), so anyone can take it out.
 
 using System.Collections;
 using UnityEngine;
@@ -128,7 +128,7 @@ namespace SnowmanImprection.Lobby
 
             // wait until it's taken (grabbed and carried out) or gone
             var grab = waiting ? waiting.GetComponent<Grabbable>() : null;
-            while (waiting && !(grab && grab.IsHeld && Vector3.Distance(waiting.transform.position, itemSpawn.position) > 1f))
+            while (waiting && !(grab && (grab.IsHeld || grab.Locked) && Vector3.Distance(waiting.transform.position, itemSpawn.position) > 1f))
                 yield return null;
             if (waiting && waiting.GetComponent<Rigidbody>() is { } r2 && !grab) r2.isKinematic = false;
             waiting = null;

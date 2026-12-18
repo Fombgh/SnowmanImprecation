@@ -1,5 +1,32 @@
 # Changelog
 
+## 0.30.0 - 2026-12-18
+- **Silver ore is now iron ore.** Models, dropped item, sounds and names are renamed (Ore_Iron_*), the iron is
+  recoloured dark steel grey with a warm glint, and it has a heavier, duller clank when you hit and break it.
+  Saved silver counts move over to iron the first time the game loads (OreInventory). OreKind.Silver is now
+  OreKind.Iron (same value, so the network stays compatible); OreField.ironHits keeps the old silverHits value.
+- **Press grip once to pick something up, press again to drop it.** No more holding the grip the whole time
+  (every Grabbable: pickaxe, torch, ore). The mitten stays closed around what it holds. A drop still keeps the
+  hand's speed, so you can throw. SnowmanAvatar.LeftGrip / RightGrip are the raw grip buttons; LeftFingers /
+  RightFingers are the mitten pose (closed while HoldingLeft / HoldingRight).
+- **Ore drops no longer vanish when you touch them.** They are items you pick up with the grip (Grabbable),
+  carry, throw and put down. Everyone in the room sees who holds one and where it lands; nobody else can take it
+  while it's held or flying. A piece disappears 5 minutes after it was last let go of (never while held). For the
+  shop: OreItem.All, item.Kind, item.Collect(toInventory) removes it for everyone.
+
+## 0.29.0 - 2026-12-18
+- **Tools are shared with everyone in the room.** The pickaxe and the torch (NetItem on their prefabs) are no
+  longer only on your headset: when you take one out of the shop box, everyone gets it. Everyone sees it in your
+  mitten, on your back or lying where you dropped it, and anyone can pick it up when it's lying around (or still
+  in the box). Whoever grabbed it last runs it. If two players grab it at the same moment, one wins and the other
+  hand lets go. Late joiners get every item, and when a player leaves, what they had drops where they were.
+  Tools held or stashed by another player can't be taken off them.
+- **Back stash.** Let go of a tool with your hand behind your shoulder and it clips onto your back (left hand over
+  the left shoulder, right hand over the right, so two tools fit). Reach over your shoulder and grab to take it
+  back. Other players see the tools on your back. (SnowmanAvatar.BackAnchor; Grabbable gains Locked, LastHand and
+  grabRadiusBonus.)
+- New network message 10 (Item). **Run Build Game Scene again** (it rebuilds the pickaxe and torch prefabs with NetItem).
+
 ## 0.28.2 - 2026-12-18
 - **Mine walls are natural stone and rock, not bricks.** The mines' tunnel and room walls used the new "stone
   blocks" texture, which looked like a brick wall. They now use a new CaveStone texture: lumpy rocks of different

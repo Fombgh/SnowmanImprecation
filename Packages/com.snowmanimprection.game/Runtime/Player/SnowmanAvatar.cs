@@ -80,6 +80,10 @@ namespace SnowmanImprection.Player
         /// head centre to eye point 0.139 m); the eye distance measures the model's scale at runtime.
         const float HeadRadius = 0.21f, BodyRadius = 0.269f, HeadToEye = 0.139f;
         public const string BodyLayerName = "PlayerBody";
+        /// A point on the middle of the snowman's back, facing the way the snowman faces (+Z forward, +Y up).
+        /// It moves with the body (also when the body tips as you look down). Tools stashed on your back
+        /// (NetItem) sit here, on your own snowman and on everyone else's.
+        public Transform BackAnchor { get; private set; }
 
         /// Turns this snowman's solid head/body on or off (off while it is hidden: a monster, eliminated, blocked).
         public void SetBodyCollision(bool on)
@@ -215,6 +219,13 @@ namespace SnowmanImprection.Player
 
             SetupSide(left, "L", inv);
             SetupSide(right, "R", inv);
+
+            // the back: just behind the body ball, a little above its middle (where a strap would sit)
+            float bk = eye && eye.name == "EyeCenter" ? Vector3.Distance(head.position, eye.position) / HeadToEye : transform.lossyScale.x;
+            if (bk < 1e-3f) bk = transform.lossyScale.x;
+            BackAnchor = new GameObject("BackStash").transform;
+            BackAnchor.SetParent(body, false);
+            BackAnchor.SetPositionAndRotation(body.position - frame * Vector3.forward * (BodyRadius * bk * 0.95f) + Vector3.up * (BodyRadius * bk * 0.25f), frame);
 
             foreach (var smr in GetComponentsInChildren<SkinnedMeshRenderer>(true))
                 smr.updateWhenOffscreen = true; // bones move far from the import bounds
