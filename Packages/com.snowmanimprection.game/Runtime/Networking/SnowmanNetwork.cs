@@ -20,6 +20,7 @@ namespace SnowmanImprection.Net
         PlayerLook = 6, // snowman colour (r, g, b bytes)
         PlayerStats = 7,  // a player's own health / dead / deaths (Combat/PlayerStats)
         PlayerDamage = 8, // "you got hit": sent to the victim's headset, which owns their health
+        BeTheMonster = 9, // Be the Monster round: state from the round's host, claims to it, effects (BeTheMonster/BtmRound)
     }
 
     public enum NetStatus { Offline, Connecting, Online, JoiningRoom, InRoom }

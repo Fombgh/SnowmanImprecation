@@ -1,10 +1,9 @@
 // Snowman Imprection - Build Game Scene, part 2: game modes
 //   * the BE THE MONSTER pedestal in the lobby (ShardBorn figure floating above it, JOIN button)
-//   * the Be the Monster scene: a closed box room with a lobby computer (Snowman OS + shop box) and
-//     a SURVIVAL pedestal (snowman figure) that takes you back to the main game
+//   * the pedestal itself and small helpers (Block, Label, materials) shared with the other parts
+// The Be the Monster scene (lobby, three maps, the round) is built in SnowmanSceneBuilder.Btm.cs.
 // Going through a pedestal keeps your room code: you're moved to the room with that code in the
 // other mode, so you only play with people in the same mode (SnowmanNetwork.SetMode).
-// The monster gameplay itself isn't built yet: the scene is the room, computer and way back.
 
 using System.IO;
 using System.Linq;
@@ -46,66 +45,6 @@ namespace SnowmanImprection.EditorTools
             BuildPedestal("BE THE MONSTER", GameMode.BeTheMonster, MonsterSceneName,
                 shardborn != null ? AssetDatabase.LoadAssetAtPath<GameObject>(shardborn) : null, 2.6f,
                 floorPos, toSpawn.normalized, MonsterRed);
-        }
-
-        // ------------------------------------------------------------------ the Be the Monster scene
-        static void BuildMonsterScene(int playerLayer)
-        {
-            var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
-
-            // ---- dim red light: the monsters' side
-            RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat;
-            RenderSettings.ambientLight = new Color(0.16f, 0.1f, 0.11f);
-            RenderSettings.fog = false;
-            RenderSettings.skybox = null;
-            UseRealtimeLighting();
-            AddPointLight("Room Light", new Vector3(0, 6.6f, 0), new Color(1f, 0.62f, 0.5f), 6f, 30f);
-            AddPointLight("Computer Light", new Vector3(0, 5f, 6.5f), new Color(0.6f, 0.8f, 1f), 3f, 12f);
-
-            // ---- the box: 24 x 24 m, 8 m high (the snowman is about 1.9 m)
-            const float half = 12f, height = 8f, wall = 0.5f;
-            var room = new GameObject("Monster Room").transform;
-            var floorMat = LitMaterial("ModeRoom_Floor", new Color(0.55f, 0.45f, 0.4f), "T_Wood", new Vector2(8, 8));
-            var wallMat = LitMaterial("ModeRoom_Wall", new Color(0.6f, 0.5f, 0.52f), "T_StoneWall", new Vector2(6, 2));
-            var ceilMat = LitMaterial("ModeRoom_Ceiling", new Color(0.25f, 0.2f, 0.22f), "T_MineRock", new Vector2(6, 6));
-            Block(room, "Floor", new Vector3(0, -wall / 2, 0), new Vector3(half * 2 + wall * 2, wall, half * 2 + wall * 2), floorMat);
-            Block(room, "Ceiling", new Vector3(0, height + wall / 2, 0), new Vector3(half * 2 + wall * 2, wall, half * 2 + wall * 2), ceilMat);
-            Block(room, "Wall_North", new Vector3(0, height / 2, half + wall / 2), new Vector3(half * 2 + wall * 2, height, wall), wallMat);
-            Block(room, "Wall_South", new Vector3(0, height / 2, -half - wall / 2), new Vector3(half * 2 + wall * 2, height, wall), wallMat);
-            Block(room, "Wall_East", new Vector3(half + wall / 2, height / 2, 0), new Vector3(wall, height, half * 2), wallMat);
-            Block(room, "Wall_West", new Vector3(-half - wall / 2, height / 2, 0), new Vector3(wall, height, half * 2), wallMat);
-
-            // ---- computer desk against the north wall (same size as the lobby's: 10 x 4 m, 1.25 m high)
-            var deskMat = LitMaterial("ModeRoom_Desk", new Color(0.5f, 0.36f, 0.25f), "T_Wood", new Vector2(3, 1));
-            Block(room, "Desk", new Vector3(0, 1.175f, 10f), new Vector3(10f, 0.15f, 4f), deskMat);
-            foreach (var x in new[] { -4.7f, 4.7f })
-                foreach (var z in new[] { 8.3f, 11.7f })
-                    Block(room, "Desk_Leg", new Vector3(x, 0.55f, z), new Vector3(0.3f, 1.1f, 0.3f), deskMat);
-            foreach (var t in room.GetComponentsInChildren<Transform>(true))
-                GameObjectUtility.SetStaticEditorFlags(t.gameObject, (StaticEditorFlags)~0);
-
-            // ---- player in the middle, looking at the computer
-            var spawnPos = new Vector3(0, 0.6f, -2f);
-            var spawnYaw = Quaternion.LookRotation(Vector3.forward);
-            var spawnMarker = new GameObject("PlayerSpawn").transform;
-            spawnMarker.SetPositionAndRotation(spawnPos, spawnYaw);
-            BuildPlayerAndNetwork(spawnPos, spawnYaw, playerLayer);
-            new GameObject("Game Mode").AddComponent<GameModeScene>().mode = GameMode.BeTheMonster;
-
-            // ---- the lobby computer (Snowman OS) and its shop box, like in the lobby. The marker stands
-            // where the map's monitor would be: 1.15 m above the desk top, 2.4 m behind the desk's front edge.
-            var marker = new GameObject("Computer_Marker").transform;
-            marker.position = new Vector3(0, 1.25f + 1.15f, 8f + 2.4f);
-            BuildComputer(marker, spawnPos);
-
-            // ---- SURVIVAL pedestal by the south wall, facing the room: back to the main game
-            var snowman = SnowmanPlayerSetup.FindModelQuiet();
-            BuildPedestal("SURVIVAL", GameMode.Survival, MainSceneName, snowman, 1.7f,
-                new Vector3(0, 0, -9f), Vector3.forward, SurvivalBlue);
-
-            SaveGeneratedMaterials(scene);
-            Directory.CreateDirectory(Path.GetDirectoryName(MonsterScenePath));
-            EditorSceneManager.SaveScene(scene, MonsterScenePath);
         }
 
         // ------------------------------------------------------------------ the pedestal

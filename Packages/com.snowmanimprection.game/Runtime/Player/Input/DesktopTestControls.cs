@@ -164,7 +164,8 @@ namespace SnowmanImprection.Player
 
         void FixedUpdate()
         {
-            if (!Active || loco.AnyTouching) { jumpQueued = false; return; } // a hand is holding on: arm locomotion moves you
+            // a hand is holding on: arm locomotion moves you. A game mode can also take over (LocomotionOverride).
+            if (!Active || loco.AnyTouching || LocomotionOverride.DesktopWalkingBlocked) { jumpQueued = false; return; }
 
             var kb = Keyboard.current;
             float size = transform.lossyScale.y;
