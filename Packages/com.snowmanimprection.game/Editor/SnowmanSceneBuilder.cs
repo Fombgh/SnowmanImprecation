@@ -445,7 +445,7 @@ namespace SnowmanImprection.EditorTools
 
         /// The lobby computer model (Lobby Computer sample) on the map's computer desk, running Snowman OS.
         /// Falls back to the old primitive keyboard if the sample isn't there.
-        static void BuildComputer(Transform marker, Vector3 spawnPos)
+        static void BuildComputer(Transform marker, Vector3 spawnPos, bool withShop = true)
         {
             var path = Find("LobbyComputer", "Model");
             var asset = path != null ? AssetDatabase.LoadAssetAtPath<GameObject>(path) : null;
@@ -496,7 +496,21 @@ namespace SnowmanImprection.EditorTools
             if (!mat) { Directory.CreateDirectory(OutDir + "/Materials"); mat = SnowmanOS.UnlitMaterial(); AssetDatabase.CreateAsset(mat, matPath); }
             os.uiMaterial = mat; // keeps the unlit shader in builds
 
-            BuildShopBox(facing, screenTarget, deskTop, os);
+            MakeComputerSolid(root);
+            if (withShop) BuildShopBox(facing, screenTarget, deskTop, os);
+        }
+
+        /// Box colliders on the computer's big parts (monitor, speakers, tower...), so it's a solid object you
+        /// can lean on and that blocks hands. The keyboard stays as it is: its keys are pressed by touch.
+        static void MakeComputerSolid(Transform root)
+        {
+            foreach (var r in root.GetComponentsInChildren<MeshRenderer>(true))
+            {
+                var n = r.name;
+                if (n.Contains("Key") || n.Contains("key") || n == "Screen" || r.GetComponent<Collider>()) continue;
+                var box = r.gameObject.AddComponent<BoxCollider>(); // fits the mesh bounds
+                if (box.size.x * box.size.y * box.size.z < 1e-6f) Object.DestroyImmediate(box);
+            }
         }
 
         /// The shop box (Lobby Computer sample), standing on the floor to the LEFT of the computer desk

@@ -315,13 +315,6 @@ namespace SnowmanImprection.BeTheMonster
             return changed;
         }
 
-        /// A monster in the hunt (any monster in Infection), able to move.
-        public bool IsActiveMonster(uint id)
-        {
-            var m = S.Find(id);
-            return m != null && m.Role == BtmRole.Monster && S.Phase == BtmPhase.Hunt && m.KnockedUntil <= 0f;
-        }
-
         bool CanAttack(uint id, float now)
         {
             var m = S.Find(id);

@@ -451,6 +451,7 @@ namespace SnowmanImprection.BeTheMonster
         }
 
         // ================================================================== falling out of the world
+        float stuckFor;
         void FallRescue(BtmRoundState s)
         {
             if (teleporting || Mode == Control.Held) return;
@@ -465,6 +466,10 @@ namespace SnowmanImprection.BeTheMonster
                     && !Physics.CheckSphere(head, 0.05f * size, Loco.climbableLayers, QueryTriggerInteraction.Ignore))
                 { lastSafe = transform.position; haveSafe = true; }
             }
+            // head stuck inside something solid (a wall, a rock, the ground) for a second: back to the last safe spot
+            if (Physics.CheckSphere(head, 0.06f * size, Loco.climbableLayers, QueryTriggerInteraction.Ignore)) stuckFor += Time.deltaTime;
+            else stuckFor = 0f;
+            if (stuckFor > 1.2f && haveSafe) { stuckFor = 0f; Rescue(lastSafe); return; }
             var map = InArena ? round.RoundMap : null;
             bool below = map ? head.y < map.bounds.min.y - 4f * size : false;
             bool fell = haveSafe && head.y < lastSafe.y - fallRescueDepth * size &&

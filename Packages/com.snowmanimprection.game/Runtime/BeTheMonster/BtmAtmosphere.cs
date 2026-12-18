@@ -141,6 +141,7 @@ namespace SnowmanImprection.BeTheMonster
         {
             started = true;
             current = map;
+            SunsFor(map);
             if (map)
             {
                 baseSky = map.ambientSky; baseEquator = map.ambientLight; baseGround = map.ambientGround;
@@ -170,6 +171,7 @@ namespace SnowmanImprection.BeTheMonster
         /// Applies a map's look right now without changing what's playing (the selector's preview camera).
         public static void ApplyLook(BtmMap map, Camera c)
         {
+            SunsFor(map);
             RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Trilight;
             RenderSettings.ambientSkyColor = map.ambientSky;
             RenderSettings.ambientEquatorColor = map.ambientLight;
@@ -179,6 +181,12 @@ namespace SnowmanImprection.BeTheMonster
             RenderSettings.fogColor = map.fogColor;
             RenderSettings.fogDensity = map.fogDensity;
             if (c) { c.farClipPlane = map.viewDistance; c.backgroundColor = map.fog ? map.fogColor : Color.black; }
+        }
+
+        /// Each map's moonlight is only on while that map is the one shown (directional lights light everything).
+        static void SunsFor(BtmMap map)
+        {
+            foreach (var m in BtmMap.All) if (m && m.sun) m.sun.enabled = m == map;
         }
 
         /// Puts the current place's look back (after a preview picture).

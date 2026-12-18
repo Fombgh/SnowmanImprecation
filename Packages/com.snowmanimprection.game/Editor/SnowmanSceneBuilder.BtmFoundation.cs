@@ -84,7 +84,7 @@ namespace SnowmanImprection.EditorTools
             // ---- materials
             var metalFloor = BtmMat("Fnd_Floor_Metal", new Color(0.55f, 0.56f, 0.58f), BtmTexture("BTM_MetalPlate"), new Vector2(1, 1), 0.35f, 0.4f);
             var concreteFloor = BtmMat("Fnd_Floor_Concrete", new Color(0.45f, 0.44f, 0.42f), BtmTexture("BTM_Concrete"), new Vector2(1, 1));
-            var labFloor = BtmMat("Fnd_Floor_Lab", new Color(0.78f, 0.8f, 0.8f), BtmTexture("BTM_Panel"), new Vector2(1, 1), 0.4f);
+            var labFloor = BtmMat("Fnd_Floor_Lab", new Color(0.9f, 0.92f, 0.92f), BtmTexture("BTM_Tile"), new Vector2(1, 1), 0.45f);
             var concreteWall = BtmMat("Fnd_Wall_Concrete", new Color(0.52f, 0.51f, 0.5f), BtmTexture("BTM_Concrete"), new Vector2(1, 1));
             var panelWall = BtmMat("Fnd_Wall_Panel", new Color(0.68f, 0.7f, 0.72f), BtmTexture("BTM_Panel"), new Vector2(1, 1), 0.3f, 0.2f);
             var darkWall = BtmMat("Fnd_Wall_Maintenance", new Color(0.3f, 0.29f, 0.28f), BtmTexture("BTM_Concrete"), new Vector2(1, 1));
@@ -110,7 +110,7 @@ namespace SnowmanImprection.EditorTools
                     var a = FPos(x, y); var b = FPos(x1, y);
                     float len = (x1 - x + 1) * FndCell;
                     var mid = (a + b) / 2f;
-                    var fl = BtmBlock(shell, "Metal Floor " + c, mid + Vector3.down * 0.25f, new Vector3(len, 0.5f, FndCell), FloorMat(c));
+                    var fl = BtmBlock(shell, "Metal Floor " + c, mid + Vector3.down * 0.75f, new Vector3(len, 1.5f, FndCell), FloorMat(c)); // thick: nothing falls through
                     if (FloorMat(c) == concreteFloor) fl.name = "Concrete Floor " + c;
                     float h = FHeight(c);
                     BtmBlock(shell, "Ceiling " + c, mid + Vector3.up * (h + 0.25f), new Vector3(len, 0.5f, FndCell), ceiling);
