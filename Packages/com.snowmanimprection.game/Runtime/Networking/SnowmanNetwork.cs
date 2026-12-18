@@ -130,7 +130,8 @@ namespace SnowmanImprection.Net
             lobby.OnMessage += OnLobbyMessage;
             lobby.OnDisconnected += OnLobbyLost;
             Mesh.OnData += OnMeshData;
-            Mesh.OnPeerTimedOut += id => RemovePeer(id);
+            // A silent link reconnects by itself; only the lobby server's peer_leave removes a player.
+            Mesh.OnPeerTimedOut += id => Debug.LogWarning($"[Net] lost contact with player {id}, reconnecting");
             Mesh.OnPeerLinked += id => { if (peers.TryGetValue(id, out var p)) { SendMicStateTo(id); SendLookTo(id); } };
             RegisterHandler(NetMsg.PlayerPose, (from, r) => { if (peers.TryGetValue(from, out var p) && p.Avatar) p.Avatar.ReceivePose(r); });
             Mesh.DirectTimeout = settings.directLinkTimeout;
