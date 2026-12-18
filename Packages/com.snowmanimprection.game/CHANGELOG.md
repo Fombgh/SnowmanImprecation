@@ -1,5 +1,39 @@
 # Changelog
 
+## 0.28.0 - 2026-12-18
+Be the Monster, round 2. **Run Build Game Scene again after updating** (it rebuilds the lobby, the three maps, the
+new textures and the monsters). Details in Docs/BeTheMonster.md.
+- **No ready button, no monster reveal.** As soon as 2 or more players are in, a **voting tower** in the middle of the
+  lobby runs a 10 s **map vote**, then a 10 s **mode vote**, then a 10 s countdown: the round starts 30 s after the
+  second player arrives. Nobody is told who the monster is. (BtmVoteHub replaces the old main menu and map boards.)
+- **Three modes:** Regular; **Shapeshifter** (the monster spawns with the survivors disguised as a snowman and swaps
+  form with the flashlight button); **Infection** (whoever a monster kills gets up as a monster).
+- **Monster bodies driven by you, no canned animations** (MonsterRig): arms are two-bone IK to your hands, fingers and
+  pincers close with your grip, the body leans to keep its head at yours, Broodpincer's eight legs step by
+  themselves on the ground. You look out of its eyes.
+- **Faster monsters:** Hoarclaw launches 60% harder with 40% more top speed than a survivor; Broodpincer walks
+  4.6 m/s (was 3.1) and jumps 5.6 m/s (was 3.4), jump is now X.
+- **Abilities on A (the button below the flashlight):** Hoarclaw's **frost patch** freezes the ground around it and
+  slows survivors on the ice; Broodpincer's **web shot** fires from its right pincer, takes one heart and ragdolls the
+  survivor. Host-checked cooldowns and hits.
+- **Night vision for monsters**, and monsters have no flashlight.
+- **Pinger:** every 20 s everyone sees where people are through walls for 4 s: survivors blue for everyone, the
+  monster red for survivors.
+- **Gore:** wet sprays, mist, fountains from wounds, torn arms / heads / halves of the body with blood trails, chunks,
+  pools and splats, blood stains on everyone nearby, new wet sounds. A torn-off **arm is useless**; with **both arms
+  gone you can't move**. Punched snowmen show **visible wounds**. Other players' hearts are hidden.
+- **Fixed:** the red screen stayed after you died.
+- **Lobby:** the monster selector is now a big **glass tube** with your monster turning inside it; tables, chairs,
+  sofas, vending machines, benches, a hoop with balls to throw, a can pyramid; the computer is solid; **no shop** in
+  Be the Monster (no pickaxes in rounds). The lobby computer is solid in the main game too.
+- **Maps:** the Foundation is open rooms round a huge atrium instead of long corridors (114 x 96 m); the Forest is
+  200 m across (was 360) and the Cave about 180 m (was 260), so people are found; new 512 px textures with colour and
+  normal maps; better lighting (sky/ground ambient per map, moonlight in the Forest, crystal lights along the cave
+  tunnels, lanterns along the forest trail); thicker floors and a rescue if your head is stuck inside something or you
+  fall out of the map.
+- Round state version 2 (new fields: mode, votes, lost arms, disguise, respawns). Still `NetMsg.BeTheMonster = 9`
+  relayed as bytes, so the lobby server, LocalLobbyServer and the Pi installer don't change.
+
 ## 0.27.0 - 2026-12-18
 Survival mode update. **Run Build Game Scene again after updating** (it makes the new textures, trees, webs and
 the dispenser screen, and sets up the monsters with the new settings).
