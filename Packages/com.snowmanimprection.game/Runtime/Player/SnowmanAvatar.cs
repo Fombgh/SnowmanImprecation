@@ -11,6 +11,7 @@
 //
 // Bones are found by name, so the script works however Unity imported the FBX's axes.
 
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering;
 
@@ -135,6 +136,16 @@ namespace SnowmanImprection.Player
                     r.GetPropertyBlock(mpb, i);
                     mpb.SetColor("_BaseColor", tint.Value); // URP
                     mpb.SetColor("_Color", tint.Value);     // Built-in
+                    // The colour multiplies the texture. The snow texture is white so that works, but the
+                    // hat's felt is near-black and the mittens' knit is red, so any colour came out black/red.
+                    // Swap in a grey copy of the same texture (keeps the felt/knit detail) for tinted parts.
+                    var tex = n.StartsWith("M_Snow") ? null : MainTexture(mats[i]);
+                    var grey = tex ? NeutralTexture(tex) : null;
+                    if (grey)
+                    {
+                        mpb.SetTexture("_BaseMap", grey);
+                        mpb.SetTexture("_MainTex", grey);
+                    }
                     r.SetPropertyBlock(mpb, i);
                 }
             }
@@ -162,6 +173,68 @@ namespace SnowmanImprection.Player
             if (c.r > 0.99f && c.g > 0.99f && c.b > 0.99f) { hat = new Color(0.035f, 0.035f, 0.04f); mitten = new Color(0.55f, 0.03f, 0.05f); }
         }
         MaterialPropertyBlock mpb;
+
+        static Texture MainTexture(Material m)
+        {
+            if (m.HasProperty("_BaseMap") && m.GetTexture("_BaseMap")) return m.GetTexture("_BaseMap");
+            return m.HasProperty("_MainTex") ? m.GetTexture("_MainTex") : null;
+        }
+
+        static readonly Dictionary<Texture, Texture2D> neutral = new();
+
+        /// A light grey copy of tex (same pattern, average brightness ~0.85, no colour) so a tint shows
+        /// its real colour. Made once per texture on the GPU, so it works on non-readable/compressed textures.
+        static Texture2D NeutralTexture(Texture tex)
+        {
+            if (neutral.TryGetValue(tex, out var done)) return done;
+            Texture2D result = null;
+            try
+            {
+                int w = Mathf.Clamp(tex.width, 1, 256), h = Mathf.Clamp(tex.height, 1, 256);
+                var rt = RenderTexture.GetTemporary(w, h, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+                var prev = RenderTexture.active;
+                Graphics.Blit(tex, rt);
+                RenderTexture.active = rt;
+                var read = new Texture2D(w, h, TextureFormat.RGBA32, false, false);
+                read.ReadPixels(new Rect(0, 0, w, h), 0, 0, false);
+                read.Apply(false);
+                RenderTexture.active = prev;
+                RenderTexture.ReleaseTemporary(rt);
+
+                var px = read.GetPixels32();
+                var lum = new float[px.Length];
+                float sum = 0f;
+                for (int k = 0; k < px.Length; k++)
+                {
+                    lum[k] = (0.299f * px[k].r + 0.587f * px[k].g + 0.114f * px[k].b) / 255f;
+                    sum += lum[k];
+                }
+                float mean = Mathf.Max(sum / px.Length, 0.001f);
+                float scale = 0.85f / mean;
+                for (int k = 0; k < px.Length; k++)
+                {
+                    byte g = (byte)Mathf.Clamp(Mathf.RoundToInt(lum[k] * scale * 255f), 0, 255);
+                    px[k] = new Color32(g, g, g, 255);
+                }
+                if (Application.isPlaying) Destroy(read); else DestroyImmediate(read);
+                result = new Texture2D(w, h, TextureFormat.RGBA32, true, false)
+                {
+                    name = tex.name + " (Neutral)",
+                    wrapMode = tex.wrapMode,
+                    filterMode = tex.filterMode,
+                    anisoLevel = tex.anisoLevel,
+                };
+                result.SetPixels32(px);
+                result.Apply(true, true);
+            }
+            catch (System.Exception e)
+            {
+                Debug.LogWarning($"SnowmanAvatar: couldn't make a grey copy of {tex.name}, using plain white: {e.Message}");
+                result = Texture2D.whiteTexture;
+            }
+            neutral[tex] = result;
+            return result;
+        }
 
         void Start()
         {
