@@ -1,6 +1,6 @@
 {
   "name": "com.snowmanimprection.game",
-  "version": "0.30.0",
+  "version": "0.31.0",
   "displayName": "Snowman Imprection",
   "description": "VR horror game for Quest 2, 3, 3S and Steam Frame: snowman player with mitten hands, gorilla-style arm locomotion, headset-shared multiplayer with proximity voice, the Snowman map and the ShardBorn, Singularity, Slushcrawler, Hoarclaw and Broodpincer monsters, plus the Be the Monster mode (one player hunts the rest on three maps).",
   "unity": "2022.3",

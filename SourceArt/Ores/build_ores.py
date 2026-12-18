@@ -1,4 +1,4 @@
-# Snowman Imprecation ore models: Gold, Silver, Carbon x levels 1-3, PCVR + Quest GLBs.
+# Snowman Imprecation ore models: Gold, Iron, Carbon x levels 1-3, PCVR + Quest GLBs.
 # Run: python -I build_ores.py <out_dir>    (bpy 5 in a py3.11 venv)
 # Pivot = centre of the flat base, base at height 0, up = Unity +Y. Align up with the
 # OreSpawn marker's surface normal (floor, wall or ceiling).
@@ -28,7 +28,7 @@ def mat_rock(quest):
 ORE_LOOK = {
     # base colour (linear), metallic, roughness, emission colour, emission strength
     "Gold":   ((1.00, 0.62, 0.16), 1.0, 0.26, (1.0, 0.55, 0.10), 0.06),
-    "Silver": ((0.92, 0.93, 0.96), 1.0, 0.20, (0.75, 0.82, 1.0), 0.04),
+    "Iron": ((0.36, 0.33, 0.31), 1.0, 0.42, (0.55, 0.25, 0.10), 0.02),   # dark steel grey, warm rusty glint
     "Carbon": ((0.012, 0.012, 0.015), 0.0, 0.36, (0, 0, 0), 0.0),
 }
 def mat_ore(kind):
@@ -89,7 +89,7 @@ def blob(rnd_seed, size, sub, stretch=(1, 1, 1), lump=0.35):
     return bm
 
 def hull(rnd_seed, size, npts, stretch=(1, 1, 1), flat=0.0):
-    """Faceted chunk from the convex hull of random points (coal, silver)."""
+    """Faceted chunk from the convex hull of random points (coal, iron)."""
     rnd = random.Random(rnd_seed)
     bm = bmesh.new(); pts = []
     for _ in range(npts):
@@ -101,7 +101,7 @@ def hull(rnd_seed, size, npts, stretch=(1, 1, 1), flat=0.0):
     return bm
 
 def crystal(rnd_seed, size, sides, length):
-    """Pointed prism crystal along +Z, base at 0 (silver spikes)."""
+    """Pointed prism crystal along +Z, base at 0 (iron spikes)."""
     rnd = random.Random(rnd_seed); bm = bmesh.new()
     r = size; ring0, ring1 = [], []
     for i in range(sides):
@@ -156,7 +156,7 @@ def surface_points(bvh, rnd, n, zmin, spread_top):
 
 def build(kind, level, quest):
     L = LEVELS[level]
-    seed = {"Gold": 100, "Silver": 200, "Carbon": 300}[kind] + level * 7
+    seed = {"Gold": 100, "Iron": 200, "Carbon": 300}[kind] + level * 7
     rnd = random.Random(seed)
     sub_rock = 3 if quest else 4
     rock = host_rock(seed, *L["rock"], sub=sub_rock, chips=L["chips"])
@@ -213,7 +213,7 @@ def build(kind, level, quest):
                     if h[0] is None: continue
                     bm = blob(ps + 50 + j, s * 0.32, 1, (1, 0.8, 0.5), lump=0.5)
                     add_bm(out, bm, Matrix.Translation(h[0] - h[1] * s * 0.08) @ orient(h[1], spin), 1, True)
-        elif kind == "Silver":
+        elif kind == "Iron":
             if rnd.random() < (0.55 if level > 1 else 0.7):   # pointed metallic crystal sprays
                 cnt = 3 if level == 1 else rnd.randint(3, 5)
                 for j in range(cnt):
@@ -221,7 +221,7 @@ def build(kind, level, quest):
                     lean = Matrix.Rotation(j * 2 * math.pi / cnt + rnd.uniform(-.4, .4), 4, 'Z') @ Matrix.Rotation(rnd.uniform(0.1, 0.55) if j else 0.05, 4, 'X')
                     bm = crystal(ps + j, s * rnd.uniform(0.28, 0.4), 5 if quest else 6, s * rnd.uniform(1.3, 2.3))
                     add_bm(out, bm, Matrix.Translation(p - n * s * 0.1) @ R @ lean, 1, False)
-            else:                                                  # chunky nugget of native silver
+            else:                                                  # chunky nugget of native iron
                 bm = hull(ps, s, 10 if quest else 18, (1, rnd.uniform(0.7, 1), rnd.uniform(0.5, 0.75)))
                 add_bm(out, bm, Matrix.Translation(p - n * s * 0.2) @ R, 1, False)
         else:  # Carbon (coal): blocky glossy black lumps, some in stacked plates
@@ -245,7 +245,7 @@ ROCK_PC = mat_rock(False); ROCK_Q = mat_rock(True)
 ORE_MATS = {k: mat_ore(k) for k in ORE_LOOK}
 stats = []
 blend_col = bpy.data.collections.new("Ores"); bpy.context.scene.collection.children.link(blend_col)
-for kind in ("Gold", "Silver", "Carbon"):
+for kind in ("Gold", "Iron", "Carbon"):
     for level in (1, 2, 3):
         for quest in (False, True):
             ob = build(kind, level, quest)
@@ -267,7 +267,7 @@ for kind in ("Gold", "Silver", "Carbon"):
 for col in bpy.data.collections:
     for ob in col.objects:
         k = ob.name.split("_")
-        x = {"Gold": -1.6, "Silver": 0, "Carbon": 1.6}[k[1]]; y = (int(k[2][1]) - 2) * 1.4 + (6 if k[3] == "Quest" else 0)
+        x = {"Gold": -1.6, "Iron": 0, "Carbon": 1.6}[k[1]]; y = (int(k[2][1]) - 2) * 1.4 + (6 if k[3] == "Quest" else 0)
         ob.location = (x, y, 0)
 bpy.ops.wm.save_as_mainfile(filepath=os.path.join(OUT, "Ores.blend"))
 print("\n".join(stats))
@@ -275,11 +275,11 @@ with open(os.path.join(OUT, "stats.txt"), "w") as f: f.write("\n".join(stats) + 
 
 # ---------------------------------------------------------------- dropped ore items (one small chunk per ore, Quest-cheap, used on both)
 def build_item(kind):
-    out = bmesh.new(); rnd = random.Random({"Gold": 11, "Silver": 22, "Carbon": 33}[kind])
+    out = bmesh.new(); rnd = random.Random({"Gold": 11, "Iron": 22, "Carbon": 33}[kind])
     if kind == "Gold":
         add_bm(out, blob(901, 0.055, 2, (1, 0.85, 0.7), 0.35), Matrix.Translation((0, 0, 0.035)), 0, True)
         add_bm(out, blob(902, 0.03, 1, (1, 0.8, 0.7), 0.4), Matrix.Translation((0.045, 0.01, 0.022)), 0, True)
-    elif kind == "Silver":
+    elif kind == "Iron":
         add_bm(out, hull(903, 0.045, 12, (1, 0.85, 0.6)), Matrix.Translation((0, 0, 0.028)), 0, False)
         for j in range(3):
             lean = Matrix.Rotation(j * 2.1, 4, 'Z') @ Matrix.Rotation(0.15 + 0.3 * j, 4, 'X')
@@ -297,4 +297,4 @@ def build_item(kind):
     path = os.path.join(OUT, "Items", f"Ore_Item_{kind}.glb"); os.makedirs(os.path.dirname(path), exist_ok=True)
     bpy.ops.export_scene.gltf(filepath=path, export_format='GLB', use_selection=True, export_yup=True, export_apply=True, export_animations=False)
     ob.data.calc_loop_triangles(); print(f"Ore_Item_{kind}: {len(ob.data.loop_triangles)} tris, {ob.dimensions.x:.2f} m")
-for k in ("Gold", "Silver", "Carbon"): build_item(k)
+for k in ("Gold", "Iron", "Carbon"): build_item(k)

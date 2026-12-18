@@ -1,7 +1,7 @@
 """Snowman Imprection - ore mining sounds (procedural, free to ship).
 
 Each ore sounds different when the pickaxe hits it:
-  Carbon: dull crumbly crunch (coal), Silver: bright high metal clink, Gold: warm lower bell ring.
+  Carbon: dull crumbly crunch (coal), Iron: heavy dull metal clank, Gold: warm lower bell ring.
 Plus a break sound per ore and a pickup blip. Uses the helpers in make_sounds.py.
 Run:  python3 make_ore_sounds.py <output folder>
 """
@@ -35,13 +35,13 @@ def carbon_hit(i):
     x = norm(thud) + 0.5 * norm(click) + 0.7 * norm(crunch) + 0.35 * norm(bits)
     save(f"Ore_Carbon_Hit{i}", fade(x, 0.0005, 0.05), 0.85)
 
-def silver_hit(i):
+def iron_hit(i):
     sec = 0.7; tt = t_(sec)
     thud, click = strike(sec)
-    base = 2100 + 150 * i
-    tone = ring(tt, [(base, 1, 1), (base * 1.63, 0.6, 0.7), (base * 2.42, 0.4, 0.5), (base * 3.9, 0.2, 0.3)], 0.22)
-    x = 0.4 * norm(thud) + 0.6 * norm(click) + norm(tone)
-    save(f"Ore_Silver_Hit{i}", fade(x, 0.0005, 0.08), 0.8)
+    base = 1150 + 90 * i
+    tone = ring(tt, [(base, 1, 1), (base * 1.41, 0.7, 0.6), (base * 2.13, 0.45, 0.4), (base * 3.3, 0.2, 0.25)], 0.11)
+    x = 0.7 * norm(thud) + 0.6 * norm(click) + 0.8 * norm(lp(tone, 4000))
+    save(f"Ore_Iron_Hit{i}", fade(x, 0.0005, 0.08), 0.8)
 
 def gold_hit(i):
     sec = 0.9; tt = t_(sec)
@@ -67,9 +67,9 @@ def breaks():
     save("Ore_Carbon_Break", fade(rumble(sec), 0.001, 0.2), 0.9)
     chime = np.zeros_like(tt)
     for k in range(5):
-        d = int(k * 0.07 * SR); seg = ring(t_(sec)[:len(tt) - d], [(2600 + 400 * k, 1, 1), (4200 + 500 * k, 0.4, 0.6)], 0.25)
+        d = int(k * 0.07 * SR); seg = ring(t_(sec)[:len(tt) - d], [(1300 + 180 * k, 1, 1), (2100 + 250 * k, 0.4, 0.6)], 0.14)
         chime[d:] += seg * (0.8 - 0.1 * k)
-    save("Ore_Silver_Break", fade(0.8 * rumble(sec) + 0.9 * norm(chime), 0.001, 0.2), 0.9)
+    save("Ore_Iron_Break", fade(0.8 * rumble(sec) + 0.9 * norm(chime), 0.001, 0.2), 0.9)
     chime = np.zeros_like(tt)
     for k in range(4):
         d = int(k * 0.09 * SR); seg = ring(t_(sec)[:len(tt) - d], [(880 * (1, 1.26, 1.5, 2)[k], 1, 1), (1760 * (1, 1.26, 1.5, 2)[k], 0.3, 0.6)], 0.35)
@@ -85,5 +85,5 @@ def pickup():
 
 if __name__ == "__main__":
     ms.OUT = sys.argv[1] if len(sys.argv) > 1 else "out"
-    for i in range(1, 4): carbon_hit(i); silver_hit(i); gold_hit(i)
+    for i in range(1, 4): carbon_hit(i); iron_hit(i); gold_hit(i)
     breaks(); pickup()

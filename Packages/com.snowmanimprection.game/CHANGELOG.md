@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.31.0 - 2026-12-18
+- **Silver ore is now iron ore.** Models, dropped item, sounds and names are renamed (Ore_Iron_*), the iron is
+  recoloured dark steel grey with a warm glint, and it has a heavier, duller clank when you hit and break it.
+  Saved silver counts move over to iron the first time the game loads (OreInventory). OreKind.Silver is now
+  OreKind.Iron (same value, so the network stays compatible); OreField.ironHits keeps the old silverHits value.
+- **Press grip once to pick something up, press again to drop it.** No more holding the grip the whole time
+  (every Grabbable: pickaxe, torch, ore). The mitten stays closed around what it holds. A drop still keeps the
+  hand's speed, so you can throw. SnowmanAvatar.LeftGrip / RightGrip are the raw grip buttons; LeftFingers /
+  RightFingers are the mitten pose (closed while HoldingLeft / HoldingRight).
+- **Ore drops no longer vanish when you touch them.** They are items you pick up with the grip (Grabbable),
+  carry, throw and put down. Everyone in the room sees who holds one and where it lands; nobody else can take it
+  while it's held or flying. A piece disappears 5 minutes after it was last let go of (never while held). For the
+  shop: OreItem.All, item.Kind, item.Collect(toInventory) removes it for everyone.
+- Ores sold in the shop box disappear for everyone (OreItem.ForgetSold removes them through the ore field).
+
 ## 0.30.0 - 2026-12-18
 - **Shop TV with SHOP and SELL tabs.** The dispenser's small screen is now a big TV on a stand to the LEFT of the
   shop box. Poke the tabs at the top with a mitten. Your coins show in the top right.
