@@ -355,6 +355,10 @@ TW_DEF, TH_DEF = TW, TH        # tunnel half-width, height, wall thickness
 CH, HC = 5.0, 9.0                 # chamber half-size, chamber height
 MOUTH_X = 128.0
 F0 = ground(MOUTH_X, 0.0) + 0.1
+# the snow must not poke up through the entrance tunnel's floor: two surfaces that close together trap hands
+for v in terrain.data.vertices:
+    if 120.0 <= v.co.x <= 162.0 and abs(v.co.y) <= 7.0 and v.co.z > F0 - 0.35: v.co.z = F0 - 0.35
+terrain.data.update()
 GX = lambda i: 236.0 + 22.0 * i
 GY = lambda j: -44.0 + 22.0 * j
 HREL = {4: [2, 4, 6, 3], 3: [1, 3, 2, -1], 2: [0, -2, -4, -2], 1: [-1, -4, -7, -5], 0: [-2, -5, -8, -6]}
