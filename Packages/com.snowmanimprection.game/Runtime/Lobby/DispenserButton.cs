@@ -1,4 +1,4 @@
-// Snowman Imprection - one button on the dispenser's screen (see DispenserScreen)
+// Snowman Imprection - one button on the shop TV (see DispenserScreen)
 // Touch it with a mitten (KeyPresser) to press it. DispenserScreen makes these when the game starts.
 
 using SnowmanImprection.Audio;
@@ -9,7 +9,7 @@ namespace SnowmanImprection.Lobby
     /// One button on the dispenser's screen: touch it with a mitten (KeyPresser) to press it.
     public class DispenserButton : MonoBehaviour
     {
-        public enum Kind { Previous, Next, Dispense }
+        public enum Kind { Previous, Next, Dispense, TabShop, TabSell, OpenSell, SellPocket }
         public DispenserScreen screen;
         public Kind kind;
         public Transform cap;
@@ -31,7 +31,7 @@ namespace SnowmanImprection.Lobby
             if (Time.time < nextPress) return;
             nextPress = Time.time + cooldown;
             pressedUntil = Time.time + 0.15f;
-            GameSounds.PlayAt(GameSounds.Pick("Key_Click"), transform.position, 0.6f, 0.5f, 10f, kind == Kind.Dispense ? 0.85f : 1.05f);
+            GameSounds.PlayAt(GameSounds.Pick("Key_Click"), transform.position, 0.6f, 0.5f, 10f, kind == Kind.Dispense || kind == Kind.OpenSell ? 0.85f : 1.05f);
             if (screen) screen.Press(kind);
         }
 

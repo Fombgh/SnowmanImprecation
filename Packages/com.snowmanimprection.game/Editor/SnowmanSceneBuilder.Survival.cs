@@ -499,9 +499,9 @@ namespace SnowmanImprection.EditorTools
             return m;
         }
 
-        // ------------------------------------------------------------------ the dispenser's screen
-        /// A screen on a post at the shop box's front left corner (as the player sees it), turned a little
-        /// towards the box: pick an item and press DISPENSE without going to the computer's SHOP tab.
+        // ------------------------------------------------------------------ the shop TV
+        /// A TV on a stand to the LEFT of the shop box (as the player sees it), in line with the box's front and
+        /// turned a little towards the box: SHOP tab (pick an item, DISPENSE) and SELL tab (open the door, sell).
         static void BuildDispenserScreen(GameObject boxGo, Vector3 facing, SnowmanImprection.Lobby.SnowmanOS os)
         {
             var body = FindDeep(boxGo.transform, "ShopBox_Body")?.GetComponent<Renderer>();
@@ -510,10 +510,11 @@ namespace SnowmanImprection.EditorTools
             Vector3 playerLeft = Vector3.Cross(Vector3.up, facing).normalized;
             float halfW = Mathf.Abs(Vector3.Dot(b.extents, new Vector3(Mathf.Abs(playerLeft.x), 0, Mathf.Abs(playerLeft.z))));
             float halfD = Mathf.Abs(Vector3.Dot(b.extents, new Vector3(Mathf.Abs(facing.x), 0, Mathf.Abs(facing.z))));
-            var go = new GameObject("Dispenser Screen");
-            go.transform.position = new Vector3(b.center.x, b.min.y, b.center.z) + facing * (halfD + 0.55f) + playerLeft * (halfW + 0.05f);
-            // its front (-Z) faces the player, turned 25 degrees towards the box
-            var toPlayer = Quaternion.AngleAxis(25f, Vector3.up) * facing;
+            var go = new GameObject("Shop TV");
+            // TV is 2.6 m wide: its centre 1.3 m + a 0.5 m gap past the box's left side, front level with the box's front
+            go.transform.position = new Vector3(b.center.x, b.min.y, b.center.z) + facing * (halfD - 0.2f) + playerLeft * (halfW + 1.8f);
+            // its front (-Z) faces the player, turned 15 degrees towards the box
+            var toPlayer = Quaternion.AngleAxis(15f, Vector3.up) * facing;
             go.transform.rotation = Quaternion.LookRotation(-toPlayer, Vector3.up);
             var screen = go.AddComponent<SnowmanImprection.Lobby.DispenserScreen>();
             screen.box = boxGo.GetComponent<SnowmanImprection.Lobby.ShopBox>();

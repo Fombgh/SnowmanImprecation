@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.30.0 - 2026-12-18
+## 0.31.0 - 2026-12-18
 - **Silver ore is now iron ore.** Models, dropped item, sounds and names are renamed (Ore_Iron_*), the iron is
   recoloured dark steel grey with a warm glint, and it has a heavier, duller clank when you hit and break it.
   Saved silver counts move over to iron the first time the game loads (OreInventory). OreKind.Silver is now
@@ -13,6 +13,20 @@
   carry, throw and put down. Everyone in the room sees who holds one and where it lands; nobody else can take it
   while it's held or flying. A piece disappears 5 minutes after it was last let go of (never while held). For the
   shop: OreItem.All, item.Kind, item.Collect(toInventory) removes it for everyone.
+- Ores sold in the shop box disappear for everyone (OreItem.ForgetSold removes them through the ore field).
+
+## 0.30.0 - 2026-12-18
+- **Shop TV with SHOP and SELL tabs.** The dispenser's small screen is now a big TV on a stand to the LEFT of the
+  shop box. Poke the tabs at the top with a mitten. Your coins show in the top right.
+  - SHOP: < and > pick the item, DISPENSE makes it in the box (items with a price now cost coins).
+  - SELL: OPEN DOOR slides the box's door up. Put ores and tools inside and let go; the TV shows what's inside and
+    what it's worth. SELL & CLOSE shuts the door and pays you (it also sells by itself after 60 s open).
+    SELL POCKET ORE sells the ore you already collected. Held or back-stashed tools are never sold. Sold tools
+    disappear for everyone (NetItem.DestroyEverywhere).
+  - Prices (Shop Box component): carbon 2, iron 5, gold 12 coins each. A tool pays its Sell Price; -1 = half its
+    shop price, so the free pickaxe and torch pay 0 (stops free-tool coin farming). Change them in the inspector.
+- New Wallet (coins, saved on the headset like the ore counts). The computer's SHOP tab uses it too.
+- **Run Build Game Scene again** to move the screen.
 
 ## 0.29.0 - 2026-12-18
 - **Tools are shared with everyone in the room.** The pickaxe and the torch (NetItem on their prefabs) are no
@@ -20,7 +34,8 @@
   mitten, on your back or lying where you dropped it, and anyone can pick it up when it's lying around (or still
   in the box). Whoever grabbed it last runs it. If two players grab it at the same moment, one wins and the other
   hand lets go. Late joiners get every item, and when a player leaves, what they had drops where they were.
-  Tools held or stashed by another player can't be taken off them.
+  Tools held or stashed by another player can't be taken off them. Leaving a room or joining another one
+  (or switching game mode) removes all tools, yours included; buy new ones in the new room.
 - **Back stash.** Let go of a tool with your hand behind your shoulder and it clips onto your back (left hand over
   the left shoulder, right hand over the right, so two tools fit). Reach over your shoulder and grab to take it
   back. Other players see the tools on your back. (SnowmanAvatar.BackAnchor; Grabbable gains Locked, LastHand and

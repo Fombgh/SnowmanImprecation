@@ -430,9 +430,10 @@ namespace SnowmanImprection.Net
 
         internal static void LeftRoom()
         {
-            // other players' items belong to that room
+            // every tool belongs to the room it was made in: leaving or switching room (or game mode) removes
+            // them all, yours too (held and stashed ones included), so they don't follow you into the next room
             foreach (var it in new List<NetItem>(items.Values))
-                if (it && !it.mine) Destroy(it.gameObject);
+                if (it) { if (it.grab && it.grab.IsHeld) it.grab.Release(); Destroy(it.gameObject); }
         }
     }
 }

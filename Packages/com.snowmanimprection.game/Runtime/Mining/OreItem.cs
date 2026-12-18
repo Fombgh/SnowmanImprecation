@@ -211,6 +211,13 @@ namespace SnowmanImprection.Mining
             if (field) field.RequestCollect(this, toInventory);
         }
 
+        /// Sold in the shop box: the ore field forgets it (the shop then destroys the object).
+        public void ForgetSold()
+        {
+            // ore pieces aren't NetItems, so remove it on every headset through the ore field
+            Collect(false);
+        }
+
         // ------------------------------------------------------------------ "+1 Gold ore" text
         static Font font;
 

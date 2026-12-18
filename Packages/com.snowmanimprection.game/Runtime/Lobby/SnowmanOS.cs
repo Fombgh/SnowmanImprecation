@@ -449,8 +449,8 @@ namespace SnowmanImprection.Lobby
             if (!box || box.items == null || box.items.Length == 0) { Toast("THE SHOP BOX IS MISSING", true); return; }
             shopSelected = Mathf.Clamp(shopSelected, 0, box.items.Length - 1);
             var item = box.items[shopSelected];
-            if (box.Current != ShopBox.State.Idle) { Toast(box.Current == ShopBox.State.Waiting ? "TAKE YOUR LAST ITEM FIRST" : "THE BOX IS BUSY", true); return; }
-            if (item.price > 0) { Toast("YOU CAN'T AFFORD THAT YET", true); return; } // no money in the game yet
+            if (box.Current != ShopBox.State.Idle) { Toast(box.Current == ShopBox.State.Waiting ? "TAKE YOUR LAST ITEM FIRST" : box.Current == ShopBox.State.Selling ? "THE BOX IS OPEN FOR SELLING" : "THE BOX IS BUSY", true); return; }
+            if (item.price > Wallet.Coins) { Toast($"YOU NEED {item.price} COINS (YOU HAVE {Wallet.Coins})", true); return; }
             if (box.Buy(shopSelected)) Toast(item.name + " IS COMING! LOOK IN THE BOX");
         }
 
