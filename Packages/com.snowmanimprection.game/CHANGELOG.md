@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.30.0 - 2026-12-18
+- **Shop TV with SHOP and SELL tabs.** The dispenser's small screen is now a big TV on a stand to the LEFT of the
+  shop box. Poke the tabs at the top with a mitten. Your coins show in the top right.
+  - SHOP: < and > pick the item, DISPENSE makes it in the box (items with a price now cost coins).
+  - SELL: OPEN DOOR slides the box's door up. Put ores and tools inside and let go; the TV shows what's inside and
+    what it's worth. SELL & CLOSE shuts the door and pays you (it also sells by itself after 60 s open).
+    SELL POCKET ORE sells the ore you already collected. Held or back-stashed tools are never sold. Sold tools
+    disappear for everyone (NetItem.DestroyEverywhere).
+  - Prices (Shop Box component): carbon 2, iron 5, gold 12 coins each. A tool pays its Sell Price; -1 = half its
+    shop price, so the free pickaxe and torch pay 0 (stops free-tool coin farming). Change them in the inspector.
+- New Wallet (coins, saved on the headset like the ore counts). The computer's SHOP tab uses it too.
+- **Run Build Game Scene again** to move the screen.
+
 ## 0.29.0 - 2026-12-18
 - **Tools are shared with everyone in the room.** The pickaxe and the torch (NetItem on their prefabs) are no
   longer only on your headset: when you take one out of the shop box, everyone gets it. Everyone sees it in your
