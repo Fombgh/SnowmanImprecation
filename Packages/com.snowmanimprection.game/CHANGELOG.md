@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.26.3 - 2026-12-18
+## 0.26.4 - 2026-12-18
 - **Your snowman's body turns with your head.** The body used to lag behind and only turn once your head was 60°
   off; now it always faces where you look (SnowmanAvatar: Max Neck Twist 0, Body Turn Speed 1440).
 - **Other players are solid.** Every other player's snowman has a solid head and body (two spheres on a new
@@ -14,6 +14,10 @@
   at 35% of its old loudness (GameSounds.MasterVolume, applied to the AudioListener). Voice chat is boosted back
   by the same amount, so other players sound as loud as before.
 - **Run Build Game Scene again** (it rebuilds the remote player prefab and player settings).
+
+## 0.26.3 - 2026-12-18
+- **Hands no longer get glued to the floor.** Gorilla Locomotion only let a stuck hand go when nothing was between your head and your real hand, so a hand pushed into the floor, wedged in a crevice (rocks, tree trunks, rails) or caught between two overlapping surfaces stayed stuck. Now a hand is also let go when it is inside a collider, or when your real hand has stayed more than `stuckReleaseDistance` (0.5 m, scaled by PlayerSize) away for `stuckReleaseTime` (0.3 s). It goes back to the furthest free point between your head and your hand, so it can't end up through a wall or floor. Both settings are on the GorillaLocomotion Player component.
+- Map v6: the snow ground poked 12 cm up through the floor of the mines entrance tunnel, which made a hand trap right at the entrance. The ground under the tunnel is lowered.
 
 ## 0.26.2 - 2026-12-18
 - **Fix: in some rooms one player couldn't see another** (A sees C, but C doesn't see A), while everyone else

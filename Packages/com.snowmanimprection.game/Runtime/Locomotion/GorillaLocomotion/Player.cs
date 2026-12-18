@@ -2,7 +2,9 @@
 // next to this file. Original: https://github.com/Another-Axiom/GorillaLocomotion
 // Changes for Snowman Imprection: physics casts ignore trigger colliders (monster hitboxes, key
 // presses, summon pads), Awake waits until the references are set, and InitializeValues also forgets the
-// averaged hand velocity and hand contacts (else a respawn kept your old run as a steady sideways pull). Set up by Build Game Scene
+// averaged hand velocity and hand contacts (else a respawn kept your old run as a steady sideways pull), and a hand
+// that stays stuck (wedged in a crevice, between overlapping colliders or inside one) is let go (ReleaseStuckHand).
+// Set up by Build Game Scene
 // next to ArmLocomotion, which hands the rig to this script.
 namespace GorillaLocomotion
 {
@@ -32,6 +34,12 @@ namespace GorillaLocomotion
         public int velocityHistorySize;
         public float maxArmLength = 1.5f;
         public float unStickDistance = 1f;
+        [Tooltip("Snowman Imprection: a touching hand whose real hand stays this far away (metres, scaled by PlayerSize) for Stuck Release Time is let go.")]
+        public float stuckReleaseDistance = 0.5f;
+        [Tooltip("Snowman Imprection: seconds a hand may stay stuck that far away before it is let go.")]
+        public float stuckReleaseTime = 0.3f;
+        private float leftStuckTimer;
+        private float rightStuckTimer;
 
         public float velocityLimit;
         public float maxJumpSpeed;
@@ -265,11 +273,48 @@ namespace GorillaLocomotion
                 rightHandColliding = false;
             }
 
+            leftStuckTimer = ReleaseStuckHand(ref lastLeftHandPosition, ref leftHandColliding, CurrentLeftHandPosition(), leftStuckTimer);
+            rightStuckTimer = ReleaseStuckHand(ref lastRightHandPosition, ref rightHandColliding, CurrentRightHandPosition(), rightStuckTimer);
+
             leftHandFollower.position = lastLeftHandPosition;
             rightHandFollower.position = lastRightHandPosition;
 
             wasLeftHandTouching = leftHandColliding;
             wasRightHandTouching = rightHandColliding;
+        }
+
+        /// Snowman Imprection: the original only lets a hand go when it is more than unStickDistance from where it
+        /// stuck AND nothing is between the head and the real hand. A hand pushed into the floor always has the floor
+        /// in between, and one wedged in a crevice or between overlapping colliders hits something whichever way it
+        /// moves, so it stayed glued. Here a hand is let go when its stuck point is inside a collider, or when the real
+        /// hand has stayed more than stuckReleaseDistance away for stuckReleaseTime. It is put back at the furthest
+        /// free point on the line from the head to the real hand, so it never ends up through a wall or floor.
+        private float ReleaseStuckHand(ref Vector3 lastHand, ref bool colliding, Vector3 currentHand, float timer)
+        {
+            if (!colliding) return 0f;
+            int mask = locomotionEnabledLayers.value;
+            bool inside = Physics.CheckSphere(lastHand, minimumRaycastDistance * 0.5f, mask, QueryTriggerInteraction.Ignore);
+            bool far = (currentHand - lastHand).magnitude > stuckReleaseDistance;
+            if (!inside && !far) return 0f;
+            timer += Time.deltaTime;
+            if (!inside && timer < stuckReleaseTime) return timer;
+
+            Vector3 head = headCollider.transform.position;
+            Vector3 toHand = currentHand - head;
+            float length = toHand.magnitude;
+            Vector3 free = head;
+            if (length > 1e-4f)
+            {
+                Vector3 dir = toHand / length;
+                RaycastHit hit;
+                if (Physics.SphereCast(head, minimumRaycastDistance, dir, out hit, length, mask, QueryTriggerInteraction.Ignore))
+                    free = head + dir * Mathf.Max(0f, hit.distance - minimumRaycastDistance * 0.1f);
+                else
+                    free = currentHand;
+            }
+            lastHand = free;
+            colliding = false;
+            return 0f;
         }
 
         private bool IterativeCollisionSphereCast(Vector3 startPosition, float sphereRadius, Vector3 movementVector, float precision, out Vector3 endPosition, bool singleHand)
