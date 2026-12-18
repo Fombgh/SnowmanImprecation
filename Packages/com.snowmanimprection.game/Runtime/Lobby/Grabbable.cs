@@ -1,6 +1,7 @@
 // Snowman Imprection - things you can pick up (the shop's pickaxe)
-// Put it on an object with a Collider and a Rigidbody. Touch it with a mitten and squeeze the grip
-// to hold it; let go of the grip to drop it (it keeps the hand's speed, so you can throw it).
+// Put it on an object with a Collider and a Rigidbody. Touch it with a mitten and press the grip once
+// to pick it up (you don't have to keep holding the grip; the mitten stays closed around it). Press
+// the grip again to drop it (it keeps the hand's speed, so you can throw it).
 // The hands are the KeyPresser objects on the player (the mitten visuals); how closed each mitten is
 // comes from the local SnowmanAvatar (MittenInput sets it from the grip buttons).
 //
@@ -23,24 +24,30 @@ namespace SnowmanImprection.Lobby
         public Vector3 holdRotation = new Vector3(45f, 0f, 0f); // handle tilted forward out of the fist
         [Tooltip("How close (metres) the mitten must be to grab it. Scaled by PlayerSize.")]
         public float grabRadius = 0.18f;
-        [Tooltip("Squeeze above this to grab, below the release value to let go (0-1).")]
+        [Tooltip("A grip press counts when the squeeze goes above grabAt; it must fall below releaseAt before the next press (0-1).")]
         [Range(0, 1)] public float grabAt = 0.6f, releaseAt = 0.3f;
 
         public bool IsHeld => holder != null;
         public bool IsHeldLeft { get; private set; }
         public event System.Action<Grabbable> OnGrabbed, OnReleased;
+        [Tooltip("Off = nobody can pick it up right now (e.g. another player is holding it).")]
+        public bool canGrab = true;
 
         static readonly List<Grabbable> all = new();
         static KeyPresser[] hands;
         static SnowmanAvatar avatar;
         static float nextLookup;
         static readonly Dictionary<KeyPresser, Grabbable> heldBy = new();
+        static readonly Dictionary<KeyPresser, bool> gripDown = new();
+        static int handledFrame = -1;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetStatics() { all.Clear(); hands = null; avatar = null; nextLookup = 0; heldBy.Clear(); gripDown.Clear(); handledFrame = -1; }
 
         Transform holder;
         Rigidbody rb;
         Collider[] cols;
         Vector3 lastHandPos; Vector3 handVel;
-        readonly bool[] wasClosed = new bool[2];
         readonly List<(GameObject go, int layer)> layers = new();
         readonly List<Collider> ignored = new();
         bool hadGravity;
@@ -65,10 +72,14 @@ namespace SnowmanImprection.Lobby
             foreach (var a in FindObjectsOfType<SnowmanAvatar>()) if (a.isLocalPlayer) { avatar = a; break; }
         }
 
-        static float Squeeze(KeyPresser h) => avatar ? (h.isLeftHand ? avatar.LeftFingers : avatar.RightFingers) : 0f;
+        // the real grip button, not the mitten pose (the mitten stays closed while it holds something)
+        static float Squeeze(KeyPresser h) => avatar ? (h.isLeftHand ? avatar.LeftGrip : avatar.RightGrip) : 0f;
 
         void Update()
         {
+            // one item handles every hand once a frame, so a press drops OR grabs, never both
+            if (handledFrame == Time.frameCount) return;
+            handledFrame = Time.frameCount;
             FindHands();
             if (hands == null) return;
             float size = PlayerSize.Current;
@@ -76,26 +87,25 @@ namespace SnowmanImprection.Lobby
             {
                 if (!h) continue;
                 float sq = Squeeze(h);
-                int side = h.isLeftHand ? 0 : 1;
-                bool closed = sq >= grabAt, open = sq <= releaseAt;
-                if (holder == h.transform)
+                gripDown.TryGetValue(h, out bool down);
+                bool pressed = false;
+                if (!down && sq >= grabAt) { down = true; pressed = true; }
+                else if (down && sq <= releaseAt) down = false;
+                gripDown[h] = down;
+                if (!pressed) continue;
+
+                if (heldBy.TryGetValue(h, out var held) && held) { held.Release(); continue; }
+                heldBy.Remove(h);
+                // grab the nearest free item in reach
+                Vector3 p = h.transform.position;
+                float best = float.MaxValue; Grabbable pick = null;
+                foreach (var g in all)
                 {
-                    if (open) Release();
+                    if (!g || g.IsHeld || !g.canGrab || !g.isActiveAndEnabled) continue;
+                    float d = g.Distance(p);
+                    if (d < g.grabRadius * size && d < best) { best = d; pick = g; }
                 }
-                else if (closed && !wasClosed[side] && !heldBy.ContainsKey(h))
-                {
-                    // just squeezed: grab the nearest free item in reach
-                    Vector3 p = h.transform.position;
-                    float best = grabRadius * size; Grabbable pick = null;
-                    foreach (var g in all)
-                    {
-                        if (g.IsHeld) continue;
-                        float d = g.Distance(p);
-                        if (d < best) { best = d; pick = g; }
-                    }
-                    if (pick == this) Grab(h);
-                }
-                if (closed) wasClosed[side] = true; else if (open) wasClosed[side] = false;
+                if (pick) pick.Grab(h);
             }
         }
 
@@ -126,8 +136,15 @@ namespace SnowmanImprection.Lobby
             IgnoreOwnBody(h, true);
             lastHandPos = holder.position; handVel = Vector3.zero;
             rb.velocity = Vector3.zero; rb.angularVelocity = Vector3.zero;
+            SetHolding(h, true);
             h.Buzz(0.6f, 0.06f);
             OnGrabbed?.Invoke(this);
+        }
+
+        static void SetHolding(KeyPresser h, bool on)
+        {
+            if (!avatar || !h) return;
+            if (h.isLeftHand) avatar.HoldingLeft = on; else avatar.HoldingRight = on;
         }
 
         // the player's own colliders (head, body, mittens) shouldn't shove the item around
@@ -149,9 +166,10 @@ namespace SnowmanImprection.Lobby
 
         public void Release()
         {
+            if (!holder) return;
             KeyPresser key = null;
             foreach (var kv in heldBy) if (kv.Value == this) key = kv.Key;
-            if (key) heldBy.Remove(key);
+            if (key) { heldBy.Remove(key); SetHolding(key, false); key.Buzz(0.3f, 0.04f); }
             holder = null;
             foreach (var (go, layer) in layers) if (go) go.layer = layer;
             layers.Clear();

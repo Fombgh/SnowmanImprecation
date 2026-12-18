@@ -1,11 +1,11 @@
 // Snowman Imprection - ores in the deep mines
 // One object runs every ore spot on the map (the OreSpawn_L<layer>_* markers on the deep levels' walls).
 // Which ore grows where is rolled by rarity per mine layer:
-//   layer 1: lots of carbon, a bit of silver       layer 2: more silver, less carbon, a tiny bit of gold
-//   layer 3: lots of gold and silver, few carbon
+//   layer 1: lots of carbon, a bit of iron       layer 2: more iron, less carbon, a tiny bit of gold
+//   layer 3: lots of gold and iron, few carbon
 // and its size (level 1, 2 or 3) by levelWeights. Only the pickaxe breaks ores (PickaxeWeapon calls OreNode).
-// Hits to break: carbon 3/6/12, silver 5/10/15, gold 6/12/18 (level 1/2/3). A broken ore drops as many ore
-// items as its level, and 5 minutes later a new ore is rolled on an empty spot of the same layer.
+// Hits to break: carbon 3/6/12, iron 5/10/15, gold 6/12/18 (level 1/2/3). A broken ore drops as many ore
+// items as its level (physical items you pick up with the grip, see OreItem), and 5 minutes later a new ore is rolled on an empty spot of the same layer.
 //
 // Multiplayer: the headset that owns this NetEntity decides everything (spawns, hit counts, breaks, who picked
 // up an item) and tells everyone with events; a rolling snapshot of the spots keeps late joiners in step.
@@ -18,7 +18,7 @@ using UnityEngine;
 
 namespace SnowmanImprection.Mining
 {
-    public enum OreKind : byte { None = 0, Carbon = 1, Silver = 2, Gold = 3 }
+    public enum OreKind : byte { None = 0, Carbon = 1, Iron = 2, Gold = 3 }
 
     [Serializable]
     public struct OreSpot
@@ -37,14 +37,14 @@ namespace SnowmanImprection.Mining
         public OreSpot[] spots = new OreSpot[0];
 
         [Header("Models")]
-        [Tooltip("Carbon L1-3, Silver L1-3, Gold L1-3 (Samples~/Ores).")]
+        [Tooltip("Carbon L1-3, Iron L1-3, Gold L1-3 (Samples~/Ores).")]
         public GameObject[] oreModels = new GameObject[9];
-        [Tooltip("Dropped item for Carbon, Silver, Gold.")]
+        [Tooltip("Dropped item for Carbon, Iron, Gold.")]
         public GameObject[] itemModels = new GameObject[3];
         [Tooltip("Dropped items are scaled by this (the models are about 12 cm).")]
         public float itemScale = 1.6f;
 
-        [Header("Rarity per layer (weights: x = carbon, y = silver, z = gold)")]
+        [Header("Rarity per layer (weights: x = carbon, y = iron, z = gold)")]
         public Vector3 layer1 = new Vector3(80, 20, 0);
         public Vector3 layer2 = new Vector3(35, 55, 10);
         public Vector3 layer3 = new Vector3(15, 40, 45);
@@ -55,7 +55,8 @@ namespace SnowmanImprection.Mining
 
         [Header("Breaking")]
         public int[] carbonHits = { 3, 6, 12 };
-        public int[] silverHits = { 5, 10, 15 };
+        [UnityEngine.Serialization.FormerlySerializedAs("silverHits")]
+        public int[] ironHits = { 5, 10, 15 };
         public int[] goldHits = { 6, 12, 18 };
         [Tooltip("Seconds until a broken ore grows back (on an empty spot of the same layer).")]
         public float respawnSeconds = 300f;
@@ -64,7 +65,8 @@ namespace SnowmanImprection.Mining
 
         public static OreField Instance { get; private set; }
 
-        const byte EvHit = 40, EvHitFx = 41, EvBreak = 42, EvSpawn = 43, EvCollect = 44, EvCollected = 45;
+        const byte EvHit = 40, EvHitFx = 41, EvBreak = 42, EvSpawn = 43, EvCollect = 44, EvCollected = 45,
+                   EvItemGrab = 46, EvItemPose = 47, EvItemRest = 48;
         const int SnapshotPerSend = 24;
 
         NetEntity net;
@@ -87,7 +89,7 @@ namespace SnowmanImprection.Mining
 
         public int HitsToBreak(OreKind k, int level)
         {
-            var t = k == OreKind.Gold ? goldHits : k == OreKind.Silver ? silverHits : carbonHits;
+            var t = k == OreKind.Gold ? goldHits : k == OreKind.Iron ? ironHits : carbonHits;
             return Mathf.Max(1, t[Mathf.Clamp(level - 1, 0, t.Length - 1)]);
         }
 
@@ -167,7 +169,7 @@ namespace SnowmanImprection.Mining
             go.transform.SetPositionAndRotation(s.position + s.rotation * Vector3.up * 0.2f, s.rotation);
             go.transform.localScale = Vector3.one * (0.3f + 0.15f * LevelOf(c));
             var k = KindOf(c);
-            go.GetComponent<Renderer>().material.color = k == OreKind.Gold ? new Color(1f, 0.75f, 0.2f) : k == OreKind.Silver ? new Color(0.85f, 0.88f, 0.95f) : new Color(0.05f, 0.05f, 0.06f);
+            go.GetComponent<Renderer>().material.color = k == OreKind.Gold ? new Color(1f, 0.75f, 0.2f) : k == OreKind.Iron ? new Color(0.45f, 0.42f, 0.4f) : new Color(0.05f, 0.05f, 0.06f);
             return go;
         }
 
@@ -231,26 +233,47 @@ namespace SnowmanImprection.Mining
                 case EvCollect:
                 {
                     if (!net.IsOwner) return;
-                    uint id = r.U32();
+                    uint id = r.U32(); bool toInv = r.Remaining > 0 && r.Bool();
                     if (taken.Contains(id) || !items.TryGetValue(id, out var it) || !it) return;
                     taken.Add(id);
                     byte kind = (byte)it.Kind;
-                    net.SendEventToAll(EvCollected, w => { w.U32(id); w.U32(fromPeer); w.U8(kind); });
+                    net.SendEventToAll(EvCollected, w => { w.U32(id); w.U32(fromPeer); w.U8(kind); w.Bool(toInv); });
                     break;
                 }
                 case EvCollected:
                 {
-                    uint id = r.U32(); uint who = r.U32(); var kind = (OreKind)r.U8();
+                    uint id = r.U32(); uint who = r.U32(); var kind = (OreKind)r.U8(); bool toInv = r.Remaining > 0 && r.Bool();
                     taken.Add(id);
                     Vector3 at = transform.position;
                     if (items.TryGetValue(id, out var it) && it) { at = it.transform.position; Destroy(it.gameObject); }
                     items.Remove(id);
-                    if (who == LocalPeer)
+                    if (who == LocalPeer && toInv)
                     {
                         int total = OreInventory.Add(kind, 1);
                         GameSounds.PlayAt(GameSounds.Get("Ore_Pickup"), at, 0.8f, 1f, 8f);
                         OreItem.Popup(at, $"+1 {OreInventory.Name(kind)}  ({total})", kind);
                     }
+                    break;
+                }
+                case EvItemGrab:
+                {
+                    uint id = r.U32();
+                    if (fromPeer == LocalPeer || !items.TryGetValue(id, out var it) || !it) return;
+                    it.RemoteGrabbed(fromPeer < LocalPeer);
+                    break;
+                }
+                case EvItemPose:
+                {
+                    uint id = r.U32(); Vector3 p = r.Vec3(); Quaternion q = r.Quat();
+                    if (fromPeer == LocalPeer || !items.TryGetValue(id, out var it) || !it) return;
+                    it.RemotePose(p, q);
+                    break;
+                }
+                case EvItemRest:
+                {
+                    uint id = r.U32(); Vector3 p = r.Vec3(); Quaternion q = r.Quat();
+                    if (fromPeer == LocalPeer || !items.TryGetValue(id, out var it) || !it) return;
+                    it.RemoteRest(p, q);
                     break;
                 }
             }
@@ -281,7 +304,10 @@ namespace SnowmanImprection.Mining
         }
 
         // ------------------------------------------------------------------ items (called by OreItem)
-        internal void RequestCollect(OreItem item) => net.SendEventToOwner(EvCollect, w => w.U32(item.Id));
+        internal void RequestCollect(OreItem item, bool toInventory) => net.SendEventToOwner(EvCollect, w => { w.U32(item.Id); w.Bool(toInventory); });
+        internal void SendItemGrab(OreItem item) => net.SendEventToAll(EvItemGrab, w => w.U32(item.Id));
+        internal void SendItemPose(OreItem item, Vector3 p, Quaternion q) => net.SendEventToAll(EvItemPose, w => { w.U32(item.Id); w.Vec3(p); w.Quat(q); });
+        internal void SendItemRest(OreItem item, Vector3 p, Quaternion q) => net.SendEventToAll(EvItemRest, w => { w.U32(item.Id); w.Vec3(p); w.Quat(q); });
         internal void ItemExpired(OreItem item) { items.Remove(item.Id); }
 
         // ------------------------------------------------------------------ regrowing (owner)

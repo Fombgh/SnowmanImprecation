@@ -89,9 +89,20 @@ namespace SnowmanImprection.Player
             if (bodyCol) bodyCol.enabled = on;
         }
 
+        /// The grip buttons as pressed (0-1). LeftFingers/RightFingers are the mitten pose, which stays
+        /// closed while that mitten holds something (Grabbable sets HoldingLeft/Right), so read these for input.
+        public float LeftGrip { get; private set; }
+        public float RightGrip { get; private set; }
+        [HideInInspector] public bool HoldingLeft, HoldingRight;
+        [Tooltip("How closed a mitten stays while it holds an item, even with the grip let go.")]
+        [Range(0, 1)] public float holdingCurl = 0.85f;
+
         public void SetMittens(float leftFingers, float leftThumb, float rightFingers, float rightThumb)
         {
-            LeftFingers = leftFingers; LeftThumb = leftThumb; RightFingers = rightFingers; RightThumb = rightThumb;
+            LeftGrip = leftFingers; RightGrip = rightFingers;
+            LeftFingers = HoldingLeft ? Mathf.Max(leftFingers, holdingCurl) : leftFingers;
+            RightFingers = HoldingRight ? Mathf.Max(rightFingers, holdingCurl) : rightFingers;
+            LeftThumb = leftThumb; RightThumb = rightThumb;
         }
 
         /// Colours the snowman from the lobby computer's Color tab (sent to everyone in the room):

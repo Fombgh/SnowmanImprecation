@@ -13,7 +13,7 @@ namespace SnowmanImprection.EditorTools
 {
     public static partial class SnowmanSceneBuilder
     {
-        static readonly string[] OreKinds = { "Carbon", "Silver", "Gold" };
+        static readonly string[] OreKinds = { "Carbon", "Iron", "Gold" };
 
         static void BuildOres(Transform map)
         {
