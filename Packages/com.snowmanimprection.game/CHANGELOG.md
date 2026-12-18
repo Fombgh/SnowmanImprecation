@@ -10,6 +10,8 @@
     dark glass and costs nothing). Reflection resolution is 40% of the eye texture on Quest, 70% on PC; short far
     clip; no shadows in the reflection on URP. All adjustable on the Mirror Glass object.
   - Your own head is normally hidden from your own eyes; the mirror switches it on just for its reflection.
+
+## 0.34.0 - 2026-12-18
 Be the Monster, round 3.
 - **You are the monster, first person.** On your own headset the monster's head, neck, chest and shoulders are folded
   away so they never block your view; you see its arms reaching to your real hands (stretching a little so its hands
