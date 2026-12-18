@@ -6,7 +6,8 @@
   mitten, on your back or lying where you dropped it, and anyone can pick it up when it's lying around (or still
   in the box). Whoever grabbed it last runs it. If two players grab it at the same moment, one wins and the other
   hand lets go. Late joiners get every item, and when a player leaves, what they had drops where they were.
-  Tools held or stashed by another player can't be taken off them.
+  Tools held or stashed by another player can't be taken off them. Leaving a room or joining another one
+  (or switching game mode) removes all tools, yours included; buy new ones in the new room.
 - **Back stash.** Let go of a tool with your hand behind your shoulder and it clips onto your back (left hand over
   the left shoulder, right hand over the right, so two tools fit). Reach over your shoulder and grab to take it
   back. Other players see the tools on your back. (SnowmanAvatar.BackAnchor; Grabbable gains Locked, LastHand and
