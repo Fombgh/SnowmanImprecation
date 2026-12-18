@@ -28,6 +28,14 @@ namespace SnowmanImprection.Lobby
 
         public bool IsHeld => holder != null;
         public bool IsHeldLeft { get; private set; }
+        /// Someone else (another player) has it in their hand or on their back: you can't grab it.
+        /// Set by NetItem. Turning it on while you hold it makes you let go.
+        public bool Locked { get => locked; set { locked = value; if (value && holder) Release(); } }
+        bool locked;
+        /// Extra reach (metres, scaled by PlayerSize) for grabbing it, e.g. off your back where you can't see it.
+        [System.NonSerialized] public float grabRadiusBonus;
+        /// The mitten that held it last (still set in OnReleased, so you can see where it was let go).
+        public KeyPresser LastHand { get; private set; }
         public event System.Action<Grabbable> OnGrabbed, OnReleased;
 
         static readonly List<Grabbable> all = new();
@@ -86,12 +94,15 @@ namespace SnowmanImprection.Lobby
                 {
                     // just squeezed: grab the nearest free item in reach
                     Vector3 p = h.transform.position;
-                    float best = grabRadius * size; Grabbable pick = null;
+                    Grabbable pick = null; float bestGap = float.MaxValue;
                     foreach (var g in all)
                     {
-                        if (g.IsHeld) continue;
+                        if (g.IsHeld || g.Locked) continue;
+                        float reach = (g.grabRadius + g.grabRadiusBonus) * size;
                         float d = g.Distance(p);
-                        if (d < best) { best = d; pick = g; }
+                        if (d >= reach) continue;
+                        d -= g.grabRadiusBonus * size; // a normal item right in your hand beats one you only just reach
+                        if (d < bestGap) { bestGap = d; pick = g; }
                     }
                     if (pick == this) Grab(h);
                 }
@@ -112,7 +123,7 @@ namespace SnowmanImprection.Lobby
 
         void Grab(KeyPresser h)
         {
-            holder = h.transform; IsHeldLeft = h.isLeftHand; heldBy[h] = this;
+            holder = h.transform; IsHeldLeft = h.isLeftHand; heldBy[h] = this; LastHand = h;
             transform.SetParent(null, true);
             rb.isKinematic = false;
             hadGravity = rb.useGravity; rb.useGravity = false;
