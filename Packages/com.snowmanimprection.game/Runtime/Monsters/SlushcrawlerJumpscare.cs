@@ -34,6 +34,12 @@ namespace SnowmanImprection.Monsters
         public Vector3 faceLightOffset = new Vector3(0f, 0.15f, 0.1f);
         [Tooltip("Turn off PlayerDeath's red pulse during this jumpscare, so the background stays pure black.")]
         public bool noRedFlash = true;
+        [Tooltip("Show it at the size it really is in the world (else the model file's own scale, made bigger by the player size).")]
+        public bool realSize = false;
+        [Tooltip("Extra size of the jumpscare copy (1 = as set above).")]
+        [Min(0.05f)] public float sizeMultiplier = 1f;
+        [Tooltip("Keep its eyes centred in front of you every frame while the clip plays (else only lined up at the start).")]
+        public bool followFace = false;
 
         PlayerStats hooked;
         GameObject noDefault;
@@ -96,7 +102,8 @@ namespace SnowmanImprection.Monsters
             copy.transform.SetParent(root, false);
             copy.transform.localPosition = Vector3.zero;
             copy.transform.localRotation = Quaternion.Euler(0, 180, 0); // its face looks at you
-            copy.transform.localScale = scareModel ? scareModel.transform.localScale : transform.lossyScale;
+            float camScale = Mathf.Max(0.0001f, cam.lossyScale.x);
+            copy.transform.localScale = (realSize ? transform.lossyScale / camScale : scareModel ? scareModel.transform.localScale : transform.lossyScale) * sizeMultiplier;
             Destroy(holder);
             SetLayer(copy, layer);
             foreach (var smr in copy.GetComponentsInChildren<SkinnedMeshRenderer>(true)) smr.updateWhenOffscreen = true;
@@ -133,6 +140,11 @@ namespace SnowmanImprection.Monsters
                 float k = Mathf.Clamp01(t / lungeSeconds);
                 k = 1f - (1f - k) * (1f - k);
                 float dist = Mathf.Lerp(startDistance, faceDistance, k);
+                if (followFace && eye)
+                {   // the clip moves the head a lot (lunges, rears up): keep the eyes in front of the camera
+                    var now = root.InverseTransformPoint(eye.position);
+                    face = Vector3.Lerp(face, now, 1f - Mathf.Exp(-Time.deltaTime * 18f));
+                }
                 Vector3 jitter = Random.insideUnitSphere * shake * (k >= 1f ? 1f : 0.3f);
                 // distances are in world metres, so divide by the player's size; 'face' is already in the camera's own units
                 root.localPosition = (new Vector3(0, 0, dist) + jitter) / Mathf.Max(0.0001f, cam.lossyScale.x) - face;
