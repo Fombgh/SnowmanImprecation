@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.32.1 - 2026-12-18
+- **Hat and mittens now change colour** with the lobby computer's Color tab. The colour multiplies the
+  material's texture: the snow texture is white so it worked, but the hat's felt texture is near-black and the
+  mittens' knit texture is red, so the hat stayed black and the mittens stayed red. SnowmanAvatar.SetColor now
+  gives tinted hats and mittens a grey copy of their texture (same felt/knit pattern, made once at runtime).
+  Works for your own snowman and other players'.
+
 ## 0.32.0 - 2026-12-18
 - **Killed monsters come back.** Every monster that can be killed (all Slushcrawlers and Broodpincers placed
   by Build Game Scene) respawns at its spawn point 90 s after it died, but only while no living player is within
