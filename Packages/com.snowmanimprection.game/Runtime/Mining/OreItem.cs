@@ -88,6 +88,13 @@ namespace SnowmanImprection.Mining
             }
         }
 
+        /// Sold in the shop box: gone for good (no pickup).
+        public void RemoveSold()
+        {
+            if (field) field.ItemExpired(this);
+            Destroy(gameObject);
+        }
+
         // ------------------------------------------------------------------ "+1 Gold ore" text
         static Font font;
 

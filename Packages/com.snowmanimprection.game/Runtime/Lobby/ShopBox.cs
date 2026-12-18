@@ -7,8 +7,14 @@
 // one (ShopBox_Door2) and both stop inside the housing above the opening, below the roof.
 // Parts are found by name: ShopBox_Door, ShopBox_Door2, ShopBox_ItemSpawn, ShopBox_Lamp, ShopBox_ReadyLight.
 // Each player gets their own item (it isn't shared over the network yet).
+//
+// Selling (the shop TV's SELL tab): OpenForSelling() slides the door up and leaves it open. Put ores and
+// tools inside (let go of them in the compartment), then SellAndClose() shuts the door, takes everything
+// inside and pays coins into the Wallet. Ore prices are below; a tool pays its sellPrice.
 
 using System.Collections;
+using System.Collections.Generic;
+using SnowmanImprection.Mining;
 using UnityEngine;
 
 namespace SnowmanImprection.Lobby
@@ -22,7 +28,17 @@ namespace SnowmanImprection.Lobby
             [Tooltip("0 = free.")] public int price;
             public string description = "BREAKS ICE AND ROCK";
             [Tooltip("What appears in the box.")] public GameObject prefab;
+            [Tooltip("Coins you get for selling one back. -1 = half its price (so free items pay nothing).")]
+            public int sellPrice = -1;
+            public int SellValue => sellPrice >= 0 ? sellPrice : price / 2;
         }
+
+        [Header("Selling (coins for one piece of ore)")]
+        public int carbonPrice = 2;
+        [Tooltip("Iron (was silver).")] public int ironPrice = 5;
+        public int goldPrice = 12;
+        [Tooltip("The door closes by itself (selling what is inside) after this many seconds open for selling.")]
+        public float sellTimeout = 60f;
 
         [Tooltip("What the shop sells, in the order the SHOP tab lists them.")]
         public Item[] items = { new Item() };
@@ -47,7 +63,7 @@ namespace SnowmanImprection.Lobby
         public float closeDelay = 2.5f;
         public AudioClip shakeSound, openSound;
 
-        public enum State { Idle, Delivering, Waiting }
+        public enum State { Idle, Delivering, Waiting, Selling, Closing }
         public State Current { get; private set; } = State.Idle;
         public static ShopBox Instance { get; private set; }
 
@@ -83,9 +99,11 @@ namespace SnowmanImprection.Lobby
         }
 
         /// Starts delivering item i. Returns false (and does nothing) if the box is busy.
+        /// Takes the price from the Wallet; false if you can't afford it.
         public bool Buy(int i)
         {
             if (Current != State.Idle || items == null || i < 0 || i >= items.Length) return false;
+            if (!Wallet.Spend(items[i].price)) return false;
             StartCoroutine(Deliver(items[i]));
             return true;
         }
@@ -94,6 +112,8 @@ namespace SnowmanImprection.Lobby
         {
             State.Delivering => "YOUR ITEM IS ON ITS WAY...",
             State.Waiting => "TAKE YOUR ITEM FROM THE BOX!",
+            State.Selling => "PUT ORES AND TOOLS IN THE BOX",
+            State.Closing => "COUNTING YOUR COINS...",
             _ => "",
         };
 
@@ -137,6 +157,118 @@ namespace SnowmanImprection.Lobby
             SetLamp(0f);
             SetReady(true);
             Current = State.Idle;
+        }
+
+        // ------------------------------------------------------------------ selling
+        float sellOpenedAt;
+
+        /// Opens the door for selling. False if the box is busy.
+        public bool OpenForSelling()
+        {
+            if (Current != State.Idle) return false;
+            StartCoroutine(OpenSell());
+            return true;
+        }
+
+        IEnumerator OpenSell()
+        {
+            Current = State.Selling;
+            SetReady(false);
+            SetLamp(1f);
+            sellOpenedAt = Time.time + doorSeconds;
+            Play(openSound);
+            yield return SlideDoor(0f, doorLift);
+        }
+
+        /// Closes the door and pays for everything inside. False if the door isn't open for selling.
+        public bool SellAndClose()
+        {
+            if (Current != State.Selling) return false;
+            StartCoroutine(CloseSell());
+            return true;
+        }
+
+        /// What the last sale paid (shown on the TV).
+        public int LastSale { get; private set; }
+        public event System.Action<int, int> Sold; // (coins, pieces)
+
+        IEnumerator CloseSell()
+        {
+            Current = State.Closing;
+            yield return SlideDoor(doorLift, 0f);
+            int coins = 0, pieces = 0;
+            foreach (var (go, value) in ItemsInside())
+            {
+                coins += value; pieces++;
+                if (go.GetComponent<OreItem>() is { } ore) ore.RemoveSold();
+                else Destroy(go);
+            }
+            if (pieces > 0)
+            {
+                Wallet.Add(coins);
+                Play(shakeSound);
+            }
+            LastSale = coins;
+            Sold?.Invoke(coins, pieces);
+            SetLamp(0f);
+            SetReady(true);
+            Current = State.Idle;
+        }
+
+        void Update()
+        {
+            if (Current == State.Selling && sellTimeout > 0 && Time.time - sellOpenedAt > sellTimeout) SellAndClose();
+        }
+
+        /// Coins for one piece of this ore.
+        public int OrePrice(OreKind k) => k == OreKind.None ? 0 : k == OreKind.Carbon ? carbonPrice : k == OreKind.Gold ? goldPrice : ironPrice;
+
+        /// Coins for this object, or -1 if the shop doesn't buy it.
+        public int ValueOf(GameObject go)
+        {
+            if (!go) return -1;
+            var ore = go.GetComponent<OreItem>();
+            if (ore) return OrePrice(ore.Kind);
+            if (items == null) return -1;
+            string n = go.name.ToUpperInvariant();
+            foreach (var it in items)
+                if (!string.IsNullOrEmpty(it.name) && n.StartsWith(it.name.ToUpperInvariant())) return it.SellValue;
+            return -1;
+        }
+
+        Renderer body;
+        Mesh bodyMesh;
+        readonly List<(GameObject, int)> inside = new();
+
+        /// Ores and tools sitting inside the box (not held), with what each is worth.
+        public List<(GameObject go, int value)> ItemsInside()
+        {
+            inside.Clear();
+            if (!body) { var t = Find("ShopBox_Body"); if (t) { body = t.GetComponent<Renderer>(); bodyMesh = t.GetComponent<MeshFilter>()?.sharedMesh; } }
+            var seen = new HashSet<GameObject>();
+            foreach (var g in FindObjectsOfType<Grabbable>()) Consider(g.gameObject, g.IsHeld, seen);
+            foreach (var o in FindObjectsOfType<OreItem>()) Consider(o.gameObject, o.GetComponent<Grabbable>() is { IsHeld: true }, seen);
+            return inside;
+        }
+
+        void Consider(GameObject go, bool held, HashSet<GameObject> seen)
+        {
+            if (!go || held || !seen.Add(go) || !IsInside(go.transform.position)) return;
+            int v = ValueOf(go);
+            if (v >= 0) inside.Add((go, v));
+        }
+
+        /// Inside the box's body (its mesh bounds, a little smaller). Falls back to 0.7 m around the item spot.
+        public bool IsInside(Vector3 world)
+        {
+            if (body && bodyMesh)
+            {
+                var b = bodyMesh.bounds;
+                Vector3 l = body.transform.InverseTransformPoint(world);
+                b.Expand(-b.size * 0.04f);
+                return b.Contains(l);
+            }
+            return itemSpawn && (world - itemSpawn.position).sqrMagnitude < 0.7f * 0.7f;
         }
 
         IEnumerator SlideDoor(float from, float to)
