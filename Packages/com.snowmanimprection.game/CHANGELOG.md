@@ -1,5 +1,36 @@
 # Changelog
 
+## 0.33.0 - 2026-12-18
+Be the Monster, round 3.
+- **You are the monster, first person.** On your own headset the monster's head, neck, chest and shoulders are folded
+  away so they never block your view; you see its arms reaching to your real hands (stretching a little so its hands
+  are always on yours) and its body and legs when you look down (MonsterRig, `localCollapseBones`, `localHideMeshes`).
+- **Much faster monsters.** Hoarclaw: jumpBoost 1.9, speedBoost 1.6. Broodpincer: 8 m/s walk, 6.8 m/s jump,
+  quicker acceleration. Both stay faster than survivors.
+- **Broodpincer: tap A throws the web ball, hold A shoots a web rope** and swings on it (pendulum physics, reels in,
+  keep your speed when you let go). The rope is a twisted three-strand silk mesh with loose fibres and a twang, and
+  leaves a small web where it sticks (BtmWebRope). Everyone sees it.
+- **Broodpincer crawls on walls and ceilings** while you hold both triggers (C with no headset); the model lies flat
+  on the wall and its legs plant on it, on every headset.
+- **No more shaking when you pick someone up:** a held / knocked survivor's solid body is off, and a monster ignores
+  survivors' bodies (they fought the monster's hand). The held survivor glides after the hand instead of snapping.
+- **Monsters stop falling through floors:** the joystick mover lifts you back on top of any floor you sink into, and
+  fast moves are swept so the head can't pass through a floor or wall in one frame.
+- **No more black squares:** every Be the Monster particle (blood, snow, sparks, dust, mist, frost) uses a new soft
+  round particle shader (Resources/SnowmanImprection/BtmParticle.shader) instead of untextured opaque materials.
+- **Cheese-pull finishers** (BtmCarnage): grab a held survivor with your other hand and pull. Everyone sees the arm,
+  head or (lower body) both halves stretch away with gooey strands of snow and blood that sag, thin and snap one by
+  one, then tear. The pieces are made from the victim's own snowman in their colour: a headless body and a loose
+  head, an arm, two halves cut down the middle with a red torn face. They stay in the monster's hands while it
+  grips and fall with physics when it lets go. Blood is solid glossy drops that splat where they land.
+- **Punches dent the snowman's mesh** (BtmSnowmanMesh) instead of sticking cracks on it.
+- **Both arms gone for 20 s: they grow back** with an elastic pop and a puff of snow.
+- **Voices:** monsters sound deep; to a monster, everyone else sounds high (VoiceChat.PitchFor, a pitch shifter on
+  each remote voice). **Snowmen's eyes bulge with how loud they talk.**
+- **Ping every minute.** **Hunt length:** 2 minutes under 5 players, 4 minutes with 5 or more.
+- The Snowman Player model's meshes are imported readable now (needed for the dents, eyes and pieces); the import
+  settings version is bumped so Unity re-imports it.
+
 ## 0.32.1 - 2026-12-18
 - **Hat and mittens now change colour** with the lobby computer's Color tab. The colour multiplies the
   material's texture: the snow texture is white so it worked, but the hat's felt texture is near-black and the
