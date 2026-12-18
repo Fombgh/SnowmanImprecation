@@ -154,6 +154,32 @@ namespace SnowmanImprection.EditorTools
             },
         };
 
+        /// Natural cave wall: irregular rocks of every size bedded in rough rock, no rows or mortar lines.
+        public static readonly Kind CaveStone = new Kind
+        {
+            name = "CaveStone", metres = 5f, smoothness = 0.2f, bump = 7f,
+            sample = (u, v) =>
+            {
+                // lumpy rocks of two sizes, strongly warped so no edge is straight, blended into rough rock
+                float wu = u + (Fbm(u, v, 3, 4, 151) - 0.5f) * 0.22f, wv = v + (Fbm(u, v, 3, 4, 153) - 0.5f) * 0.22f;
+                var (b1, b2, bid) = Voronoi(wu, wv, 4, 155);
+                var (s1, s2, sid) = Voronoi(wu, wv, 9, 157);
+                bool useBig = bid > 0.25f;
+                float rock = useBig ? Mathf.Clamp01((b2 - b1) * 1.3f) : Mathf.Clamp01((s2 - s1) * 1.5f);
+                float id = useBig ? bid : sid;
+                float big = Fbm(u, v, 3, 5, 11);
+                float surf = Fbm(u, v, 16, 4, 159);
+                float crack = Mathf.Pow(Ridged(u, v, 5, 4, 161), 4f);
+                float h = Mathf.Sqrt(rock) * 0.45f + big * 0.3f + surf * 0.25f - crack * 0.35f;
+                var c = Ramp(new Color(0.15f, 0.13f, 0.11f), new Color(0.5f, 0.45f, 0.38f), (h - 0.1f) * 1.6f + id * 0.15f);
+                c *= 0.45f + 0.55f * Mathf.Pow(Mathf.Clamp01(rock * 2.2f), 0.7f);   // shadowed dirt between the rocks
+                float rust = Mathf.Clamp01((Fbm(u, v, 3, 3, 163) - 0.58f) * 4f);
+                c = Color.Lerp(c, new Color(0.4f, 0.26f, 0.15f), rust * 0.3f);
+                c *= 1f - crack * 0.55f;
+                return (c, h);
+            },
+        };
+
         public static readonly Kind Granite = new Kind
         {
             name = "Granite", metres = 4f, smoothness = 0.35f, bump = 1.5f,
@@ -242,7 +268,7 @@ namespace SnowmanImprection.EditorTools
             },
         };
 
-        public static IEnumerable<Kind> AllKinds => new[] { Rock, MineFloor, StoneBlocks, Granite, Timber, Snow, CliffRock, Bark, Needles };
+        public static IEnumerable<Kind> AllKinds => new[] { Rock, MineFloor, CaveStone, StoneBlocks, Granite, Timber, Snow, CliffRock, Bark, Needles };
 
         // ------------------------------------------------------------------ files + materials
         static readonly Dictionary<string, Material> made = new();

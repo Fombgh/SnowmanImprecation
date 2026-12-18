@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.28.2 - 2026-12-18
+- **Mine walls are natural stone and rock, not bricks.** The mines' tunnel and room walls used the new "stone
+  blocks" texture, which looked like a brick wall. They now use a new CaveStone texture: lumpy rocks of different
+  sizes with warped, uneven edges, bedded in rough rock with cracks and iron stains (normal-mapped). The mines'
+  outer rock (which used the frosty outdoor cliff texture) now uses the cave rock texture too. Only built stone
+  (the boss door frame and the crystal cave pedestal) keeps the blocks. **Run Build Game Scene again.**
+
 ## 0.28.1 - 2026-12-18
 - **Your snowman's body turns with your head.** The body used to lag behind and only turn once your head was 60°
   off; now it always faces where you look (SnowmanAvatar: Max Neck Twist 0, Body Turn Speed 1440).
