@@ -3,6 +3,10 @@
 // 1. Registers with the lobby server over UDP so the server learns our public address.
 // 2. "Punches" through home routers by sending to each peer's public and local address.
 // 3. If no direct link within a few seconds, falls back to the lobby server's relay.
+//    A link only counts as direct once a punch has gone BOTH ways (we got an ack back), and it
+//    drops back to the relay if direct packets stop, so one-way router blocks can't hide a player.
+// 4. A peer that goes silent is never dropped here: the link resets and reconnects. Only the
+//    lobby server decides when someone has left the room.
 // Supports unreliable messages (poses, voice) and reliable ones (events, mic state).
 
 using System;
@@ -17,10 +21,11 @@ namespace SnowmanImprection.Net
     {
         public uint Id;
         public IPEndPoint PublicEP, LocalEP, DirectEP;
+        public IPEndPoint PunchEP;   // where their punches actually came from (router may rewrite the port)
         public bool Direct;          // linked headset-to-headset
         public bool Relayed;         // going through the lobby server
         public bool Ready => Direct || Relayed;
-        public float LinkStarted, LastHeard, LastPunch, LastPing;
+        public float LinkStarted, LastHeard, LastPunch, LastPing, LastDirectHeard;
         public float RttMs = 100f;
         // reliable channel
         public ushort NextSeq;
@@ -29,7 +34,7 @@ namespace SnowmanImprection.Net
         public readonly Queue<ushort> SeenOrder = new();
     }
 
-    public class PendingReliable { public byte[] Data; public float LastSend; public int Tries; }
+    public class PendingReliable { public byte[] Data; public float LastSend, Created; public int Tries; }
 
     public class PeerMesh
     {
@@ -48,6 +53,10 @@ namespace SnowmanImprection.Net
         readonly Dictionary<uint, PeerLink> links = new();
         public uint LocalId;
         public float DirectTimeout = 4f, PeerTimeout = 10f;
+        /// Seconds without a direct packet before a direct link is treated as broken (pings run every second).
+        public float DirectLostTimeout = 3f;
+        /// Seconds a reliable message keeps being resent before it is given up.
+        public float ReliableGiveUp = 15f;
 
         public IReadOnlyDictionary<uint, PeerLink> Links => links;
         public int LocalPort => sock != null ? ((IPEndPoint)sock.LocalEndPoint).Port : 0;
@@ -56,6 +65,7 @@ namespace SnowmanImprection.Net
         /// (fromPeer, reader positioned at the message payload)
         public event Action<uint, NetReader> OnData;
         public event Action<uint> OnPeerLinked;
+        /// The peer went silent. The link is NOT removed: it resets and keeps trying to reconnect.
         public event Action<uint> OnPeerTimedOut;
 
         public void Open()
@@ -103,7 +113,8 @@ namespace SnowmanImprection.Net
             }
             if (!string.IsNullOrEmpty(ip) && port > 0 && IPAddress.TryParse(ip, out var a)) l.PublicEP = new IPEndPoint(a, port);
             if (!string.IsNullOrEmpty(lip) && lport > 0 && IPAddress.TryParse(lip, out var b)) l.LocalEP = new IPEndPoint(b, lport);
-            if (!l.Direct) { l.LinkStarted = Time.unscaledTime; l.Relayed = false; }
+            // New address: punch again, but keep using the relay meanwhile so the player doesn't vanish.
+            if (!l.Direct && !l.Relayed) l.LinkStarted = Time.unscaledTime;
         }
 
         public void RemovePeer(uint id) => links.Remove(id);
@@ -124,7 +135,7 @@ namespace SnowmanImprection.Net
             var pkt = new byte[7 + len];
             pkt[0] = K_REL; WriteU32(pkt, 1, LocalId); pkt[5] = (byte)seq; pkt[6] = (byte)(seq >> 8);
             Buffer.BlockCopy(data, 0, pkt, 7, len);
-            var p = new PendingReliable { Data = pkt, LastSend = -99f };
+            var p = new PendingReliable { Data = pkt, LastSend = -99f, Created = Time.unscaledTime };
             l.Pending[seq] = p;
             if (l.Ready) { Raw(l, pkt, pkt.Length); p.LastSend = Time.unscaledTime; p.Tries = 1; }
         }
@@ -178,12 +189,21 @@ namespace SnowmanImprection.Net
             var dead = (List<uint>)null;
             foreach (var l in links.Values)
             {
+                if (l.Direct && now - l.LastDirectHeard > DirectLostTimeout)
+                {
+                    // Our direct packets may still leave, but nothing comes back directly: the path is
+                    // one-way or dead. Use the relay (both ways work through the server) and re-punch.
+                    l.Direct = false; l.DirectEP = null; l.LinkStarted = now;
+                    l.Relayed = serverEP != null;
+                    Debug.Log($"[Mesh] peer {l.Id}: direct link lost, " + (l.Relayed ? "using relay" : "re-punching"));
+                }
                 if (!l.Direct)
                 {
                     if (now - l.LastPunch > (l.Relayed ? 2f : 0.2f))
                     {
                         l.LastPunch = now;
                         Small(l.PublicEP, K_PUNCH); Small(l.LocalEP, K_PUNCH);
+                        if (l.PunchEP != null && !l.PunchEP.Equals(l.PublicEP) && !l.PunchEP.Equals(l.LocalEP)) Small(l.PunchEP, K_PUNCH);
                     }
                     if (!l.Relayed && now - l.LinkStarted > DirectTimeout && serverEP != null)
                     {
@@ -202,15 +222,22 @@ namespace SnowmanImprection.Net
                     {
                         var p = kv.Value;
                         if (now - p.LastSend < resend) continue;
-                        if (p.Tries >= 25) { (drop ??= new()).Add(kv.Key); continue; }
+                        if (now - p.Created > ReliableGiveUp) { (drop ??= new()).Add(kv.Key); continue; }
                         Raw(l, p.Data, p.Data.Length); p.LastSend = now; p.Tries++;
                     }
                     if (drop != null) foreach (var s in drop) l.Pending.Remove(s);
                 }
 
-                if (l.Ready && now - l.LastHeard > PeerTimeout) (dead ??= new()).Add(l.Id);
+                if (l.Ready && now - l.LastHeard > PeerTimeout)
+                {
+                    // Don't forget the peer (that used to hide them for good while others still saw them).
+                    // Start the link over; the lobby server says when someone really left.
+                    l.Direct = false; l.Relayed = false; l.DirectEP = null;
+                    l.LinkStarted = now; l.LastHeard = now;
+                    (dead ??= new()).Add(l.Id);
+                }
             }
-            if (dead != null) foreach (var id in dead) { links.Remove(id); OnPeerTimedOut?.Invoke(id); }
+            if (dead != null) foreach (var id in dead) { Debug.LogWarning($"[Mesh] peer {id}: silent, reconnecting"); OnPeerTimedOut?.Invoke(id); }
         }
 
         void Receive(float now)
@@ -241,7 +268,7 @@ namespace SnowmanImprection.Net
                 bool known = (l.DirectEP != null && ep.Equals(l.DirectEP)) ||
                              (l.PublicEP != null && ep.Equals(l.PublicEP)) ||
                              (l.LocalEP != null && ep.Equals(l.LocalEP)) ||
-                             recvBuf[0] == K_PUNCH; // NAT may rewrite the port; punches prove reachability
+                             recvBuf[0] == K_PUNCH || recvBuf[0] == K_PUNCH_ACK; // NAT may rewrite the port
                 if (!known) continue;
                 Handle(l, recvBuf, 0, n, now, ep);
             }
@@ -252,20 +279,26 @@ namespace SnowmanImprection.Net
             if (n < 5) return;
             byte kind = b[off];
             l.LastHeard = now;
+            if (directFrom != null && l.Direct && directFrom.Equals(l.DirectEP)) l.LastDirectHeard = now;
             switch (kind)
             {
                 case K_PUNCH:
-                case K_PUNCH_ACK:
+                    // Their packets reach us. That alone doesn't prove ours reach them, so only answer
+                    // (and punch back at the address they came from); the link goes direct on the ack.
                     if (directFrom != null)
                     {
-                        if (kind == K_PUNCH) Small(directFrom, K_PUNCH_ACK);
-                        if (!l.Direct)
-                        {
-                            bool wasReady = l.Ready;
-                            l.Direct = true; l.Relayed = false; l.DirectEP = directFrom;
-                            Debug.Log($"[Mesh] peer {l.Id}: direct link {directFrom}");
-                            if (!wasReady) OnPeerLinked?.Invoke(l.Id);
-                        }
+                        Small(directFrom, K_PUNCH_ACK);
+                        if (!l.Direct) l.PunchEP = directFrom;
+                    }
+                    break;
+                case K_PUNCH_ACK:
+                    // Our punch reached them and their answer reached us: both directions work.
+                    if (directFrom != null && !l.Direct)
+                    {
+                        bool wasReady = l.Ready;
+                        l.Direct = true; l.Relayed = false; l.DirectEP = directFrom; l.LastDirectHeard = now;
+                        Debug.Log($"[Mesh] peer {l.Id}: direct link {directFrom}");
+                        if (!wasReady) OnPeerLinked?.Invoke(l.Id);
                     }
                     break;
                 case K_PING:
