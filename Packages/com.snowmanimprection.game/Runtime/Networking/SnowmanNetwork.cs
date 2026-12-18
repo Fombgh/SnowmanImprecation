@@ -21,6 +21,7 @@ namespace SnowmanImprection.Net
         PlayerStats = 7,  // a player's own health / dead / deaths (Combat/PlayerStats)
         PlayerDamage = 8, // "you got hit": sent to the victim's headset, which owns their health
         BeTheMonster = 9, // Be the Monster round: state from the round's host, claims to it, effects (BeTheMonster/BtmRound)
+        Item = 10,        // shared tools (pickaxe, torch): spawn / where it is / who has it / remove (NetItem)
     }
 
     public enum NetStatus { Offline, Connecting, Online, JoiningRoom, InRoom }
