@@ -33,8 +33,10 @@ namespace SnowmanImprection.Net
         public float stashGripDrop = 0.12f;
         [Tooltip("How far the tool leans towards the shoulder when stashed (degrees).")]
         public float stashTilt = 35f;
-        [Tooltip("How far from the middle of your back (metres, scaled) your hand can be to stash a tool.")]
+        [Tooltip("How far out from your head (flat, metres, scaled by PlayerSize) your hand can be to stash a tool.")]
         public float stashReach = 0.75f;
+        [Tooltip("Your hand must be at least this far behind your eyes (metres, scaled; negative = behind). 0.05 lets a hand right beside your ear count.")]
+        public float stashBehind = 0.05f;
 
         public enum Mode : byte { Free = 0, HeldLeft = 1, HeldRight = 2, Back = 3 }
 
@@ -137,9 +139,19 @@ namespace SnowmanImprection.Net
             var anchor = NetItemHub.LocalBackAnchor();
             if (!hand || !anchor) return false;
             float size = PlayerSize.Current;
-            Vector3 d = hand.transform.position - anchor.position;
-            Vector3 fwd = Vector3.ProjectOnPlane(anchor.forward, Vector3.up).normalized;
-            if (d.magnitude > stashReach * size || Vector3.Dot(d, fwd) > 0.15f * size) return false; // not behind you
+            // Behind you = behind your eyes, measured from your head. (It used to be measured from the back anchor,
+            // which sits on the back of the big snowman body ball, about 0.6 m behind your real back: a hand
+            // reaching over your shoulder was always "in front" of it, so nothing ever stashed.)
+            var cam = Camera.main;
+            Transform head = cam ? cam.transform : anchor;
+            Vector3 fwd = Vector3.ProjectOnPlane(head == anchor ? anchor.forward : anchor.forward + head.forward, Vector3.up);
+            if (fwd.sqrMagnitude < 1e-6f) fwd = Vector3.ProjectOnPlane(anchor.forward, Vector3.up);
+            fwd.Normalize();
+            Vector3 d = hand.transform.position - head.position;
+            Vector3 flat = Vector3.ProjectOnPlane(d, Vector3.up);
+            if (Vector3.Dot(d, fwd) > stashBehind * size) return false;                // not behind you
+            if (flat.magnitude > stashReach * size) return false;                       // too far out to the side
+            if (d.y > 0.6f * size || d.y < -1.3f * size) return false;                  // way above your head or down by your feet
 
             int want = hand.isLeftHand ? 0 : 1;
             int slot = SlotFree(want) ? want : SlotFree(1 - want) ? 1 - want : -1;
