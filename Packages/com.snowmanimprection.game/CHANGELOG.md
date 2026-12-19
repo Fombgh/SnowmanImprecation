@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.35.0 - 2026-12-19
+- **New model: the Imprecator, god of this universe** (new Imprecator sample, `Imprecator_PCVR.glb` and
+  `Imprecator_Quest.glb`). 15.75 m tall, 1.5x ShardBorn. A muscular black figure with long clawed hands, two pinprick
+  eyes of light and a curtain of long white fangs; a tall white top hat tilted to one side; a high-collared white cloak
+  whose inside is a night sky full of stars and open eyes, with his sigil on the back and a band of little top hats round
+  the hem; a pin of a black bowler hat on a gold badge on his chest; and a halo of light with sun rays and an all-seeing
+  eye. White outline shell like the drawings. Rigged (57 bones) with Idle, Walk, Judgement, HatTip and RestPose.
+  PC 56k triangles, Quest 23k. Model only for now: Build Game Scene imports it but doesn't place it anywhere.
+  Notes in Docs/Imprecator.md, source in SourceArt/Imprecator.
+
 ## 0.33.0 - 2026-12-18
 - **A mirror in the lobby.** A tall wood-framed mirror hangs on the lobby's east wall, to the right of the computer
   corner. It's a real reflection: you see your own snowman (your colours, hat, mittens, whatever you're holding),

@@ -9,7 +9,7 @@ VR horror game for Quest 2, 3, 3S and Steam Frame. Gorilla-style arm locomotion;
 | `Packages/com.snowmanimprection.game` | **The Unity package.** Scripts, map, monsters. This is what Unity installs. |
 | `Server/lobby-server.js` | Lobby server for multiplayer. Runs on a small Linux server or your PC, not in Unity. |
 | `SourceArt/` | Blender files, map generator script and preview renders. Not needed in Unity. |
-| `Docs/` | Notes: `Multiplayer.md`, `Map.md`, `ShardBorn.md`, `Hoarclaw.md`. |
+| `Docs/` | Notes: `Multiplayer.md`, `Map.md`, `ShardBorn.md`, `Hoarclaw.md`, `Imprecator.md`. |
 
 ## Install in Unity (2022.3 or newer)
 
@@ -25,6 +25,7 @@ VR horror game for Quest 2, 3, 3S and Steam Frame. Gorilla-style arm locomotion;
    - **Snowman Map**: map v5. Import settings (colliders, Point filtering, ASTC) are applied automatically.
    - **ShardBorn**: ShardBorn, his sword and the summon effects.
    - **Hoarclaw**: the ice monster that moves on its arms.
+   - **Imprecator**: the god of this universe (model and animations).
    - **Singularity**: sets itself up after import. If it doesn't, run **Tools > Singularity > Set Up**.
 
 The samples are copied into `Assets/Samples/Snowman Imprection/...`, so you can edit them freely.

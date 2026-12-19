@@ -19,5 +19,6 @@ for how to install it and set up a scene.
 | `Samples~/Hoarclaw` | Hoarclaw, the ice monster that moves on its arms (.glb). |
 | `Samples~/Singularity` | Singularity, ready-made with materials, Animator and prefabs. |
 | `Samples~/Broodpincer` | Broodpincer, the spider monster (.glb). |
+| `Samples~/Imprecator` | Imprecator, the god of this universe (.glb). |
 
 Import the samples from **Window > Package Manager > Snowman Imprection > Samples**.
