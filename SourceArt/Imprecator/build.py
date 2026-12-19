@@ -10,8 +10,8 @@ from textures import cloak_texture, lining_texture
 
 LOD = sys.argv[1] if len(sys.argv) > 1 else 'pc'
 Q = LOD == 'quest'
-BUDGET = dict(body=7000, hand=1000, ring=24, cloak=(44, 26), outline=.0055) if Q else \
-         dict(body=18000, hand=2800, ring=48, cloak=(72, 40), outline=.0045)
+BUDGET = dict(body=7000, hand=1000, ring=24, cloak=((40, 9), (44, 20), (18, 5)), outline=.0055) if Q else \
+         dict(body=18000, hand=2800, ring=48, cloak=((72, 16), (80, 36), (36, 8)), outline=.0045)
 TEX = 1024 if Q else 2048
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'out')
 os.makedirs(OUT, exist_ok=True)
@@ -232,64 +232,87 @@ for k in range(7):                                                              
     a = eye_c + np.array([.065 * math.cos(t), .03 * math.sin(t), 0]); v, f = tube([a, a + d * .04], [.0038, 0], 4); add(place(v, Rh, HALO_C), f)
 halo = obj_from('Halo', np.array(gv), gf, ['halo'])
 
-# ------------------------------------------------------------------ cloak + collar
-def theta_max(v): return np.radians(163 - 47 * ss(0, 1, v))
-def cloak_point(u, v):
-    th = theta_max(v) * (2 * u - 1); a = np.abs(th)
-    VS = .12
-    cap = v < VS
-    t_c = np.clip(v / VS, 0, 1); s = np.sin(t_c * np.pi / 2)
-    t = np.clip((v - VS) / (1 - VS), 0, 1)
-    rx = np.where(cap, .13 + (.44 - .13) * s, .44 + .46 * t ** .9)
-    ry = np.where(cap, .12 + (.26 - .12) * s, .26 + .32 * t ** 1.1)
-    zb = .012 + .2 * (a / theta_max(1.)) ** 3
-    z = np.where(cap, 1.53 - .12 * t_c ** 2.2, 1.41 + (zb - 1.41) * t)
-    z = z + .028 * np.exp(-((a - 1.57) / .3) ** 2) * np.sin(np.pi * t_c) * cap              # squared-off shoulders
-    yc = .01 + .07 * t
-    fold = 1 + t ** 1.2 * (.05 * np.sin(th * 7.5 + .7) + .02 * np.sin(th * 17 + 2)) * (1 - ss(.85, 1, a / theta_max(v)) * .7)
-    saw = np.abs(((th * 9 / np.pi) % 2) - 1) * 2 - 1
-    z = z + .032 * ss(.84, 1, t) ** 2 * saw
-    z = np.maximum(z, .004)
+# ------------------------------------------------------------------ cloak: shoulder mantle + collar + a robe wrapped round him
+def mantle_max(v): return np.radians(172 - 24 * ss(0, 1, v))
+def mantle_point(u, v):
+    """the short cape over his shoulders and upper arms; u 0..1 = his right front edge .. his left, v down"""
+    th = mantle_max(v) * (2 * u - 1); a = np.abs(th)
+    VS = .34; cap = v < VS
+    t_c = np.clip(v / VS, 0, 1); s = np.sin(t_c * np.pi / 2); t = np.clip((v - VS) / (1 - VS), 0, 1)
+    rx = np.where(cap, .15 + (.48 - .15) * s, .48 + .10 * t)
+    ry = np.where(cap, .14 + (.30 - .14) * s, .30 + .06 * t)
+    zb = .96 + .2 * (a / np.radians(150)) ** 2
+    z = np.where(cap, 1.555 - .135 * t_c ** 2.2, 1.42 + (zb - 1.42) * t)
+    z = z + .03 * np.exp(-((a - 1.57) / .3) ** 2) * np.sin(np.pi * t_c) * cap              # squared-off shoulders
+    fold = 1 + t * (.035 * np.sin(th * 7 + .7) + .012 * np.sin(th * 15 + 2))
+    saw = np.abs(((th * 8 / np.pi) % 2) - 1) * 2 - 1
+    z = z + .02 * ss(.8, 1, t) ** 2 * saw
+    yc = .01 + .02 * t
     return np.stack([rx * fold * np.sin(th), yc + ry * fold * np.cos(th), z], -1)
+
+WRAP_Z = np.array([1.36, 1.05, .90, .50, 0.], np.float32)
+WRAP_RX = np.array([.28, .24, .29, .33, .45], np.float32)
+WRAP_RY = np.array([.20, .17, .21, .24, .33], np.float32)
+def wrap_span(v):   # (right edge, left edge) in degrees: the left flap crosses over the right one down to the knees
+    left = 194 - 42 * ss(.55, 1, v); right = np.minimum(left, 176 - 24 * ss(.55, 1, v)); return right, left
+def wrap_point(u, v):
+    r_, l_ = wrap_span(v); th = np.radians(-r_ + (r_ + l_) * u); dg = np.degrees(th)
+    ztop = 1.36 - .17 * ss(110, 185, np.abs(dg))                                             # V neckline at the front
+    z = ztop + (.012 - ztop) * v
+    zq = np.clip(z, 0, 1.36)
+    rx = np.interp(-zq, -WRAP_Z, WRAP_RX); ry = np.interp(-zq, -WRAP_Z, WRAP_RY)
+    over = 1 + .05 * ss(160, 192, dg)                                                        # the top flap lies on the other
+    fold = over * (1 + v ** 1.3 * (.03 * np.sin(th * 9 + .4) + .012 * np.sin(th * 19 + 1.3)))
+    saw = np.abs(((th * 10 / np.pi) % 2) - 1) * 2 - 1
+    z = np.maximum(z + .026 * ss(.88, 1, v) ** 2 * saw, .004)
+    return np.stack([rx * fold * np.sin(th), .04 * v + ry * fold * np.cos(th), z], -1)
 
 def collar_point(u, w):
     th = np.radians(125) * (2 * u - 1); a = np.abs(th) / np.radians(125)
     h = .18 * (1 - a ** 1.6) * (.86 + .14 * np.abs(np.cos(th * 3.5)) ** 3) + .015
-    rx = .135 + .075 * w ** 1.4; ry = .125 + .075 * w ** 1.4
-    return np.stack([rx * np.sin(th), .03 + ry * np.cos(th), 1.51 + h * w], -1)
+    rx = .15 + .075 * w ** 1.4; ry = .14 + .075 * w ** 1.4
+    return np.stack([rx * np.sin(th), .03 + ry * np.cos(th), 1.54 + h * w], -1)
 
-def grid(fn, nu, nv, u0=0., u1=1., v0=0., v1=1.):
+def grid(fn, nu, nv, u0=0., u1=1., v0=0., v1=1., flip=False):
     U, Vv = np.meshgrid(np.linspace(0, 1, nu + 1), np.linspace(0, 1, nv + 1), indexing='ij')
     P = fn(U, Vv).reshape(-1, 3)
     uv = np.stack([u0 + (u1 - u0) * U, 1 - (v0 + (v1 - v0) * Vv)], -1).reshape(-1, 2)
     idx = lambda i, j: i * (nv + 1) + j
     f = [(idx(i, j), idx(i, j + 1), idx(i + 1, j + 1), idx(i + 1, j)) for i in range(nu) for j in range(nv)]
+    if flip: f = [x[::-1] for x in f]
     return P, f, uv, np.stack([U.ravel(), Vv.ravel()], -1)
 
-nu, nv = BUDGET['cloak']
-cp, cfc, cuv, cparam = grid(cloak_point, nu, nv)
-# keep the cloth off the body: push any vertex closer than 2 cm (design) out along the SDF gradient
-for _ in range(4):
-    d = sculpt.body(cp); bad = d < .02
-    if not bad.any(): break
-    e = 1e-3; g = np.stack([(sculpt.body(cp[bad] + np.eye(3, dtype=np.float32)[k] * e) - d[bad]) / e for k in range(3)], -1)
-    cp[bad] += (g / np.linalg.norm(g, axis=1, keepdims=True)) * (.02 - d[bad])[:, None]
-ku, kw = (18, 5) if Q else (36, 8)
-lp, lf, luv, lparam = grid(collar_point, ku, kw, 0, 1, 0, .03)
-COLLAR0 = len(cp)
-P = np.concatenate([cp, lp]); Fc = cfc + [tuple(i + COLLAR0 for i in x)[::-1] for x in lf]
-cloak = obj_from('Cloak', P, Fc, ['cloak', 'lining'], uv=np.concatenate([cuv, luv]))
-# make sure the faces point outwards (away from the body axis)
+def push_out(p, gap=.02):
+    """keep the cloth off the body: move anything closer than gap (design units) out along the SDF gradient"""
+    for _ in range(5):
+        d = sculpt.body(p); bad = d < gap
+        if not bad.any(): break
+        e = 1e-3; g = np.stack([(sculpt.body(p[bad] + np.eye(3, dtype=np.float32)[k] * e) - d[bad]) / e for k in range(3)], -1)
+        p[bad] += (g / np.linalg.norm(g, axis=1, keepdims=True)) * (gap - d[bad])[:, None]
+    return p
+
+(mu, mv), (wu, wv), (ku, kw) = BUDGET['cloak']
+mp, mf, muv, mpar = grid(mantle_point, mu, mv, 0, 1, 0, .30)
+wp, wf, wuv, wpar = grid(wrap_point, wu, wv, 0, 1, .30, 1.)
+lp, lf, luv, lpar = grid(collar_point, ku, kw, 0, 1, 0, .02, flip=True)
+mp = push_out(mp, .022); wp = push_out(wp, .018)
+# the mantle must also clear the robe beneath it
+parts_ = [(mp, mf, muv, mpar, 0), (wp, wf, wuv, wpar, 1), (lp, lf, luv, lpar, 2)]
+P, Fc, UV, PAR = [], [], [], []
+for p, f, uv, par, k in parts_:
+    off = sum(len(x) for x in P); P.append(p); UV.append(uv); PAR.append(np.c_[par, np.full(len(par), k)])
+    Fc += [tuple(i + off for i in x) for x in f]
+P = np.concatenate(P); PAR = np.concatenate(PAR)
+cloak = obj_from('Cloak', P, Fc, ['cloak', 'lining'], uv=np.concatenate(UV))
+# faces must point outwards (away from the body axis); checked on the mantle
 c = np.array([np.mean([P[i] for i in f], 0) for f in Fc[:200]]); nn = np.array([np.cross(P[f[1]] - P[f[0]], P[f[3]] - P[f[0]]) for f in Fc[:200]])
 if (np.sum(nn[:, :2] * c[:, :2], 1) < 0).mean() > .5: cloak.data.flip_normals()
-pin_i = int(np.argmin(np.linalg.norm(cparam - [.045, .22], axis=1)))
-pin_p = cp[pin_i]
-pin_n = nrm(np.cross(cp[pin_i + 1] - cp[pin_i], cp[pin_i + nv + 1] - cp[pin_i]))
+pin_i = int(np.argmin(np.linalg.norm(mpar - [.05, .55], axis=1)))
+pin_p = mp[pin_i]
+pin_n = nrm(np.cross(mp[pin_i + 1] - mp[pin_i], mp[pin_i + mv + 1] - mp[pin_i]))
 if pin_n[1] > 0: pin_n = -pin_n
-param = np.concatenate([cparam, np.c_[lparam[:, 0], -1 - lparam[:, 1]]])   # collar rows get v < 0
-bake(cloak, [('SOLIDIFY', dict(thickness=.011, offset=-1, use_rim=True, material_offset=1, material_offset_rim=0, use_even_offset=True))])
-# solidify appends the shell after the original vertices
-nv0 = len(P); cloak_param = np.concatenate([param, param])[:len(cloak.data.vertices)]
+bake(cloak, [('SOLIDIFY', dict(thickness=.009, offset=-1, use_rim=True, material_offset=1, material_offset_rim=0, use_even_offset=True))])
+nv0 = len(P); cloak_param = np.concatenate([PAR, PAR])[:len(cloak.data.vertices)]   # solidify appends the shell
 
 # ------------------------------------------------------------------ the hat pin (a black bowler on a ring of gold)
 pv, pf, pmi = [], [], []
@@ -338,9 +361,9 @@ BONES = [  # name, head, tail, parent, deform
     ('Jaw', V(0, -.03, 1.565), V(0, -.11, 1.53), 'Head', True),
     ('Hat', HAT_BASE, HAT_BASE + hat_up * .25, 'Head', True),
     ('Halo', HALO_C, HALO_C + V(0, .08, 0), 'Chest', True),
-    ('CloakBack1', V(0, .24, 1.40), V(0, .30, .95), 'Chest', True),
-    ('CloakBack2', V(0, .30, .95), V(0, .38, .48), 'CloakBack1', True),
-    ('CloakBack3', V(0, .38, .48), V(0, .48, .02), 'CloakBack2', True),
+    ('CloakBack1', V(0, .24, 1.05), V(0, .25, .72), 'Hips', True),
+    ('CloakBack2', V(0, .25, .72), V(0, .27, .38), 'CloakBack1', True),
+    ('CloakBack3', V(0, .27, .38), V(0, .32, .02), 'CloakBack2', True),
 ]
 for sd, f in (('L', lambda p: np.asarray(p, np.float32)), ('R', mir)):
     BONES += [
@@ -352,10 +375,10 @@ for sd, f in (('L', lambda p: np.asarray(p, np.float32)), ('R', mir)):
         (f'Shin_{sd}', f(K), f(A), f'Thigh_{sd}', True),
         (f'Foot_{sd}', f(A), f(BALL), f'Shin_{sd}', True),
         (f'Toe_{sd}', f(BALL), f(TOE), f'Foot_{sd}', True),
-        (f'CloakSide1_{sd}', f(V(.41, .04, 1.37)), f(V(.62, .07, .78)), 'Chest', True),
-        (f'CloakSide2_{sd}', f(V(.62, .07, .78)), f(V(.84, .09, .04)), f'CloakSide1_{sd}', True),
-        (f'CloakFront1_{sd}', f(V(.2, -.2, 1.41)), f(V(.38, -.27, .78)), 'Chest', True),
-        (f'CloakFront2_{sd}', f(V(.38, -.27, .78)), f(V(.64, -.33, .06)), f'CloakFront1_{sd}', True),
+        (f'CloakSide1_{sd}', f(V(.27, .02, 1.0)), f(V(.30, .03, .52)), 'Hips', True),
+        (f'CloakSide2_{sd}', f(V(.30, .03, .52)), f(V(.38, .05, .02)), f'CloakSide1_{sd}', True),
+        (f'CloakFront1_{sd}', f(V(.12, -.2, 1.0)), f(V(.14, -.23, .52)), 'Hips', True),
+        (f'CloakFront2_{sd}', f(V(.14, -.23, .52)), f(V(.19, -.29, .02)), f'CloakFront1_{sd}', True),
     ]
     for name, k, m, t, c in FINGERS:
         BONES += [(f'{name}1_{sd}', f(k), f(m), f'Hand_{sd}', True), (f'{name}2_{sd}', f(m), f(t), f'{name}1_{sd}', True)]
@@ -411,37 +434,46 @@ write_weights(hat, {'Hat': np.ones(len(hat.data.vertices), np.float32)})
 write_weights(halo, {'Halo': np.ones(len(halo.data.vertices), np.float32)})
 
 def cloak_weights(par):
-    u, v = par[:, 0], par[:, 1]; collar = v < 0
-    th = theta_max(np.clip(v, 0, 1)) * (2 * u - 1); a = np.degrees(np.abs(th)); left = th > 0
+    u, v, part = par[:, 0], par[:, 1], par[:, 2].astype(int)
     w = {}
     def put(b, x): w[b] = w.get(b, 0) + x
-    top = 1 - ss(.05, .24, v)
-    put('Chest', top * (1 - .5 * ss(40, 90, a)))
-    clav = top * .5 * ss(40, 90, a)
-    put('Clavicle_L', clav * left); put('Clavicle_R', clav * ~left)
-    rest = 1 - top
-    armw = rest * .62 * ss(48, 85, a) * ss(.1, .22, v) * (1 - ss(.5, .85, v))
-    put('UpperArm_L', armw * left); put('UpperArm_R', armw * ~left)
+    # mantle: chest + collarbones at the top, the upper arms along the sides (it lifts with them), back chain behind
+    th = mantle_max(v) * (2 * u - 1); a = np.degrees(np.abs(th)); left = th > 0; m = part == 0
+    top = 1 - ss(.15, .45, v)
+    put('Chest', m * top * (1 - .5 * ss(40, 90, a)))
+    clav = m * top * .5 * ss(40, 90, a); put('Clavicle_L', clav * left); put('Clavicle_R', clav * ~left)
+    rest = m * (1 - top)
+    armw = rest * .5 * ss(40, 75, a) * (1 - ss(145, 165, a)); put('UpperArm_L', armw * left); put('UpperArm_R', armw * ~left)
     rest = rest - armw
-    back = 1 - ss(35, 70, a); front = ss(112, 140, a); side = 1 - back - front
-    t3 = np.clip((v - .12) / .88, 0, 1) * 3
+    put('Chest', rest)
+    # robe: chest and spine above the waist, then the cloth chains (back / sides / front flaps) down to the hem
+    r_, l_ = wrap_span(v); dg = -r_ + (r_ + l_) * u; a = np.abs(dg); left = dg > 0; m = part == 1
+    flapL = m * ss(150, 175, dg)                         # the crossing flap belongs to his left side
+    z = 1.36 - 1.35 * v
+    torso = m * ss(1.0, 1.15, z)
+    put('Chest', torso * ss(1.15, 1.28, z)); put('Spine', torso * (1 - ss(1.15, 1.28, z)))
+    rest = m * (1 - ss(1.0, 1.15, z))
+    hips = rest * (1 - ss(.75, .95, 1 - (z / 1.0)))       # just below the waist the hips carry it
+    put('Hips', rest * (1 - ss(.0, .25, (1.0 - z) / .9)))
+    rest = rest * ss(.0, .25, (1.0 - z) / .9)
+    back = 1 - ss(35, 75, a); front = ss(115, 150, a); side = 1 - back - front
+    t3 = np.clip((1.0 - z) / 1.0, 0, 1) * 3; t2 = np.clip((1.0 - z) / 1.0, 0, 1) * 2
     for i in range(3):
-        put(f'CloakBack{i + 1}', rest * back * np.clip(1 - np.abs(t3 - i - .5), 0, 1) ** .8 * (1 if 0 < i < 2 else 1))
-    t2 = np.clip((v - .12) / .88, 0, 1) * 2
+        x = rest * back * np.clip(1 - np.abs(t3 - i - .5), 0, 1)
+        if i == 0: x = x + rest * back * (t3 < .5)
+        if i == 2: x = x + rest * back * (t3 > 2.5)
+        put(f'CloakBack{i + 1}', x)
+    isl = np.where(flapL > .5, True, left)
     for chain, amt in (('CloakSide', side), ('CloakFront', front)):
         for i in range(2):
-            x = rest * amt * np.clip(1 - np.abs(t2 - i - .5), 0, 1) ** .8
+            x = rest * amt * np.clip(1 - np.abs(t2 - i - .5), 0, 1)
             if i == 0: x = x + rest * amt * (t2 < .5)
             if i == 1: x = x + rest * amt * (t2 > 1.5)
-            put(f'{chain}{i + 1}_L', x * left); put(f'{chain}{i + 1}_R', x * ~left)
-    for i in range(3):
-        if i == 0: put('CloakBack1', rest * back * (t3 < .5))
-        if i == 2: put('CloakBack3', rest * back * (t3 > 2.5))
+            put(f'{chain}{i + 1}_L', x * isl); put(f'{chain}{i + 1}_R', x * ~isl)
     # collar: Chest at the base, Neck at the top
-    hgt = np.clip(-1 - v, 0, 1)
-    for k in w: w[k] = np.where(collar, 0, w[k])
-    w['Chest'] = np.where(collar, 1 - .45 * hgt, w['Chest']); w['Neck'] = np.where(collar, .45 * hgt, 0)
-    tot = sum(w.values()); return {k: x / tot for k, x in w.items()}
+    m = part == 2; hgt = v
+    put('Chest', m * (1 - .45 * hgt)); put('Neck', m * .45 * hgt)
+    tot = sum(w.values()) + 1e-9; return {k: x / tot for k, x in w.items()}
 cw = cloak_weights(cloak_param); write_weights(cloak, cw)
 cv_ = verts(cloak); ni = int(np.argmin(np.linalg.norm(cv_[:nv0] - pin_p, axis=1)))
 write_weights(pin, {k: np.full(len(pin.data.vertices), x[ni], np.float32) for k, x in cw.items() if x[ni] > .004})
@@ -558,11 +590,11 @@ def walk_pose(t, T=2.4):
         p[f'UpperArm_{sd}'] = [(Y, -sx * 4), (X, -arm)]
         p[f'ForeArm_{sd}'] = [(X, -14 - 10 * max(0, -sl))]
         p = merge(p, curl(sd, 24, thumb=12))
-        p[f'CloakSide1_{sd}'] = [(X, 6 + 3 * math.sin(2 * ph + o)), (Y, -sx * (2 + 2 * sl))]
-        p[f'CloakSide2_{sd}'] = [(X, 5 + 4 * math.sin(2 * ph + o - .8))]
-        p[f'CloakFront1_{sd}'] = [(X, 2 + 5 * max(0, -sl) - 4 * max(0, sl))]
-        p[f'CloakFront2_{sd}'] = [(X, 4 + 6 * math.sin(ph + o - .6))]
-    for i in range(3): p[f'CloakBack{i + 1}'] = [(X, 5 + 2 * i + 3.5 * math.sin(2 * ph - i * .9))]
+        p[f'CloakSide1_{sd}'] = [(X, -.35 * thigh + 2), (Y, -sx * 1.5)]
+        p[f'CloakSide2_{sd}'] = [(X, 3 + 3 * math.sin(2 * ph + o - .8))]
+        p[f'CloakFront1_{sd}'] = [(X, -.75 * thigh)]
+        p[f'CloakFront2_{sd}'] = [(X, .25 * thigh + .3 * knee)]
+    for i in range(3): p[f'CloakBack{i + 1}'] = [(X, 3 + 2 * i + 3 * math.sin(2 * ph - i * .9))]
     loc = {'Root': (0, 0, .012 * math.cos(2 * ph) - .006)}
     return p, loc
 
@@ -582,14 +614,14 @@ def judgement_poses():
         'UpperArm_L': [(Y, -48), (X, -8)], 'ForeArm_L': [(X, -18)],
         'Chest': [(X, -7), (Z, 8)], 'Spine': [(X, -4)], 'Head': [(X, -14), (Z, -6)], 'Neck': [(X, -4)],
         'Jaw': [(X, 12)], 'Halo': [(Y, -12)], 'Hips': [(Z, 4)],
-        'CloakSide1_L': [(Y, -10)], 'CloakSide1_R': [(Y, 14)], 'CloakBack1': [(X, 6)], 'CloakBack2': [(X, 4)],
+        'CloakBack1': [(X, 4)], 'CloakBack2': [(X, 3)],
     }, curl('R', -8, thumb=-10), curl('L', 5, thumb=0))
     point = merge({
         'UpperArm_R': mirror_rots([(Y, -14), (X, -62)]), 'ForeArm_R': [(X, -8)], 'Hand_R': [(X, 8)],
         'UpperArm_L': [(Y, -30), (X, 10)], 'ForeArm_L': [(X, -30)],
         'Chest': [(X, 10), (Z, -10)], 'Spine': [(X, 5)], 'Head': [(X, 16), (Z, -8)], 'Neck': [(X, 5)],
         'Jaw': [(X, 16)], 'Halo': [(Y, 10)], 'Hips': [(Z, -4)],
-        'CloakSide1_L': [(Y, -8), (X, 6)], 'CloakFront1_R': [(X, -10)], 'CloakBack1': [(X, 3)], 'CloakBack2': [(X, 6)],
+        'CloakFront1_R': [(X, -6)], 'CloakBack1': [(X, 3)], 'CloakBack2': [(X, 4)],
     }, curl('R', {'Index': 0, '*': 78}, thumb=40), curl('L', 55, thumb=30))
     return [(0, base), (.9, raise_), (1.25, raise_), (1.6, point), (2.6, point), (3.6, base)]
 

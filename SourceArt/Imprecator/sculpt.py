@@ -23,33 +23,33 @@ def lerp(a, b, t): return a + (b - a) * t
 
 def body(p):
     p = p.copy(); p[:, 0] = np.abs(p[:, 0]); z = p[:, 2]
-    d = el(p, (0, .015, .955), (.14, .11, .10))                          # pelvis
-    d = smin(d, el(p, (0, 0, 1.08), (.12, .09, .12)), .04)               # narrow waist
-    d = smin(d, el(p, (0, .008, 1.26), (.20, .13, .16)), .05)            # ribcage
-    d = smin(d, el(p, (.09, -.075, 1.305), (.10, .058, .072)), .03)        # pecs
-    d = smin(d, el(p, (.145, .04, 1.22), (.08, .075, .14)), .04)          # lats
+    d = el(p, (0, .015, .955), (.15, .115, .10))                          # pelvis
+    d = smin(d, el(p, (0, 0, 1.08), (.14, .10, .12)), .05)               # narrow waist
+    d = smin(d, el(p, (0, .01, 1.26), (.22, .14, .17)), .05)            # ribcage
+    d = smin(d, el(p, (.095, -.082, 1.30), (.11, .065, .08)), .03)        # pecs
+    d = smin(d, el(p, (.155, .04, 1.22), (.095, .08, .15)), .04)          # lats
     for zz in (1.165, 1.10, 1.035):                                        # abs
         d = smin(d, el(p, (.034, -.084, zz), (.034, .016, .03)), .025)
     d = smin(d, el(p, (.065, -.045, .99), (.06, .045, .075)), .03)            # obliques
-    d = smin(d, rc(p, (0, .03, 1.44), (.24, .03, 1.41), .068, .052), .04)  # traps
-    d = smin(d, rc(p, NECK0 - V(0, 0, .04), NECK1 + V(0, 0, .02), .072, .055), .035)
-    d = smin(d, el(p, (.28, 0, 1.39), (.095, .088, .09)), .04)          # deltoids
+    d = smin(d, rc(p, (0, .03, 1.45), (.25, .03, 1.42), .085, .06), .05)  # traps
+    d = smin(d, rc(p, NECK0 - V(0, 0, .04), NECK1 + V(0, 0, .02), .085, .065), .04)
+    d = smin(d, el(p, (.29, 0, 1.385), (.105, .095, .10)), .04)          # deltoids
     # arm
-    d = smin(d, rc(p, S, E, .078, .056), .03)
-    d = smin(d, rc(p, lerp(S, E, .22) + V(0, -.02, 0), lerp(S, E, .7) + V(0, -.03, 0), .066, .05), .025)   # biceps
-    d = smin(d, rc(p, lerp(S, E, .15) + V(.008, .026, 0), lerp(S, E, .65) + V(.004, .03, 0), .062, .046), .025)  # triceps
-    d = smin(d, rc(p, E, W, .06, .036), .02)
-    d = smin(d, rc(p, lerp(E, W, .08) + V(.014, -.006, 0), lerp(E, W, .5) + V(.008, -.004, 0), .06, .04), .02)  # forearm
+    d = smin(d, rc(p, S, E, .09, .065), .03)
+    d = smin(d, rc(p, lerp(S, E, .22) + V(0, -.02, 0), lerp(S, E, .7) + V(0, -.032, 0), .075, .058), .025)   # biceps
+    d = smin(d, rc(p, lerp(S, E, .15) + V(.008, .026, 0), lerp(S, E, .65) + V(.004, .032, 0), .07, .05), .025)  # triceps
+    d = smin(d, rc(p, E, W, .07, .042), .02)
+    d = smin(d, rc(p, lerp(E, W, .08) + V(.014, -.006, 0), lerp(E, W, .5) + V(.01, -.004, 0), .07, .045), .02)  # forearm
     # leg
-    d = smin(d, rc(p, H, K, .10, .062), .05)
-    d = smin(d, rc(p, lerp(H, K, .15) + V(.01, -.03, 0), lerp(H, K, .78) + V(0, -.026, 0), .074, .052), .03)   # quads
-    d = smin(d, el(p, (.085, .08, .93), (.088, .068, .085)), .04)           # glutes
+    d = smin(d, rc(p, H, K, .12, .07), .05)
+    d = smin(d, rc(p, lerp(H, K, .15) + V(.01, -.03, 0), lerp(H, K, .78) + V(0, -.03, 0), .085, .06), .03)   # quads
+    d = smin(d, el(p, (.09, .085, .93), (.10, .075, .09)), .04)           # glutes
     d = smin(d, el(p, K + V(0, -.048, .005), (.042, .03, .04)), .02)      # knee
-    d = smin(d, rc(p, K, A, .058, .036), .02)
-    d = smin(d, rc(p, K + V(0, .032, -.06), lerp(K, A, .5) + V(0, .036, 0), .056, .04), .03)                   # calves
-    d = smin(d, el(p, (.14, .045, .045), (.042, .048, .045)), .03)           # heel
-    d = smin(d, rc(p, A, BALL, .042, .035), .025)
-    d = smin(d, rc(p, BALL, TOE, .035, .004), .015)                          # long pointed foot
+    d = smin(d, rc(p, K, A, .065, .04), .02)
+    d = smin(d, rc(p, K + V(0, .032, -.06), lerp(K, A, .5) + V(0, .04, 0), .065, .045), .03)                   # calves
+    d = smin(d, el(p, (.13, .05, .042), (.045, .05, .042)), .03)           # heel
+    d = smin(d, rc(p, A, BALL, .045, .04), .025)
+    d = smin(d, rc(p, BALL, TOE, .04, .022, flat=((0, 0, 1), .6)), .015)                          # long pointed foot
     d = smax(d, -z, .004)                                                   # flat on the floor
     # head
     hd = el(p, HEADC, (.115, .12, .128))
@@ -63,15 +63,15 @@ def body(p):
 
 def hand(p):
     """the left hand (x > 0) with a stub of forearm that stays inside the body mesh"""
-    d = rc(p, W - .07 * D, W + .01 * D, .034 * .92, .034 * .92)
-    d = smin(d, rc(p, W + .004 * D, PALM, .038, .036, flat=(N, .5)), .012)
+    d = rc(p, W - .07 * D, W + .01 * D, .04 * .92, .04 * .92)
+    d = smin(d, rc(p, W + .004 * D, PALM, .046, .043, flat=(N, .5)), .012)
     for name, k, m, t, c in FINGERS:
         th = name == 'Thumb'
-        d = smin(d, rc(p, PALM - .03 * D if not th else W, k, .013, .0125, flat=(N, .6)), .008)
-        d = smin(d, rc(p, k, m, .014 if th else .0125, .011), .006)
-        d = smin(d, rc(p, m, t, .011, .008), .004)
-        d = smin(d, sph(p, k - N * .002, .0148), .004)                      # knuckles
-        d = smin(d, sph(p, m - N * .002, .0118), .003)
+        d = smin(d, rc(p, PALM - .03 * D if not th else W, k, .015, .0145, flat=(N, .6)), .008)
+        d = smin(d, rc(p, k, m, .016 if th else .0145, .013), .006)
+        d = smin(d, rc(p, m, t, .013, .0095), .004)
+        d = smin(d, sph(p, k - N * .002, .017), .004)                      # knuckles
+        d = smin(d, sph(p, m - N * .002, .0138), .003)
     return d
 
 def mesh(fn, lo, hi, h, chunk=24):

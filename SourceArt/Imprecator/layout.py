@@ -11,10 +11,10 @@ def nrm(v): return v / np.linalg.norm(v)
 PELVIS, WAIST, CHEST, NECK0, NECK1, HEADC = V(0,0,.95), V(0,0,1.06), V(0,0,1.21), V(0,.005,1.40), V(0,0,1.50), V(0,-.005,1.60)
 HEAD_TOP = 1.728
 # left side (x > 0); the right side is mirrored
-CLAV = V(.03,.0,1.43)
-S, E, W = V(.28,0,1.39), V(.43,.02,1.08), V(.53,-.01,.80)       # shoulder, elbow, wrist
-H, K, A = V(.11,0,.90), V(.135,-.02,.50), V(.14,.03,.09)          # hip, knee, ankle
-BALL, TOE = V(.15,-.11,.04), V(.16,-.26,.006)
+CLAV = V(.03,.0,1.44)
+S, E, W = V(.30,0,1.385), V(.41,.03,1.08), V(.47,0,.80)       # shoulder, elbow, wrist
+H, K, A = V(.115,0,.90), V(.13,-.02,.50), V(.13,.03,.09)          # hip, knee, ankle
+BALL, TOE = V(.135,-.085,.032), V(.14,-.15,.022)
 
 # hand frame
 D = nrm(W - E)                                   # along the hand
@@ -22,22 +22,22 @@ _n0 = V(-1, 0, 0)
 N = nrm(_n0 - (_n0 @ D) * D)                     # palm normal (towards the thigh)
 SIDE = nrm(np.cross(D, N))                       # across the knuckles
 if SIDE[1] > 0: SIDE = -SIDE                     # +SIDE points to the front (index side)
-PALM = W + .085 * D
+PALM = W + .075 * D
 FINGERS = []                                     # name, knuckle, mid, tip, claw tip
-for name, s, spread, l1, l2 in [('Index', .036, .18, .072, .068), ('Middle', .012, .05, .082, .076),
-                                ('Ring', -.012, -.07, .076, .070), ('Pinky', -.035, -.20, .060, .056)]:
+for name, s, spread, l1, l2 in [('Index', .038, .16, .056, .050), ('Middle', .013, .05, .062, .056),
+                                ('Ring', -.013, -.07, .058, .052), ('Pinky', -.037, -.18, .046, .042)]:
     k = PALM + SIDE * s + N * .004
     d1 = nrm(D + SIDE * spread + N * .22)
     m = k + d1 * l1
     d2 = nrm(d1 + N * .30)
     t = m + d2 * l2
     d3 = nrm(d2 + N * .35)
-    FINGERS.append((name, k, m, t, t + d3 * .05))
-_tb = W + .022 * D + SIDE * .034 + N * .014
+    FINGERS.append((name, k, m, t, t + d3 * .04))
+_tb = W + .02 * D + SIDE * .036 + N * .016
 _td = nrm(D * .55 + SIDE * .65 + N * .45)
-_tm = _tb + _td * .052
+_tm = _tb + _td * .046
 _td2 = nrm(_td + N * .35 - SIDE * .15)
-_tt = _tm + _td2 * .046
+_tt = _tm + _td2 * .04
 FINGERS.append(('Thumb', _tb, _tm, _tt, _tt + nrm(_td2 + N * .3) * .042))
 
 # cloak / halo / hat

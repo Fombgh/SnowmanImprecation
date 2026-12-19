@@ -26,7 +26,7 @@ def cloak_texture(w, h):
             d.ellipse([cx - 16 * k, cy - 20 * k, cx + 16 * k, cy - 6 * k], outline=(16, 16, 18), width=max(1, int(3 * k)))
             d.ellipse([cx - 4 * k, cy - 17 * k, cx + 4 * k, cy - 9 * k], fill=(16, 16, 18))
     # his sigil between the shoulder blades: a top hat over an open eye, in a ring of rays
-    cx, cy, R = w * .5, h * .30, w * .05
+    cx, cy, R = w * .5, h * .15, w * .045
     ink = (16, 16, 18)
     for r, wd in ((R, 7), (R * .86, 3)):
         d.ellipse([cx - r, cy - r, cx + r, cy + r], outline=ink, width=int(wd * k))
