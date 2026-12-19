@@ -3,7 +3,8 @@
 ## 0.35.0 - 2026-12-19
 - **New model: the Imprecator, god of this universe** (new Imprecator sample, `Imprecator_PCVR.glb` and
   `Imprecator_Quest.glb`). 15.75 m tall, 1.5x ShardBorn, with the same heavy muscular build as Singularity and ShardBorn.
-  His head is a black skull with a separate jaw, two pinprick eyes of light deep in the sockets and long white fangs; a tall white top hat tilted to
+  Not a kind god: hunched, fists clenched, his head a wrathful cracked black skull with a scowling brow, eyes burning
+  amber-red deep in the sockets and blunt bared teeth on a separate jaw; a tall white top hat tilted to
   one side; a white cloak wrapped around him (high-collared shoulder mantle over a robe that wraps closed, left flap over
   right) whose inside is a night sky full of stars and open eyes, with his sigil on the back and a band of little top
   hats round the hem; a pin of a black bowler hat on a gold badge on his chest; and a halo of light with sun rays and an all-seeing

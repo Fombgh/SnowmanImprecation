@@ -50,8 +50,8 @@ M = dict(
     cloak=mat('Imprecator_Cloak', (.92, .92, .9), .72, tex=image('Imprecator_Cloak', cloak_texture(TEX, TEX // 2))),
     lining=mat('Imprecator_Lining', (0, 0, 0), .9, (1, 1, 1), 2.5,
                etex=image('Imprecator_Lining', lining_texture(TEX // 2, TEX // 4))),
-    teeth=mat('Imprecator_Teeth', (.94, .93, .88), .3, (.94, .93, .88), .18),
-    eyes=mat('Imprecator_Eyes', (1, 1, 1), .2, (1, 1, 1), 12.),
+    teeth=mat('Imprecator_Teeth', (.86, .82, .72), .45, (.86, .82, .72), .08),
+    eyes=mat('Imprecator_Eyes', (1, .45, .12), .2, (1, .32, .06), 16.),
     hat=mat('Imprecator_Hat', (.95, .95, .94), .45),
     band=mat('Imprecator_HatBand', (.012, .012, .014), .3),
     pin=mat('Imprecator_Pin', (.012, .012, .014), .15, metal=.2),
@@ -132,6 +132,8 @@ def tube(path, radii, sides, tip=True):
         t = len(v) - 1; i = nring - 1
         for k in range(sides): f.append((i * sides + k, i * sides + (k + 1) % sides, t))
     c = len(v); v.append(path[0]); f += [(c, (k + 1) % sides, k) for k in range(sides)]
+    if radii[-1] != 0:
+        i = nring - 1; c = len(v); v.append(path[-1]); f += [(i * sides + k, i * sides + (k + 1) % sides, c) for k in range(sides)]
     return np.array(v, np.float32), f
 
 def place(v, R, t): return (np.asarray(v, np.float32) @ np.asarray(R, np.float32).T) + np.asarray(t, np.float32)
@@ -166,31 +168,31 @@ jaw = sculpted(S0['jaw_v'], S0['jaw_f'], 'Mandible', 500 if Q else 1600); jaw.da
 
 # ------------------------------------------------------------------ teeth: long upper fangs (a curtain), shorter lower row on the jaw
 rng = np.random.default_rng(7)
-def tooth_row(n, span, cx, cy, ry, z, down, lmin, lvar, w0):
+def tooth_row(n, span, cx, ry, z, down, lens, w0):
+    """blunt, square teeth, bared and clenched"""
     tv, tf = [], []
     for i in range(n):
         a = math.radians(-span + 2 * span * i / (n - 1))
         out = np.array([math.sin(a), -math.cos(a), 0], np.float32)
         base = np.array([cx * math.sin(a), -.06 - ry * math.cos(a), z], np.float32)
-        centre = 1 - abs(i - (n - 1) / 2) / ((n - 1) / 2)
-        L = lmin + lvar * centre ** .8 + rng.uniform(-.2, .2) * lvar
-        lean = np.array([-.12 * math.sin(a) + rng.uniform(-.05, .05), .03, -1 if down else 1], np.float32)
-        pts = [base + lean * L * s + out * .006 * math.sin(math.pi * s) * (.5 + centre) for s in np.linspace(-.15, 1, 6)]
-        w = w0 * (.8 + .3 * centre)
-        v, f = tube(pts, [w, w * .97, w * .85, w * .62, w * .32, 0], 4 if Q else 5)
-        dv = v - base; v = base + dv - np.outer(dv @ out, out) * .45          # blade-like
+        L = lens[min(i, n - 1 - i)] * rng.uniform(.92, 1.06)
+        dirn = np.array([rng.uniform(-.06, .06), rng.uniform(-.03, .03), -1 if down else 1], np.float32)
+        pts = [base + dirn * L * s for s in np.linspace(-.2, 1, 5)]
+        w = w0 * (1.1 if min(i, n - 1 - i) >= n // 2 - 1 else 1)
+        v, f = tube(pts, [w * .9, w, w, w * .96, w * .8], 4 if Q else 6)
+        dv = v - base; v = base + dv - np.outer(dv @ out, out) * .5               # flat front to back
         tf += [tuple(j + len(tv) for j in x) for x in f]; tv += list(v)
     return np.array(tv), tf
-v, f = tooth_row(12, 62, .063, 0, .066, 1.516, True, .042, .05, .0068)
+v, f = tooth_row(12, 62, .064, .067, 1.517, True, [.016, .02, .024, .028, .03, .032], .0078)
 teeth = obj_from('Teeth', v, f, ['teeth'])
-v, f = tooth_row(10, 58, .06, 0, .04, 1.474, False, .022, .016, .0058)
+v, f = tooth_row(12, 58, .06, .044, 1.474, False, [.012, .016, .019, .021, .022, .023], .0068)
 teeth_low = obj_from('TeethLow', v, f, ['teeth'])
 
 # ------------------------------------------------------------------ eyes (two pinpricks of light, deep in the sockets)
 ev, ef = [], []
 for sx, dz in ((1, .003), (-1, 0)):
-    me = bmesh.new(); bmesh.ops.create_uvsphere(me, u_segments=10, v_segments=6, radius=.0072)
-    for vv in me.verts: vv.co = Vector((vv.co.x + sx * .044, vv.co.y - .1, vv.co.z + 1.607 + dz))
+    me = bmesh.new(); bmesh.ops.create_uvsphere(me, u_segments=10, v_segments=6, radius=.0095)
+    for vv in me.verts: vv.co = Vector((vv.co.x + sx * .046, vv.co.y - .1, vv.co.z + 1.598 + dz))
     off = len(ev); ev += [tuple(vv.co) for vv in me.verts]; ef += [tuple(off + vv.index for vv in fc.verts) for fc in me.faces]; me.free()
 eyes = obj_from('Eyes', np.array(ev), ef, ['eyes'])
 
@@ -249,7 +251,7 @@ def mantle_point(u, v):
     ry = np.where(cap, .14 + (.30 - .14) * s, .30 + .06 * t)
     zb = .96 + .2 * (a / np.radians(150)) ** 2
     z = np.where(cap, 1.555 - .135 * t_c ** 2.2, 1.42 + (zb - 1.42) * t)
-    z = z - .07 * ss(120, 170, np.degrees(a)) * (1 - t_c) * cap                         # open at the throat so the jaw shows
+    z = z - .11 * ss(115, 170, np.degrees(a)) * (1 - t_c) * cap                         # open at the throat so the jaw shows
     z = z + .03 * np.exp(-((a - 1.57) / .3) ** 2) * np.sin(np.pi * t_c) * cap              # squared-off shoulders
     fold = 1 + t * (.035 * np.sin(th * 7 + .7) + .012 * np.sin(th * 15 + 2))
     saw = np.abs(((th * 8 / np.pi) % 2) - 1) * 2 - 1
@@ -562,11 +564,21 @@ def merge(*ps):
 def mirror_rots(rots):    # mirror a left-side rotation list onto the right side (x -> -x)
     return [((ax[0], -ax[1], -ax[2]), deg) for ax, deg in rots]
 
+def hunch():
+    """not a graceful god: shoulders forward and up, head thrust down and forward, knees bent, fists clenched"""
+    p = {'Spine': [(X, 7)], 'Chest': [(X, 11)], 'Neck': [(X, 12)], 'Head': [(X, -14)],
+         'Clavicle_L': [(Z, -9), (Y, -7)], 'Clavicle_R': mirror_rots([(Z, -9), (Y, -7)]),
+         'UpperArm_L': [(X, -8), (Y, -7)], 'UpperArm_R': mirror_rots([(X, -8), (Y, -7)]),
+         'ForeArm_L': [(X, -24)], 'ForeArm_R': [(X, -24)], 'Hand_L': [(X, -8)], 'Hand_R': [(X, -8)],
+         'Thigh_L': [(X, -9), (Y, -4)], 'Thigh_R': mirror_rots([(X, -9), (Y, -4)]),
+         'Shin_L': [(X, 16)], 'Shin_R': [(X, 16)], 'Foot_L': [(X, -7), (Y, 4)], 'Foot_R': mirror_rots([(X, -7), (Y, 4)])}
+    return p
+
 def idle_pose(t, T=4.):
     ph = 2 * math.pi * t / T; b = math.sin(ph)
     p = {
         'Hips': [(Z, 1.5 * math.sin(ph * .5 * 2))],
-        'Spine': [(X, -1.2 * b)], 'Chest': [(X, -1.6 * b), (Z, 1.2 * math.sin(ph + 1))],
+        'Spine': [(X, -2 * b)], 'Chest': [(X, -3.2 * b), (Z, 1.5 * math.sin(ph + 1))],
         'Neck': [(X, 1.5 * b)], 'Head': [(Z, 5 * math.sin(ph + .4)), (X, 3 * math.sin(2 * ph) - 2), (Y, 3 * math.sin(ph + 2))],
         'Jaw': [(X, 2.5 + 2.5 * math.sin(2 * ph))],
         'Halo': [(Y, 6 * math.sin(ph))],
@@ -575,17 +587,17 @@ def idle_pose(t, T=4.):
         'ForeArm_L': [(X, -6 - 3 * b)], 'ForeArm_R': [(X, -6 - 3 * b)],
     }
     for sd, o in (('L', 0), ('R', 1.3)):
-        c = curl(sd, {'*': 18 + 10 * math.sin(ph * 2 + o), 'Index': 10 + 8 * math.sin(ph * 2 + o + 1)}, thumb=10)
+        c = curl(sd, {'*': 70 + 6 * math.sin(ph * 2 + o), 'Index': 64 + 8 * math.sin(ph * 2 + o + 1)}, thumb=42)
         p = merge(p, c)
         sx = 1 if sd == 'L' else -1
         p[f'CloakSide1_{sd}'] = [(Y, -sx * 1.5 * math.sin(ph + .5))]; p[f'CloakSide2_{sd}'] = [(Y, -sx * 2 * math.sin(ph))]
         p[f'CloakFront2_{sd}'] = [(X, 1.5 * math.sin(ph + 1 + o))]
     for i in range(3): p[f'CloakBack{i + 1}'] = [(X, 1.5 * math.sin(ph - i * .7))]
-    return p
+    return merge(hunch(), p)
 
 def walk_pose(t, T=2.4):
     ph = 2 * math.pi * t / T; s, c = math.sin(ph), math.cos(ph)
-    p = {'Hips': [(Z, 5 * s), (Y, 2.5 * c)], 'Spine': [(Z, -3 * s), (X, 2)], 'Chest': [(Z, -4 * s), (X, 3)],
+    p = {'Hips': [(Z, 7 * s), (Y, 4 * c)], 'Spine': [(Z, -3 * s), (X, 2)], 'Chest': [(Z, -4 * s), (X, 3)],
          'Neck': [(Z, 2 * s)], 'Head': [(Z, 3 * s), (X, -3 + 2 * math.cos(2 * ph))], 'Jaw': [(X, 3)],
          'Halo': [(Y, 3 * s)], 'Hat': [(X, 1.5 * math.cos(2 * ph))]}
     for sd, o in (('L', 0), ('R', math.pi)):
@@ -596,17 +608,17 @@ def walk_pose(t, T=2.4):
         p[f'Foot_{sd}'] = [(X, thigh - knee - 6 * max(0, -cl) + 10 * max(0, cl))]
         p[f'Toe_{sd}'] = [(X, -10 * max(0, -sl) * max(0, -cl))]
         sx = 1 if sd == 'L' else -1
-        arm = -16 * sl
+        arm = -9 * sl
         p[f'UpperArm_{sd}'] = [(Y, -sx * 4), (X, -arm)]
         p[f'ForeArm_{sd}'] = [(X, -14 - 10 * max(0, -sl))]
-        p = merge(p, curl(sd, 24, thumb=12))
+        p = merge(p, curl(sd, 70, thumb=42))
         p[f'CloakSide1_{sd}'] = [(X, -.35 * thigh + 2), (Y, -sx * 1.5)]
         p[f'CloakSide2_{sd}'] = [(X, 3 + 3 * math.sin(2 * ph + o - .8))]
         p[f'CloakFront1_{sd}'] = [(X, -.75 * thigh)]
         p[f'CloakFront2_{sd}'] = [(X, .25 * thigh + .3 * knee)]
     for i in range(3): p[f'CloakBack{i + 1}'] = [(X, 3 + 2 * i + 3 * math.sin(2 * ph - i * .9))]
-    loc = {'Root': (0, 0, .012 * math.cos(2 * ph) - .006)}
-    return p, loc
+    loc = {'Root': (0, 0, .02 * math.cos(2 * ph) - .022)}
+    return merge(hunch(), p), loc
 
 def blend(pa, pb, t):
     t = t * t * (3 - 2 * t); out = {}

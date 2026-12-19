@@ -53,30 +53,46 @@ def body(p):
     d = smax(d, -z, .004)                                                   # flat on the floor
     return d
 
+CRACKS = [  # paths over the cranium, as directions from its centre (x side, -y front, z up); jagged like split bone
+    [(.05, -.35, 1), (.12, -.55, .85), (.08, -.72, .7), (.16, -.86, .5), (.12, -.95, .32)],
+    [(-.1, -.1, 1), (-.3, -.3, .9), (-.42, -.38, .8), (-.55, -.55, .62), (-.72, -.5, .45)],
+    [(.3, .2, .95), (.5, .1, .85), (.62, .25, .75), (.8, .2, .55)],
+    [(-.05, .5, .86), (.1, .7, .7), (0, .85, .5)],
+    [(.12, -.55, .85), (.3, -.6, .74), (.42, -.7, .58)],
+]
+
 def skull(p):
-    """his head is a skull: cranium, temporal hollows, brow, deep sockets, nasal cavity, cheekbones, upper jaw"""
-    p = p.copy(); p[:, 0] = np.abs(p[:, 0]); z = p[:, 2]
-    d = el(p, (0, .012, 1.636), (.112, .132, .118))                                 # cranium
-    d = smin(d, el(p, (0, .07, 1.615), (.09, .07, .09)), .03)                        # occipital
-    d = smax(d, -el(p, (.122, -.03, 1.60), (.03, .055, .042)), .02)                  # temporal hollows
-    d = smin(d, el(p, (0, -.072, 1.558), (.074, .058, .05)), .03)                    # upper jaw (maxilla)
-    d = smin(d, rc(p, (0, -.114, 1.657), (.082, -.098, 1.652), .021, .017), .016)    # brow ridge
-    d = smin(d, rc(p, (.068, -.098, 1.586), (.108, -.045, 1.584), .017, .013), .012) # cheekbones
-    d = smin(d, rc(p, (.108, -.045, 1.584), (.108, .01, 1.598), .012, .009), .01)    # zygomatic arch
-    d = smax(d, -el(p, (.078, -.062, 1.538), (.03, .04, .03)), .014)                 # hollow cheeks
-    d = smax(d, -el(p, (.044, -.128, 1.608), (.036, .055, .033)), .008)              # eye sockets
-    d = smax(d, -el(p, (.009, -.13, 1.566), (.011, .045, .024)), .004)               # nasal cavity
-    d = smax(d, -el(p, (0, -.13, 1.588), (.006, .045, .014)), .004)
-    d = smax(d, -el(p, (0, -.11, 1.498), (.08, .06, .016)), .006)                    # flat under the teeth
+    """his head is a wrathful skull: heavy scowling brow over slanted sockets, cracked cranium, big cheekbones"""
+    q = p.copy(); p = p.copy(); p[:, 0] = np.abs(p[:, 0]); z = p[:, 2]
+    C, R = np.array([0, .012, 1.636], F), np.array([.114, .134, .12], F)
+    d = el(p, C, R)                                                                  # cranium
+    d = smin(d, el(p, (0, .07, 1.615), (.092, .07, .09)), .03)                       # occipital
+    d = smax(d, -el(p, (.124, -.03, 1.60), (.03, .055, .042)), .02)                  # temporal hollows
+    d = smin(d, el(p, (0, -.08, 1.552), (.074, .064, .05)), .03)                     # jutting upper jaw
+    d = smin(d, rc(p, (.07, -.102, 1.582), (.118, -.04, 1.578), .021, .015), .012)   # heavy cheekbones
+    d = smin(d, rc(p, (.118, -.04, 1.578), (.112, .01, 1.594), .013, .01), .01)      # zygomatic arch
+    d = smax(d, -el(p, (.08, -.064, 1.535), (.03, .04, .03)), .014)                  # hollow cheeks
+    d = smax(d, -el(p, (.046, -.13, 1.6), (.037, .06, .031)), .007)                  # eye sockets
+    # the scowl: brow ridges slanting down to the middle, overhanging the sockets, a furrow between them
+    d = smin(d, rc(p, (.1, -.09, 1.672), (.016, -.13, 1.628), .02, .023), .012)
+    d = smin(d, el(p, (0, -.128, 1.628), (.022, .018, .02)), .01)
+    d = smax(d, -el(p, (0, -.148, 1.652), (.005, .02, .02)), .004)
+    d = smax(d, -el(p, (.011, -.138, 1.562), (.013, .05, .028)), .004)               # nasal cavity
+    d = smax(d, -el(p, (0, -.14, 1.584), (.007, .05, .014)), .004)
+    d = smax(d, -el(p, (0, -.115, 1.494), (.08, .06, .016)), .006)                   # flat under the teeth
+    for path in CRACKS:                                                              # cracks
+        pts = [C + R * 1.005 * nrm(np.array(v, F)) for v in path]
+        for a_, b_ in zip(pts, pts[1:]):
+            d = smax(d, -rc(q, a_, b_, .0032, .0026), .002)
     return d
 
 def mandible(p):
     p = p.copy(); p[:, 0] = np.abs(p[:, 0])
-    d = rc(p, (0, -.097, 1.462), (.058, -.074, 1.466), .018, .016)                    # chin bar
-    d = smin(d, rc(p, (.058, -.074, 1.466), (.088, -.012, 1.474), .016, .014), .01)   # jaw body
-    d = smin(d, rc(p, (.088, -.012, 1.474), (.096, .004, 1.552), .014, .01), .012)    # ramus
-    d = smin(d, el(p, (0, -.104, 1.452), (.026, .016, .016)), .01)                    # chin
-    d = smin(d, sph(p, (.096, .004, 1.555), .013), .006)                              # condyle
+    d = rc(p, (0, -.1, 1.462), (.058, -.078, 1.466), .021, .018)                     # heavy chin bar
+    d = smin(d, rc(p, (.058, -.078, 1.466), (.09, -.012, 1.474), .018, .015), .01)    # jaw body
+    d = smin(d, rc(p, (.09, -.012, 1.474), (.098, .004, 1.552), .015, .011), .012)    # ramus
+    d = smin(d, el(p, (0, -.108, 1.45), (.036, .02, .02)), .01)                       # square chin
+    d = smin(d, sph(p, (.098, .004, 1.555), .013), .006)                              # condyle
     return d
 
 def hand(p):
