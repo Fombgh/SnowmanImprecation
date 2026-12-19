@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.35.1 - 2026-12-19
+- **Imprecator rebuilt, far more detailed and much darker.** His head is now a realistic skull (proper eye sockets,
+  nasal opening, cheekbones and arches, real teeth on both jaws) in scorched, aged bone with glowing cracks and a pinprick
+  of fire deep in each socket, and fire bursts out from under his hat brim and pours back off his skull (8 `Flame` bones
+  flicker it in every clip). He now wears blackened, spiked plate armor over his muscle: gauntlets, vambraces, layered
+  pauldrons, a breastplate and greaves, worn to bare steel on the edges. A heavy chain hangs across his chest, and the
+  cloak is torn, scorched and grimy. The white outline shell is gone. PC 258k triangles (13.1 MB), Quest 61k (3.5 MB).
+
+## 0.35.0 - 2026-12-19
+- **New model: the Imprecator, god of this universe** (new Imprecator sample, `Imprecator_PCVR.glb` and
+  `Imprecator_Quest.glb`). 15.75 m tall, 1.5x ShardBorn, with the same heavy muscular build as Singularity and ShardBorn.
+  Not a kind god: hunched, fists clenched, his head a wrathful cracked black skull with a scowling brow, eyes burning
+  amber-red deep in the sockets and blunt bared teeth on a separate jaw; a tall white top hat tilted to
+  one side; a white cloak wrapped around him (high-collared shoulder mantle over a robe that wraps closed, left flap over
+  right) whose inside is a night sky full of stars and open eyes, with his sigil on the back and a band of little top
+  hats round the hem; a pin of a black bowler hat on a gold badge on his chest; and a halo of light with sun rays and an all-seeing
+  eye. White outline shell like the drawings. Rigged (57 bones) with Idle, Walk, Judgement, HatTip and RestPose.
+  PC 75k triangles, Quest 28k. Model only for now: Build Game Scene imports it but doesn't place it anywhere.
+  Notes in Docs/Imprecator.md, source in SourceArt/Imprecator.
+
 ## 0.34.1 - 2026-12-18
 - **Fix: stashing tools on your back didn't work.** Whether your hand was "behind you" was measured from the back
   anchor, which sits on the back of the big snowman body ball, about 0.6 m behind your real back. A hand reaching
