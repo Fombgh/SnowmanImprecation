@@ -3,12 +3,12 @@
 ## 0.35.0 - 2026-12-19
 - **New model: the Imprecator, god of this universe** (new Imprecator sample, `Imprecator_PCVR.glb` and
   `Imprecator_Quest.glb`). 15.75 m tall, 1.5x ShardBorn, with the same heavy muscular build as Singularity and ShardBorn.
-  Black body, clawed hands, two pinprick eyes of light and a curtain of long white fangs; a tall white top hat tilted to
+  His head is a black skull with a separate jaw, two pinprick eyes of light deep in the sockets and long white fangs; a tall white top hat tilted to
   one side; a white cloak wrapped around him (high-collared shoulder mantle over a robe that wraps closed, left flap over
   right) whose inside is a night sky full of stars and open eyes, with his sigil on the back and a band of little top
   hats round the hem; a pin of a black bowler hat on a gold badge on his chest; and a halo of light with sun rays and an all-seeing
   eye. White outline shell like the drawings. Rigged (57 bones) with Idle, Walk, Judgement, HatTip and RestPose.
-  PC 61k triangles, Quest 24k. Model only for now: Build Game Scene imports it but doesn't place it anywhere.
+  PC 75k triangles, Quest 28k. Model only for now: Build Game Scene imports it but doesn't place it anywhere.
   Notes in Docs/Imprecator.md, source in SourceArt/Imprecator.
 
 ## 0.34.1 - 2026-12-18

@@ -9,7 +9,7 @@ def nrm(v): return v / np.linalg.norm(v)
 
 # torso / head
 PELVIS, WAIST, CHEST, NECK0, NECK1, HEADC = V(0,0,.95), V(0,0,1.06), V(0,0,1.21), V(0,.005,1.40), V(0,0,1.50), V(0,-.005,1.60)
-HEAD_TOP = 1.728
+HEAD_TOP = 1.754
 # left side (x > 0); the right side is mirrored
 CLAV = V(.03,.0,1.44)
 S, E, W = V(.30,0,1.385), V(.41,.03,1.08), V(.47,0,.80)       # shoulder, elbow, wrist

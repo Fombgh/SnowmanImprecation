@@ -51,14 +51,32 @@ def body(p):
     d = smin(d, rc(p, A, BALL, .045, .04), .025)
     d = smin(d, rc(p, BALL, TOE, .04, .022, flat=((0, 0, 1), .6)), .015)                          # long pointed foot
     d = smax(d, -z, .004)                                                   # flat on the floor
-    # head
-    hd = el(p, HEADC, (.115, .12, .128))
-    hd = smin(hd, el(p, (0, -.04, 1.535), (.095, .085, .07)), .03)         # jaw
-    hd = smin(hd, el(p, (.045, -.098, 1.642), (.05, .02, .016)), .02)      # brow ridge
-    hd = smin(hd, el(p, (.075, -.07, 1.575), (.03, .025, .035)), .02)      # cheekbones
-    hd = smax(hd, -el(p, (0, -.122, 1.535), (.088, .035, .011)), .006)     # mouth slit
-    hd = smax(hd, -sph(p, (.042, -.112, 1.612), .017), .008)               # eye sockets
-    d = smin(d, hd, .03)
+    return d
+
+def skull(p):
+    """his head is a skull: cranium, temporal hollows, brow, deep sockets, nasal cavity, cheekbones, upper jaw"""
+    p = p.copy(); p[:, 0] = np.abs(p[:, 0]); z = p[:, 2]
+    d = el(p, (0, .012, 1.636), (.112, .132, .118))                                 # cranium
+    d = smin(d, el(p, (0, .07, 1.615), (.09, .07, .09)), .03)                        # occipital
+    d = smax(d, -el(p, (.122, -.03, 1.60), (.03, .055, .042)), .02)                  # temporal hollows
+    d = smin(d, el(p, (0, -.072, 1.558), (.074, .058, .05)), .03)                    # upper jaw (maxilla)
+    d = smin(d, rc(p, (0, -.114, 1.657), (.082, -.098, 1.652), .021, .017), .016)    # brow ridge
+    d = smin(d, rc(p, (.068, -.098, 1.586), (.108, -.045, 1.584), .017, .013), .012) # cheekbones
+    d = smin(d, rc(p, (.108, -.045, 1.584), (.108, .01, 1.598), .012, .009), .01)    # zygomatic arch
+    d = smax(d, -el(p, (.078, -.062, 1.538), (.03, .04, .03)), .014)                 # hollow cheeks
+    d = smax(d, -el(p, (.044, -.128, 1.608), (.036, .055, .033)), .008)              # eye sockets
+    d = smax(d, -el(p, (.009, -.13, 1.566), (.011, .045, .024)), .004)               # nasal cavity
+    d = smax(d, -el(p, (0, -.13, 1.588), (.006, .045, .014)), .004)
+    d = smax(d, -el(p, (0, -.11, 1.498), (.08, .06, .016)), .006)                    # flat under the teeth
+    return d
+
+def mandible(p):
+    p = p.copy(); p[:, 0] = np.abs(p[:, 0])
+    d = rc(p, (0, -.097, 1.462), (.058, -.074, 1.466), .018, .016)                    # chin bar
+    d = smin(d, rc(p, (.058, -.074, 1.466), (.088, -.012, 1.474), .016, .014), .01)   # jaw body
+    d = smin(d, rc(p, (.088, -.012, 1.474), (.096, .004, 1.552), .014, .01), .012)    # ramus
+    d = smin(d, el(p, (0, -.104, 1.452), (.026, .016, .016)), .01)                    # chin
+    d = smin(d, sph(p, (.096, .004, 1.555), .013), .006)                              # condyle
     return d
 
 def hand(p):
@@ -97,5 +115,7 @@ if __name__ == '__main__':
         if which not in ('all', lod): continue
         bv, bf = mesh(body, (-.63, -.31, -.01), (.63, .18, 1.75), hb)
         hv, hf = mesh(hand, hlo, hhi, hh)
-        np.savez(f'out/sculpt_{lod}.npz', body_v=bv, body_f=bf, hand_v=hv, hand_f=hf)
-        print(lod, 'body', len(bf), 'hand', len(hf))
+        sv, sf = mesh(skull, (-.15, -.17, 1.47), (.15, .17, 1.77), hh)
+        mv, mf = mesh(mandible, (-.12, -.13, 1.42), (.12, .03, 1.58), hh)
+        np.savez(f'out/sculpt_{lod}.npz', body_v=bv, body_f=bf, hand_v=hv, hand_f=hf, skull_v=sv, skull_f=sf, jaw_v=mv, jaw_f=mf)
+        print(lod, 'body', len(bf), 'hand', len(hf), 'skull', len(sf), 'jaw', len(mf))

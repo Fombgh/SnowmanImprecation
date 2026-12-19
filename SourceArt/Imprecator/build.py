@@ -44,6 +44,7 @@ def image(name, arr):
 
 M = dict(
     body=mat('Imprecator_Body', (.006, .006, .007), .55),
+    skull=mat('Imprecator_Skull', (.022, .022, .024), .32),
     claw=mat('Imprecator_Claw', (.030, .030, .034), .18),
     outline=mat('Imprecator_Outline', (1, 1, 1), 1., (1, 1, 1), 1.6),
     cloak=mat('Imprecator_Cloak', (.92, .92, .9), .72, tex=image('Imprecator_Cloak', cloak_texture(TEX, TEX // 2))),
@@ -159,32 +160,37 @@ for side, sx in (('L', 1), ('R', -1)):
         cf += [tuple(i + len(cv) for i in x) for x in f]; cv += list(v); cbone += [f'{name}2_{side}'] * len(v)
 claws = obj_from('Claws', np.array(cv), cf, ['claw']); claw_bone = np.array(cbone)
 
-# ------------------------------------------------------------------ teeth (a curtain of long fangs)
-rng = np.random.default_rng(7)
-tv, tf = [], []
-n_teeth = 13
-for i in range(n_teeth):
-    a = math.radians(-62 + 124 * i / (n_teeth - 1))
-    base = np.array([.086 * math.sin(a), -.042 - .083 * math.cos(a), 1.546], np.float32)
-    centre = 1 - abs(i - (n_teeth - 1) / 2) / ((n_teeth - 1) / 2)
-    L = .065 + .095 * centre ** .8 + rng.uniform(-.018, .018)
-    lean = np.array([-.18 * math.sin(a) + rng.uniform(-.06, .06), .05, -1], np.float32)
-    out = np.array([math.sin(a), -math.cos(a), 0], np.float32)
-    pts = [base + lean * L * s + out * .012 * math.sin(math.pi * s) * (.6 + centre) for s in np.linspace(0, 1, 6)]
-    w = .0062 + .002 * centre
-    rr = [w, w * .95, w * .8, w * .58, w * .3, 0]
-    v, f = tube(pts, rr, 4 if Q else 5)
-    v = v * np.array([1, 1, 1], np.float32)
-    # flatten across (blade-like) so they read as teeth not spikes
-    c0 = base; dv = v - c0; v = c0 + dv - np.outer(dv @ out, out) * .45
-    tf += [tuple(j + len(tv) for j in x) for x in f]; tv += list(v)
-teeth = obj_from('Teeth', np.array(tv), tf, ['teeth'])
+# ------------------------------------------------------------------ skull + jaw
+skull = sculpted(S0['skull_v'], S0['skull_f'], 'Skull', 1800 if Q else 7000); skull.data.materials[0] = M['skull']
+jaw = sculpted(S0['jaw_v'], S0['jaw_f'], 'Mandible', 500 if Q else 1600); jaw.data.materials[0] = M['skull']
 
-# ------------------------------------------------------------------ eyes (two pinpricks of light)
+# ------------------------------------------------------------------ teeth: long upper fangs (a curtain), shorter lower row on the jaw
+rng = np.random.default_rng(7)
+def tooth_row(n, span, cx, cy, ry, z, down, lmin, lvar, w0):
+    tv, tf = [], []
+    for i in range(n):
+        a = math.radians(-span + 2 * span * i / (n - 1))
+        out = np.array([math.sin(a), -math.cos(a), 0], np.float32)
+        base = np.array([cx * math.sin(a), -.06 - ry * math.cos(a), z], np.float32)
+        centre = 1 - abs(i - (n - 1) / 2) / ((n - 1) / 2)
+        L = lmin + lvar * centre ** .8 + rng.uniform(-.2, .2) * lvar
+        lean = np.array([-.12 * math.sin(a) + rng.uniform(-.05, .05), .03, -1 if down else 1], np.float32)
+        pts = [base + lean * L * s + out * .006 * math.sin(math.pi * s) * (.5 + centre) for s in np.linspace(-.15, 1, 6)]
+        w = w0 * (.8 + .3 * centre)
+        v, f = tube(pts, [w, w * .97, w * .85, w * .62, w * .32, 0], 4 if Q else 5)
+        dv = v - base; v = base + dv - np.outer(dv @ out, out) * .45          # blade-like
+        tf += [tuple(j + len(tv) for j in x) for x in f]; tv += list(v)
+    return np.array(tv), tf
+v, f = tooth_row(12, 62, .063, 0, .066, 1.516, True, .042, .05, .0068)
+teeth = obj_from('Teeth', v, f, ['teeth'])
+v, f = tooth_row(10, 58, .06, 0, .04, 1.474, False, .022, .016, .0058)
+teeth_low = obj_from('TeethLow', v, f, ['teeth'])
+
+# ------------------------------------------------------------------ eyes (two pinpricks of light, deep in the sockets)
 ev, ef = [], []
-for sx, dz in ((1, .004), (-1, 0)):
-    me = bmesh.new(); bmesh.ops.create_uvsphere(me, u_segments=10, v_segments=6, radius=.0078)
-    for vv in me.verts: vv.co = Vector((vv.co.x + sx * .042, vv.co.y - .103, vv.co.z + 1.612 + dz))
+for sx, dz in ((1, .003), (-1, 0)):
+    me = bmesh.new(); bmesh.ops.create_uvsphere(me, u_segments=10, v_segments=6, radius=.0072)
+    for vv in me.verts: vv.co = Vector((vv.co.x + sx * .044, vv.co.y - .1, vv.co.z + 1.607 + dz))
     off = len(ev); ev += [tuple(vv.co) for vv in me.verts]; ef += [tuple(off + vv.index for vv in fc.verts) for fc in me.faces]; me.free()
 eyes = obj_from('Eyes', np.array(ev), ef, ['eyes'])
 
@@ -243,6 +249,7 @@ def mantle_point(u, v):
     ry = np.where(cap, .14 + (.30 - .14) * s, .30 + .06 * t)
     zb = .96 + .2 * (a / np.radians(150)) ** 2
     z = np.where(cap, 1.555 - .135 * t_c ** 2.2, 1.42 + (zb - 1.42) * t)
+    z = z - .07 * ss(120, 170, np.degrees(a)) * (1 - t_c) * cap                         # open at the throat so the jaw shows
     z = z + .03 * np.exp(-((a - 1.57) / .3) ** 2) * np.sin(np.pi * t_c) * cap              # squared-off shoulders
     fold = 1 + t * (.035 * np.sin(th * 7 + .7) + .012 * np.sin(th * 15 + 2))
     saw = np.abs(((th * 8 / np.pi) % 2) - 1) * 2 - 1
@@ -346,7 +353,7 @@ def outline_of(objs):
         vs.append(p); fs += [tuple(i + off for i in x) for x in f]; off += len(p)
     return obj_from('Outline', np.concatenate(vs), fs, ['outline'])
 hull = []
-outline = outline_of([body, handL, handR])
+outline = outline_of([body, handL, handR, skull, jaw])
 outline_src = np.concatenate([np.full(len(o.data.vertices), i) for i, o in enumerate(hull)])
 
 # ------------------------------------------------------------------ skeleton
@@ -358,7 +365,7 @@ BONES = [  # name, head, tail, parent, deform
     ('Chest', CHEST, NECK0, 'Spine', True),
     ('Neck', NECK0, NECK1, 'Chest', True),
     ('Head', NECK1, V(0, 0, HEAD_TOP), 'Neck', True),
-    ('Jaw', V(0, -.03, 1.565), V(0, -.11, 1.53), 'Head', True),
+    ('Jaw', V(0, .0, 1.55), V(0, -.095, 1.46), 'Head', True),
     ('Hat', HAT_BASE, HAT_BASE + hat_up * .25, 'Head', True),
     ('Halo', HALO_C, HALO_C + V(0, .08, 0), 'Chest', True),
     ('CloakBack1', V(0, .24, 1.05), V(0, .25, .72), 'Hips', True),
@@ -428,7 +435,10 @@ hand_c = lambda sd: [f'ForeArm_{sd}', f'Hand_{sd}'] + [f'{nm}{i}_{sd}' for nm, *
 hlw = nearest_weights(verts(handL), hand_c('L'), RAD, tau=.15); write_weights(handL, hlw)
 hrw = nearest_weights(verts(handR), hand_c('R'), RAD, tau=.15); write_weights(handR, hrw)
 write_weights(claws, {b: (claw_bone == b).astype(np.float32) for b in np.unique(claw_bone)})
-write_weights(teeth, {'Jaw': np.ones(len(teeth.data.vertices), np.float32)})
+write_weights(teeth, {'Head': np.ones(len(teeth.data.vertices), np.float32)})
+write_weights(teeth_low, {'Jaw': np.ones(len(teeth_low.data.vertices), np.float32)})
+write_weights(skull, {'Head': np.ones(len(skull.data.vertices), np.float32)})
+write_weights(jaw, {'Jaw': np.ones(len(jaw.data.vertices), np.float32)})
 write_weights(eyes, {'Head': np.ones(len(eyes.data.vertices), np.float32)})
 write_weights(hat, {'Hat': np.ones(len(hat.data.vertices), np.float32)})
 write_weights(halo, {'Halo': np.ones(len(halo.data.vertices), np.float32)})
@@ -478,9 +488,9 @@ cw = cloak_weights(cloak_param); write_weights(cloak, cw)
 cv_ = verts(cloak); ni = int(np.argmin(np.linalg.norm(cv_[:nv0] - pin_p, axis=1)))
 write_weights(pin, {k: np.full(len(pin.data.vertices), x[ni], np.float32) for k, x in cw.items() if x[ni] > .004})
 hpos = verts(outline); ow = {}
-for i, cands in enumerate([body_c, hand_c('L'), hand_c('R')]):
+for i, cands in enumerate([body_c, hand_c('L'), hand_c('R'), ['Head'], ['Jaw']]):
     m = outline_src == i
-    wd = nearest_weights(hpos[m], cands, RAD, tau=.22 if i == 0 else .15)
+    wd = nearest_weights(hpos[m], cands, RAD, tau=.22 if i == 0 else .15) if len(cands) > 1 else {cands[0]: np.ones(m.sum(), np.float32)}
     if i == 0:
         hh = ss(1.47, 1.52, hpos[m][:, 2]) * (np.abs(hpos[m][:, 0]) < .16)
         for k in wd: wd[k] = wd[k] * (1 - hh) + (hh if k == 'Head' else 0)
@@ -491,7 +501,7 @@ write_weights(outline, ow)
 for o in hull: bpy.data.objects.remove(o)
 
 # ------------------------------------------------------------------ join, scale to HEIGHT, bind
-parts = [body, handL, handR, claws, teeth, eyes, hat, halo, cloak, pin, outline]
+parts = [body, handL, handR, skull, jaw, claws, teeth, teeth_low, eyes, hat, halo, cloak, pin, outline]
 SCALE = HEIGHT / float(HAT_TOP)
 for o in parts: o.select_set(True)
 bpy.context.view_layer.objects.active = body
