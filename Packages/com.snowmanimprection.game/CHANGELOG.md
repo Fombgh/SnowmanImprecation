@@ -10,6 +10,14 @@
   PC 56k triangles, Quest 23k. Model only for now: Build Game Scene imports it but doesn't place it anywhere.
   Notes in Docs/Imprecator.md, source in SourceArt/Imprecator.
 
+## 0.34.1 - 2026-12-18
+- **Fix: stashing tools on your back didn't work.** Whether your hand was "behind you" was measured from the back
+  anchor, which sits on the back of the big snowman body ball, about 0.6 m behind your real back. A hand reaching
+  over your shoulder was always in front of that point, so letting go there just dropped the tool. Now it's
+  measured from your head: let go of a tool with your hand behind your eyes (over your shoulder, beside your ear or
+  down behind your back) and it clips onto your back. Tune with **Stash Behind** and **Stash Reach** on NetItem.
+  No scene rebuild needed.
+
 ## 0.33.0 - 2026-12-18
 - **A mirror in the lobby.** A tall wood-framed mirror hangs on the lobby's east wall, to the right of the computer
   corner. It's a real reflection: you see your own snowman (your colours, hat, mittens, whatever you're holding),
