@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.35.1 - 2026-12-19
+- **Imprecator rebuilt, far more detailed and much darker.** His head is now a realistic skull (proper eye sockets,
+  nasal opening, cheekbones and arches, real teeth on both jaws) in scorched, aged bone with glowing cracks and a pinprick
+  of fire deep in each socket, and fire bursts out from under his hat brim and pours back off his skull (8 `Flame` bones
+  flicker it in every clip). He now wears blackened, spiked plate armor over his muscle: gauntlets, vambraces, layered
+  pauldrons, a breastplate and greaves, worn to bare steel on the edges. A heavy chain hangs across his chest, and the
+  cloak is torn, scorched and grimy. The white outline shell is gone. PC 258k triangles (13.1 MB), Quest 61k (3.5 MB).
+
 ## 0.35.0 - 2026-12-19
 - **New model: the Imprecator, god of this universe** (new Imprecator sample, `Imprecator_PCVR.glb` and
   `Imprecator_Quest.glb`). 15.75 m tall, 1.5x ShardBorn, with the same heavy muscular build as Singularity and ShardBorn.

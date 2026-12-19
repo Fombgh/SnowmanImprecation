@@ -23,12 +23,7 @@ light('Fill', 'AREA', (18, -16, 4), 6000, 10, (1, .9, .85))
 floor = bpy.data.meshes.new('Floor'); floor.from_pydata([(-80, -80, 0), (80, -80, 0), (80, 80, 0), (-80, 80, 0)], [], [(0, 1, 2, 3)])
 fm = bpy.data.materials.new('F'); fm.use_nodes = True; fm.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value = (.05, .05, .06, 1)
 floor.materials.append(fm); fo = bpy.data.objects.new('Floor', floor); sc.collection.objects.link(fo)
-# Cycles ignores backface culling: hide the outline shell's near side so it reads like the game (single-sided)
-om = bpy.data.materials['Imprecator_Outline']; nt = om.node_tree
-geo = nt.nodes.new('ShaderNodeNewGeometry'); tr = nt.nodes.new('ShaderNodeBsdfTransparent'); mx = nt.nodes.new('ShaderNodeMixShader')
-out = nt.nodes['Material Output']; bsdf = nt.nodes['Principled BSDF']
-nt.links.new(geo.outputs['Backfacing'], mx.inputs[0]); nt.links.new(bsdf.outputs[0], mx.inputs[1]); nt.links.new(tr.outputs[0], mx.inputs[2])
-nt.links.new(mx.outputs[0], out.inputs['Surface'])
+# Cycles ignores backface culling: hide the cloth's far side so it reads like the game (single-sided)
 for mname in ('Imprecator_Cloak', 'Imprecator_Lining'):
     m = bpy.data.materials[mname]; nt = m.node_tree; geo = nt.nodes.new('ShaderNodeNewGeometry'); tr = nt.nodes.new('ShaderNodeBsdfTransparent')
     mx = nt.nodes.new('ShaderNodeMixShader'); out = nt.nodes['Material Output']; bsdf = nt.nodes['Principled BSDF']

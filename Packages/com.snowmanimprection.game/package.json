@@ -1,6 +1,6 @@
 {
   "name": "com.snowmanimprection.game",
-  "version": "0.35.0",
+  "version": "0.35.1",
   "displayName": "Snowman Imprection",
   "description": "VR horror game for Quest 2, 3, 3S and Steam Frame: snowman player with mitten hands, gorilla-style arm locomotion, headset-shared multiplayer with proximity voice, the Snowman map and the ShardBorn, Singularity, Slushcrawler, Hoarclaw and Broodpincer monsters, the Imprecator (god of this universe), plus the Be the Monster mode (one player hunts the rest on three maps).",
   "unity": "2022.3",
@@ -61,7 +61,7 @@
     },
     {
       "displayName": "Imprecator",
-      "description": "Imprecator, the god of this universe: 15.75 m tall, white cloak with a starry lining, top hat, hat pin, a wrathful skull and a halo (PC VR and Quest glTF, rigged, 5 animations).",
+      "description": "Imprecator, the god of this universe: 15.75 m tall, white cloak with a starry lining, top hat, hat pin, a flaming skull, blackened spiked armor, a chain and a halo (PC VR and Quest glTF, rigged, 5 animations).",
       "path": "Samples~/Imprecator"
     },
     {

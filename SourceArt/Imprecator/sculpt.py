@@ -53,47 +53,58 @@ def body(p):
     d = smax(d, -z, .004)                                                   # flat on the floor
     return d
 
-CRACKS = [  # paths over the cranium, as directions from its centre (x side, -y front, z up); jagged like split bone
-    [(.05, -.35, 1), (.12, -.55, .85), (.08, -.72, .7), (.16, -.86, .5), (.12, -.95, .32)],
-    [(-.1, -.1, 1), (-.3, -.3, .9), (-.42, -.38, .8), (-.55, -.55, .62), (-.72, -.5, .45)],
-    [(.3, .2, .95), (.5, .1, .85), (.62, .25, .75), (.8, .2, .55)],
-    [(-.05, .5, .86), (.1, .7, .7), (0, .85, .5)],
-    [(.12, -.55, .85), (.3, -.6, .74), (.42, -.7, .58)],
-]
+# ---- the skull: modelled in real anatomical metres in its own frame (origin mid-braincase, x side, -y front, z up),
+# then scaled by SK and placed at SKO
+SKO, SK = V(0, -.005, 1.633), 1.22
+def _loc(p): return (p - SKO) / SK
 
-def skull(p):
-    """his head is a wrathful skull: heavy scowling brow over slanted sockets, cracked cranium, big cheekbones"""
-    q = p.copy(); p = p.copy(); p[:, 0] = np.abs(p[:, 0]); z = p[:, 2]
-    C, R = np.array([0, .012, 1.636], F), np.array([.114, .134, .12], F)
-    d = el(p, C, R)                                                                  # cranium
-    d = smin(d, el(p, (0, .07, 1.615), (.092, .07, .09)), .03)                       # occipital
-    d = smax(d, -el(p, (.124, -.03, 1.60), (.03, .055, .042)), .02)                  # temporal hollows
-    d = smin(d, el(p, (0, -.08, 1.552), (.074, .064, .05)), .03)                     # jutting upper jaw
-    d = smin(d, rc(p, (.07, -.102, 1.582), (.118, -.04, 1.578), .021, .015), .012)   # heavy cheekbones
-    d = smin(d, rc(p, (.118, -.04, 1.578), (.112, .01, 1.594), .013, .01), .01)      # zygomatic arch
-    d = smax(d, -el(p, (.08, -.064, 1.535), (.03, .04, .03)), .014)                  # hollow cheeks
-    d = smax(d, -el(p, (.046, -.13, 1.6), (.037, .06, .031)), .007)                  # eye sockets
-    # the scowl: brow ridges slanting down to the middle, overhanging the sockets, a furrow between them
-    d = smin(d, rc(p, (.1, -.09, 1.672), (.016, -.13, 1.628), .02, .023), .012)
-    d = smin(d, el(p, (0, -.128, 1.628), (.022, .018, .02)), .01)
-    d = smax(d, -el(p, (0, -.148, 1.652), (.005, .02, .02)), .004)
-    d = smax(d, -el(p, (.011, -.138, 1.562), (.013, .05, .028)), .004)               # nasal cavity
-    d = smax(d, -el(p, (0, -.14, 1.584), (.007, .05, .014)), .004)
-    d = smax(d, -el(p, (0, -.115, 1.494), (.08, .06, .016)), .006)                   # flat under the teeth
-    for path in CRACKS:                                                              # cracks
-        pts = [C + R * 1.005 * nrm(np.array(v, F)) for v in path]
-        for a_, b_ in zip(pts, pts[1:]):
-            d = smax(d, -rc(q, a_, b_, .0032, .0026), .002)
+def skull_local(p):
+    p = p.copy(); p[:, 0] = np.abs(p[:, 0]); z = p[:, 2]
+    d = el(p, (0, .012, .02), (.071, .094, .078))                                   # braincase
+    d = smin(d, el(p, (0, -.045, .028), (.062, .05, .062)), .02)                    # frontal bone
+    d = smin(d, el(p, (0, .05, -.035), (.058, .06, .04)), .02)                       # cranial base
+    d = smax(d, -el(p, (.076, -.035, -.006), (.016, .036, .034)), .012)              # temporal fossa
+    d = smin(d, el(p, (0, -.07, -.062), (.046, .042, .044)), .018)                   # face
+    d = smin(d, el(p, (.047, -.07, -.043), (.014, .02, .016)), .014)                # cheekbone
+    d = smin(d, rc(p, (.056, -.06, -.042), (.068, -.012, -.036), .0068, .006), .006) # zygomatic arch
+    d = smin(d, rc(p, (.068, -.012, -.036), (.066, .006, -.03), .006, .006), .006)
+    d = smin(d, el(p, (.052, .026, -.062), (.009, .011, .017)), .008)                # mastoid
+    arch = [(0, -.098), (.018, -.093), (.028, -.08), (.032, -.06), (.033, -.04)]      # upper tooth row ridge
+    for (x0, y0), (x1, y1) in zip(arch, arch[1:]):
+        d = smin(d, rc(p, (x0, y0, -.087), (x1, y1, -.087), .0105, .0105), .008)
+    d = smax(d, -el(p, (.024, -.099, -.068), (.012, .012, .013)), .008)              # canine fossa
+    d = smax(d, -el(p, (.044, -.074, -.076), (.013, .02, .014)), .01)                # hollow under the cheekbone
+    # brow: a heavy ridge slanting down to the glabella, the sockets in deep shadow under it
+    d = smin(d, rc(p, (.052, -.078, -.003), (.004, -.093, -.013), .0082, .0098), .015)
+    d = smin(d, el(p, (0, -.093, -.012), (.013, .01, .012)), .008)
+    # orbits: rounded-square openings that narrow into cones
+    d = smax(d, -el(p, (.032, -.098, -.028), (.0195, .03, .0165)), .0035)
+    d = smax(d, -rc(p, (.031, -.09, -.027), (.022, -.04, -.022), .016, .007), .004)
+    # nose: nasal bones above a pear-shaped opening, and the nasal spine
+    d = smin(d, rc(p, (0, -.093, -.021), (0, -.104, -.037), .0058, .005), .004)
+    d = smax(d, -el(p, (0, -.106, -.057), (.0118, .03, .0172)), .0025)
+    d = smax(d, -el(p, (0, -.103, -.04), (.0062, .03, .0105)), .0025)
+    d = smin(d, sph(p, (0, -.104, -.0745), .0028), .002)
+    d = smax(d, -.0965 - z, .003)                                                  # the palate's underside
     return d
 
-def mandible(p):
-    p = p.copy(); p[:, 0] = np.abs(p[:, 0])
-    d = rc(p, (0, -.1, 1.462), (.058, -.078, 1.466), .021, .018)                     # heavy chin bar
-    d = smin(d, rc(p, (.058, -.078, 1.466), (.09, -.012, 1.474), .018, .015), .01)    # jaw body
-    d = smin(d, rc(p, (.09, -.012, 1.474), (.098, .004, 1.552), .015, .011), .012)    # ramus
-    d = smin(d, el(p, (0, -.108, 1.45), (.036, .02, .02)), .01)                       # square chin
-    d = smin(d, sph(p, (.098, .004, 1.555), .013), .006)                              # condyle
+def mandible_local(p):
+    p = p.copy(); p[:, 0] = np.abs(p[:, 0]); z = p[:, 2]
+    arch = [(0, -.09), (.019, -.086), (.031, -.073), (.041, -.047), (.047, -.012)]
+    d = None
+    for (x0, y0), (x1, y1) in zip(arch, arch[1:]):
+        for zz, r in ((-.113, .0082), (-.128, .0105)):                                # tall jaw body
+            e = rc(p, (x0, y0, zz), (x1, y1, zz), r, r); d = e if d is None else smin(d, e, .006)
+    d = smin(d, el(p, (0, -.088, -.136), (.017, .011, .013)), .008)                  # chin
+    d = smin(d, rc(p, (.013, -.091, -.141), (0, -.095, -.143), .006, .006), .006)     # mental protuberance
+    d = smin(d, rc(p, (.047, -.008, -.13), (.052, .006, -.076), .0085, .0075, flat=((1, 0, 0), .55)), .008)   # ramus
+    d = smin(d, rc(p, (.046, -.02, -.108), (.044, -.028, -.079), .0055, .0035, flat=((1, 0, 0), .6)), .004)   # coronoid
+    d = smin(d, el(p, (.053, .007, -.072), (.008, .006, .0055)), .004)                # condyle
+    d = smax(d, z + .1035, .002)                                                    # flat tooth row
     return d
+
+def skull(p): return skull_local(_loc(p)) * SK
+def mandible(p): return mandible_local(_loc(p)) * SK
 
 def hand(p):
     """the left hand (x > 0) with a stub of forearm that stays inside the body mesh"""
@@ -131,7 +142,12 @@ if __name__ == '__main__':
         if which not in ('all', lod): continue
         bv, bf = mesh(body, (-.63, -.31, -.01), (.63, .18, 1.75), hb)
         hv, hf = mesh(hand, hlo, hhi, hh)
-        sv, sf = mesh(skull, (-.15, -.17, 1.47), (.15, .17, 1.77), hh)
-        mv, mf = mesh(mandible, (-.12, -.13, 1.42), (.12, .03, 1.58), hh)
-        np.savez(f'out/sculpt_{lod}.npz', body_v=bv, body_f=bf, hand_v=hv, hand_f=hf, skull_v=sv, skull_f=sf, jaw_v=mv, jaw_f=mf)
-        print(lod, 'body', len(bf), 'hand', len(hf), 'skull', len(sf), 'jaw', len(mf))
+        out = dict(body=(bv, bf), hand=(hv, hf))
+        import armor
+        fine = .00085 if lod == 'pc' else .0017
+        out['skull'] = mesh(skull, (-.11, -.15, 1.44), (.11, .155, 1.765), fine)
+        out['jaw'] = mesh(mandible, (-.08, -.13, 1.43), (.08, .03, 1.56), fine)
+        for name, (fn, lo_, hi_, h_) in armor.PARTS.items():
+            out[name] = mesh(fn, lo_, hi_, h_ * (1 if lod == 'pc' else 1.9))
+        np.savez(f'out/sculpt_{lod}.npz', **{f'{k}_v': v[0] for k, v in out.items()}, **{f'{k}_f': v[1] for k, v in out.items()})
+        print(lod, {k: len(v[1]) for k, v in out.items()})
